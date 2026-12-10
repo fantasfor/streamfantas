@@ -1,4 +1,4 @@
-# Fantasfor Overlay — passo a passo para pôr no ar (versão 0.5.0)
+# StreamFantas — passo a passo para pôr no ar (versão 0.5.0)
 
 > Já publicou antes? Pule para o passo do que mudou: **8** (Fase 2), **9** (Fase 3), **10** (Fase 4) ou **11** (Fase 5).
 
@@ -20,12 +20,12 @@ Você faz isto **uma vez só**, nesta ordem:
 
 | Para quê | Endereço |
 |---|---|
-| Site | `https://fantasfor.github.io/fantasfor-overlay/` |
-| Privacidade | `https://fantasfor.github.io/fantasfor-overlay/privacidade.html` |
-| Servidor | `https://fantasfor-overlay-api.gdmbot-loja.workers.dev` |
-| Volta da Twitch | `https://fantasfor-overlay-api.gdmbot-loja.workers.dev/auth/twitch/callback` |
+| Site | `https://fantasfor.github.io/streamfantas/` |
+| Privacidade | `https://fantasfor.github.io/streamfantas/privacidade.html` |
+| Servidor | `https://streamfantas-api.gdmbot-loja.workers.dev` |
+| Volta da Twitch | `https://streamfantas-api.gdmbot-loja.workers.dev/auth/twitch/callback` |
 | Volta da Twitch (teste no PC) | `http://localhost:8787/auth/twitch/callback` |
-| Volta do YouTube | `https://fantasfor-overlay-api.gdmbot-loja.workers.dev/auth/youtube/callback` |
+| Volta do YouTube | `https://streamfantas-api.gdmbot-loja.workers.dev/auth/youtube/callback` |
 | Volta do YouTube (teste no PC) | `http://localhost:8787/auth/youtube/callback` |
 
 ---
@@ -35,7 +35,7 @@ Você faz isto **uma vez só**, nesta ordem:
 1. Entre em <https://dev.twitch.tv/console> com a sua conta da Twitch.
 2. Clique em **Applications** e depois em **Register Your Application**.
 3. Preencha:
-   - **Name**: `Fantasfor Overlay` (se disser que o nome já existe, use `Fantasfor Overlay GDM`).
+   - **Name**: `StreamFantas` (se disser que o nome já existe, use `StreamFantas GDM`).
    - **OAuth Redirect URLs**: cole a **Volta da Twitch** da tabela. Clique em **Add** e cole também a **Volta da Twitch (teste no PC)**.
    - **Category**: `Website Integration`.
    - **Client Type**: `Confidential`.
@@ -48,10 +48,10 @@ Você faz isto **uma vez só**, nesta ordem:
 
 Use um **projeto novo**, separado do Firebase das wikis. Assim a permissão do YouTube não mexe no login das wikis, e a cota do YouTube (10.000 unidades por dia) fica só para o overlay.
 
-1. Entre em <https://console.cloud.google.com/>. No topo, clique no seletor de projeto > **Novo projeto**. Nome: `fantasfor-overlay`. Clique em **Criar** e depois **selecione o projeto novo** no topo.
+1. Entre em <https://console.cloud.google.com/>. No topo, clique no seletor de projeto > **Novo projeto**. Nome: `streamfantas`. Clique em **Criar** e depois **selecione o projeto novo** no topo.
 2. **Ligar a API do YouTube**: menu (☰) > **APIs e serviços** > **Biblioteca**. Procure `YouTube Data API v3`, abra e clique em **Ativar**.
 3. **Tela de consentimento** (às vezes se chama "Google Auth Platform" ou "Tela de permissão OAuth"): menu > **APIs e serviços** > **Tela de permissão OAuth** > **Começar**.
-   - **Nome do app**: `Fantasfor Overlay`. **E-mail de suporte**: o seu.
+   - **Nome do app**: `StreamFantas`. **E-mail de suporte**: o seu.
    - **Público**: `Externo`.
    - **Contato**: o seu e-mail. Aceite a política e clique em **Criar**.
 4. **Branding** (Informações do app), se pedir:
@@ -65,7 +65,7 @@ Use um **projeto novo**, separado do Firebase das wikis. Assim a permissão do Y
    Clique em **Atualizar** e depois em **Salvar**.
 6. **Público** > **Usuários de teste** > **Adicionar usuários**: coloque o e-mail da conta Google dona do canal GDM Fantasfor (e de quem mais for testar). **Deixe o app em "Teste"**: não clique em "Publicar app".
 7. **Clientes** (Credenciais) > **Criar cliente** (ou **Criar credenciais** > **ID do cliente OAuth**):
-   - **Tipo**: `Aplicativo da Web`. **Nome**: `Fantasfor Overlay servidor`.
+   - **Tipo**: `Aplicativo da Web`. **Nome**: `StreamFantas servidor`.
    - **URIs de redirecionamento autorizados**: adicione a **Volta do YouTube** e a **Volta do YouTube (teste no PC)**.
    - Não precisa preencher "Origens JavaScript autorizadas".
    - Clique em **Criar**. Aparecem o **ID do cliente** e a **Chave secreta do cliente**. Deixe a janela aberta para o passo 3. Se baixar o JSON, guarde **fora** da pasta do projeto.
@@ -102,7 +102,7 @@ São 6 segredos. Os nomes são exatamente estes:
 cd "C:\Users\willi\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"
 ```
 
-Na primeira vez, se o `wrangler` pedir login, ele abre o navegador: entre na conta da Cloudflare do `gdmbot-loja` e autorize. Se ele perguntar se quer **criar o Worker** `fantasfor-overlay-api`, responda **Y** (sim).
+Na primeira vez, se o `wrangler` pedir login, ele abre o navegador: entre na conta da Cloudflare do `gdmbot-loja` e autorize. Se ele perguntar se quer **criar o Worker** `streamfantas-api`, responda **Y** (sim).
 
 **3.3 Colocar cada segredo**, um comando por vez. Quando aparecer `Enter a secret value:`, cole o valor e aperte Enter.
 
@@ -144,7 +144,7 @@ Para ver **só os nomes** dos segredos que já estão lá (os valores nunca apar
 npx.cmd wrangler secret list
 ```
 
-Também dá para colar pelo painel: <https://dash.cloudflare.com> > **Workers e Pages** > `fantasfor-overlay-api` > **Configurações** > **Variáveis e segredos** > **Adicionar** > tipo **Secret**.
+Também dá para colar pelo painel: <https://dash.cloudflare.com> > **Workers e Pages** > `streamfantas-api` > **Configurações** > **Variáveis e segredos** > **Adicionar** > tipo **Secret**.
 
 **Importante:** não troque o `OVL_SECRET` depois de começar a usar. Isso desloga todo mundo e torna os tokens guardados ilegíveis (cada um precisaria entrar e vincular de novo).
 
@@ -162,9 +162,9 @@ Depois publique:
 npx.cmd wrangler deploy
 ```
 
-No fim aparece o endereço `https://fantasfor-overlay-api.gdmbot-loja.workers.dev`. O deploy também cria sozinho o "Durable Object" `Canal` (o tempo real), que funciona no plano grátis.
+No fim aparece o endereço `https://streamfantas-api.gdmbot-loja.workers.dev`. O deploy também cria sozinho o "Durable Object" `Canal` (o tempo real), que funciona no plano grátis.
 
-**Conferir:** abra <https://fantasfor-overlay-api.gdmbot-loja.workers.dev/api/health>. Tem que aparecer `"ok":true`, `"banco":"firestore"`, `"tempoReal":"ok"` e `"ok"` em `segredo`, `twitch` e `youtube`. Se algo disser "faltando", repita o comando daquele segredo (passo 3.3). Os segredos valem na hora, sem publicar de novo.
+**Conferir:** abra <https://streamfantas-api.gdmbot-loja.workers.dev/api/health>. Tem que aparecer `"ok":true`, `"banco":"firestore"`, `"tempoReal":"ok"` e `"ok"` em `segredo`, `twitch` e `youtube`. Se algo disser "faltando", repita o comando daquele segredo (passo 3.3). Os segredos valem na hora, sem publicar de novo.
 
 ## 5. Conferir os endereços de volta (callback)
 
@@ -172,21 +172,21 @@ O login só funciona se os endereços forem **exatamente** estes (sem barra no f
 
 | Onde | Campo | Endereço |
 |---|---|---|
-| Twitch (dev.twitch.tv > app > Manage) | OAuth Redirect URLs | `https://fantasfor-overlay-api.gdmbot-loja.workers.dev/auth/twitch/callback` |
+| Twitch (dev.twitch.tv > app > Manage) | OAuth Redirect URLs | `https://streamfantas-api.gdmbot-loja.workers.dev/auth/twitch/callback` |
 | Twitch (para testar no PC, opcional) | OAuth Redirect URLs | `http://localhost:8787/auth/twitch/callback` |
-| Google Cloud (Clientes > Fantasfor Overlay servidor) | URIs de redirecionamento autorizados | `https://fantasfor-overlay-api.gdmbot-loja.workers.dev/auth/youtube/callback` |
+| Google Cloud (Clientes > StreamFantas servidor) | URIs de redirecionamento autorizados | `https://streamfantas-api.gdmbot-loja.workers.dev/auth/youtube/callback` |
 | Google Cloud (para testar no PC, opcional) | URIs de redirecionamento autorizados | `http://localhost:8787/auth/youtube/callback` |
-| Google Cloud (Branding) | Página inicial | `https://fantasfor.github.io/fantasfor-overlay/` |
-| Google Cloud (Branding) | Política de privacidade | `https://fantasfor.github.io/fantasfor-overlay/privacidade.html` |
+| Google Cloud (Branding) | Página inicial | `https://fantasfor.github.io/streamfantas/` |
+| Google Cloud (Branding) | Política de privacidade | `https://fantasfor.github.io/streamfantas/privacidade.html` |
 
 O site e o endereço de volta para o site já estão no servidor (`servidor/wrangler.toml`: `SITE_URL` e `ALLOWED_ORIGINS`). Só o site publicado e o teste local (`localhost:8800`) podem usar o servidor.
 
 ## 6. Publicar o site no GitHub Pages
 
-1. O repositório `fantasfor-overlay` (público) recebe esta pasta inteira. O `.gitignore` já impede que `.dev.vars`, `node_modules`, chaves `.json` e configurações locais subam.
+1. O repositório `streamfantas` (público) recebe esta pasta inteira. O `.gitignore` já impede que `.dev.vars`, `node_modules`, chaves `.json` e configurações locais subam.
 2. No GitHub: **Settings** > **Pages** > **Build and deployment** > **Source**: `GitHub Actions`.
 3. A cada envio para o `main`, o GitHub publica sozinho (arquivo `.github/workflows/gh-pages.yml`). Ele publica **só o site**: a pasta `servidor` e os documentos não vão para o ar.
-4. Em 1 ou 2 minutos o site abre em `https://fantasfor.github.io/fantasfor-overlay/`.
+4. Em 1 ou 2 minutos o site abre em `https://fantasfor.github.io/streamfantas/`.
 
 **Se o endereço do servidor mudar** (ex.: um domínio próprio), não precisa mexer no código: no GitHub, **Settings** > **Secrets and variables** > **Actions** > aba **Variables** > **New repository variable**, nome `OVERLAY_API_URL`, valor `https://endereco-novo` (sem barra no fim). Depois rode de novo a publicação em **Actions** > **Deploy to GitHub Pages** > **Run workflow**. Não esqueça de trocar também as "Voltas" do passo 5.
 
@@ -197,7 +197,7 @@ O site e o endereço de volta para o site já estão no servidor (`servidor/wran
 2. No Painel, em **YouTube**, clique em **Vincular**. Escolha a conta Google do canal, clique em **Continuar** no aviso de app não verificado e autorize. O Painel mostra as duas contas.
 3. Clique em **Sair** e entre de novo com o **YouTube**: tem que abrir o mesmo perfil, com as duas contas.
 
-**No celular:** abra `https://fantasfor.github.io/fantasfor-overlay/`, toque em **Menu** e faça o mesmo teste.
+**No celular:** abra `https://fantasfor.github.io/streamfantas/`, toque em **Menu** e faça o mesmo teste.
 
 **No PC, antes de publicar (opcional):**
 1. Abra `servidor\.dev.vars` no Bloco de Notas (ele já existe e tem um `OVL_SECRET` só de teste). Cole os IDs e secrets da Twitch e do Google nas linhas vazias e salve. Esse arquivo nunca vai para o GitHub.
@@ -338,7 +338,7 @@ npx.cmd wrangler deploy
 | Google: `Erro 400: redirect_uri_mismatch` | Mesma coisa no cliente OAuth do Google (passo 2.7). |
 | Google: `Erro 403: access_denied` | O e-mail não está na lista de usuários de teste (passo 2.6). |
 | "Esta conta do YouTube já está em outro perfil" | Você entrou antes só com o YouTube, e isso criou um perfil separado. Entre com o YouTube, use **Excluir minha conta** no Painel, entre com a Twitch e vincule o YouTube de novo. |
-| "Não foi possível falar com o servidor" | O Worker não foi publicado (passo 4) ou está com erro. Veja os logs em dash.cloudflare.com > Workers > `fantasfor-overlay-api` > **Logs**. |
+| "Não foi possível falar com o servidor" | O Worker não foi publicado (passo 4) ou está com erro. Veja os logs em dash.cloudflare.com > Workers > `streamfantas-api` > **Logs**. |
 | Depois de 7 dias o YouTube pede para vincular de novo | Normal no modo de teste do Google. Some quando o app for verificado. |
 | Multichat mostra "tempo real indisponível" | O servidor publicado é o da Fase 1. Rode `npx.cmd wrangler deploy` de novo (passo 8). |
 | "A Twitch recusou ligar o chat" | Confira se autorizou as permissões de chat e tente de novo. Veja os logs do Worker (linha `OVL_EVENTSUB`). |

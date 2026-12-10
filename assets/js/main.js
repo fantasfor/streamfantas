@@ -1,4 +1,4 @@
-// Fantasfor Overlay: roteador por # (igual às wikis), barra lateral, idioma, conta e notas de atualização.
+// StreamFantas: roteador por # (igual às wikis), barra lateral, idioma, conta e notas de atualização.
 // As páginas ficam em pages/*.html e o código de cada uma em assets/js/pages/*.js (baixado só ao abrir).
 import { t, getLang, setLang, applyI18n } from './i18n.js';
 import { loadMe, logout } from './session.js';
@@ -117,7 +117,7 @@ async function renderAccount() {
 function updateDocumentTitle() {
   const page = currentPageName();
   const link = document.querySelector(`a.nav-link[data-page="${page}"] .nav-label`);
-  document.title = page !== 'home' && link ? `${link.textContent.trim()} — Fantasfor Overlay` : 'Fantasfor Overlay';
+  document.title = page !== 'home' && link ? `${link.textContent.trim()} — StreamFantas` : 'StreamFantas';
 }
 
 async function swapContent(html) {

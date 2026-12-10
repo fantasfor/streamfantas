@@ -67,7 +67,7 @@ export function makeVault(secret, { now = () => Date.now() } = {}) {
     if (!keys.has(purpose)) {
       base = base || await subtle().importKey('raw', encoder.encode(String(secret)), 'HKDF', false, ['deriveKey']);
       keys.set(purpose, subtle().deriveKey(
-        { name: 'HKDF', hash: 'SHA-256', salt: encoder.encode('fantasfor-overlay'), info: encoder.encode(`ovl:${purpose}`) },
+        { name: 'HKDF', hash: 'SHA-256', salt: encoder.encode('streamfantas'), info: encoder.encode(`ovl:${purpose}`) },
         base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'],
       ));
     }

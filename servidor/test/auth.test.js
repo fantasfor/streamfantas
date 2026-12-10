@@ -136,7 +136,7 @@ test('state errado, cookie ausente ou verifier errado não entram', async () => 
   const s = await runOAuth(app, 'twitch', { tamper: 'state' });
   assert.equal(s.params.get('erro'), 'state');
   const c = await runOAuth(app, 'twitch', { tamper: 'cookie' });
-  assert.ok(c.back.startsWith('https://fantasfor.github.io/fantasfor-overlay/#entrar?'));
+  assert.ok(c.back.startsWith('https://fantasfor.github.io/streamfantas/#entrar?'));
   assert.equal(c.params.get('erro'), 'state');
   const v = await runOAuth(app, 'youtube', { tamper: 'verifier' });
   assert.equal(v.ex.status, 400);

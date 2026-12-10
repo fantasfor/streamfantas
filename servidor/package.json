@@ -1,6 +1,6 @@
 {
-  "name": "fantasfor-overlay-api",
-  "description": "Servidor do Fantasfor Overlay no Cloudflare Workers: login com Twitch e YouTube, vínculo de contas e sessões",
+  "name": "streamfantas-api",
+  "description": "Servidor do StreamFantas no Cloudflare Workers: login com Twitch e YouTube, vínculo de contas e sessões",
   "private": true,
   "type": "module",
   "engines": {

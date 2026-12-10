@@ -8,13 +8,13 @@ import { STAGE } from './widgets/schema.js';
 const lang = /^en/i.test(navigator.language || '') ? 'en' : 'pt';
 const T = {
   pt: {
-    bad: 'Este link de overlay não vale mais (a chave foi trocada ou o overlay foi excluído). Copie a URL nova no editor do Fantasfor Overlay.',
-    missing: 'Link de overlay incompleto. Copie a URL no editor do Fantasfor Overlay.',
+    bad: 'Este link de overlay não vale mais (a chave foi trocada ou o overlay foi excluído). Copie a URL nova no editor do StreamFantas.',
+    missing: 'Link de overlay incompleto. Copie a URL no editor do StreamFantas.',
     offline: 'Sem conexão com o servidor. Tentando de novo...',
   },
   en: {
-    bad: 'This overlay link is no longer valid (the key was changed or the overlay was deleted). Copy the new URL from the Fantasfor Overlay editor.',
-    missing: 'Incomplete overlay link. Copy the URL from the Fantasfor Overlay editor.',
+    bad: 'This overlay link is no longer valid (the key was changed or the overlay was deleted). Copy the new URL from the StreamFantas editor.',
+    missing: 'Incomplete overlay link. Copy the URL from the StreamFantas editor.',
     offline: 'No connection to the server. Retrying...',
   },
 }[lang];

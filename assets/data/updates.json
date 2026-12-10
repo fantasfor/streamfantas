@@ -10,6 +10,7 @@
         "Publicação do site pelo GitHub Actions com o endereço do servidor configurável"
       ],
       "changed": [
+        "O projeto agora se chama StreamFantas: novo nome no site, no OBS e no endereço (fantasfor.github.io/streamfantas)",
         "\"Mais recursos (em breve)\" deu lugar à página Ajuda",
         "A tecla Esc fecha o menu no celular e o item da página atual é anunciado para leitores de tela",
         "Passo a passo de publicação reescrito em linguagem simples"
@@ -24,6 +25,7 @@
         "Site publishing through GitHub Actions with a configurable server address"
       ],
       "changed": [
+        "The project is now called StreamFantas: new name on the site, in OBS and in the address (fantasfor.github.io/streamfantas)",
         "\"More features (coming soon)\" was replaced by the Help page",
         "Esc closes the menu on phones and the current page item is announced to screen readers",
         "Publishing guide rewritten in plain language"
@@ -152,7 +154,7 @@
     "date": "2026-12-09",
     "pt": {
       "added": [
-        "Primeira versão do Fantasfor Overlay: plataforma de overlays para lives da Twitch e do YouTube, com o mesmo visual das wikis em roxo Twitch e detalhes em vermelho YouTube",
+        "Primeira versão do StreamFantas: plataforma de overlays para lives da Twitch e do YouTube, com o mesmo visual das wikis em roxo Twitch e detalhes em vermelho YouTube",
         "Página inicial com atalhos para todas as seções, \"Comece agora\" e notas de atualização",
         "Entrar com a Twitch ou com o YouTube (Google), sem senha: o login é feito na própria plataforma e os tokens ficam só no servidor, cifrados",
         "Painel: perfil, contas vinculadas (vincular e desvincular a Twitch e o YouTube no mesmo perfil), sair e excluir a conta",
@@ -166,7 +168,7 @@
     },
     "en": {
       "added": [
-        "First version of Fantasfor Overlay: an overlay platform for Twitch and YouTube streams, with the same look as the wikis in Twitch purple and YouTube red details",
+        "First version of StreamFantas: an overlay platform for Twitch and YouTube streams, with the same look as the wikis in Twitch purple and YouTube red details",
         "Home page with shortcuts to every section, \"Get started\" and update notes",
         "Sign in with Twitch or YouTube (Google), no password: you sign in on the platform itself and the tokens stay on the server only, encrypted",
         "Dashboard: profile, linked accounts (link and unlink Twitch and YouTube to the same profile), sign out and delete the account",

@@ -1,4 +1,4 @@
-# Fantasfor Overlay
+# StreamFantas
 
 Plataforma de overlays para lives da Twitch e do YouTube (multichat, alertas, metas, pontos, sorteios com minigames).
 
@@ -13,7 +13,7 @@ Plataforma de overlays para lives da Twitch e do YouTube (multichat, alertas, me
 - `assets/css/`: estilos (`style.css` importa o resto); cores em `base/variables.css`
 - `assets/js/`: `main.js` (rotas), `i18n.js` (PT/EN), `session.js` (login), `config.js` (endereço do servidor), `pages/*.js`
 - `assets/data/updates.json`: notas de atualização (aparecem na página inicial)
-- `servidor/`: Cloudflare Worker `fantasfor-overlay-api` (OAuth, sessões, tempo real, alertas, pontos, sorteios). Testes: `cd servidor; npm.cmd test`
+- `servidor/`: Cloudflare Worker `streamfantas-api` (OAuth, sessões, tempo real, alertas, pontos, sorteios). Testes: `cd servidor; npm.cmd test`
 - `tools/dev_server.py`: servidor local sem cache
 
 ## Rodar no PC

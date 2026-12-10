@@ -645,7 +645,7 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     stadiumPath(ctx, -TRACK.width / 2 - 6);
     ctx.fillStyle = '#21142f';
     ctx.fill();
-    text('FANTASFOR', TRACK.cx, TRACK.cy, { size: 90, font: 'Cinzel', color: hexA(props.colorA, 0.35), stroke: false });
+    text('STREAMFANTAS', TRACK.cx, TRACK.cy, { size: 90, font: 'Cinzel', color: hexA(props.colorA, 0.35), stroke: false });
     // linha de chegada xadrez
     const x0 = TRACK.cx;
     const y0 = TRACK.cy + TRACK.R - TRACK.width / 2;

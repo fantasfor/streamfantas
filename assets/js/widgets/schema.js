@@ -52,7 +52,7 @@ export const WIDGETS = {
     phase: 2,
     size: [700, 120],
     props: {
-      text: { type: 'textarea', max: 500, def: 'Fantasfor Overlay' },
+      text: { type: 'textarea', max: 500, def: 'StreamFantas' },
       font: P.font('Cinzel'),
       fontSize: P.size(64, 8, 300),
       color: P.color('#ffffff'),

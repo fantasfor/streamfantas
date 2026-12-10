@@ -23,7 +23,7 @@ jobs:
     env:
       # Endereço do Worker publicado. Para trocar sem mexer no código, crie a variável do repositório
       # OVERLAY_API_URL (Settings > Secrets and variables > Actions > Variables), ex.: https://api.seudominio.com.br
-      DEFAULT_API: https://fantasfor-overlay-api.gdmbot-loja.workers.dev
+      DEFAULT_API: https://streamfantas-api.gdmbot-loja.workers.dev
       OVERLAY_API_URL: ${{ vars.OVERLAY_API_URL }}
     steps:
       - name: Checkout

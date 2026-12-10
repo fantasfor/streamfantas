@@ -216,7 +216,7 @@ export const PT = {
   // ---- moderação
   'md.title': 'Moderação',
   'md.needLogin': 'Entre com a Twitch ou o YouTube para configurar a moderação.',
-  'md.lead': 'Filtro de palavras para alertas e leitura em voz, e lista de espectadores bloqueados. Não apaga nada na Twitch nem no YouTube: vale só para o Fantasfor Overlay.',
+  'md.lead': 'Filtro de palavras para alertas e leitura em voz, e lista de espectadores bloqueados. Não apaga nada na Twitch nem no YouTube: vale só para o StreamFantas.',
   'md.lists': 'Listas',
   'md.listHint': 'Uma palavra ou nome por linha (ou separados por vírgula). Palavras contam só inteiras: "merda" pega "merda", mas não "merdadeiro". Quem está bloqueado não gera alerta, não ganha pontos e não usa comandos.',
   'md.defaults': 'Acrescentar a lista padrão de palavrões',
@@ -456,7 +456,7 @@ export const EN = {
 
   'md.title': 'Moderation',
   'md.needLogin': 'Sign in with Twitch or YouTube to set up moderation.',
-  'md.lead': 'Word filter for alerts and text-to-speech, and a list of blocked viewers. Nothing is deleted on Twitch or YouTube: it only applies to Fantasfor Overlay.',
+  'md.lead': 'Word filter for alerts and text-to-speech, and a list of blocked viewers. Nothing is deleted on Twitch or YouTube: it only applies to StreamFantas.',
   'md.lists': 'Lists',
   'md.listHint': 'One word or name per line (or comma separated). Only whole words count. Blocked viewers do not trigger alerts, earn points or use commands.',
   'md.defaults': 'Add the default swear-word list',

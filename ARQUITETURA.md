@@ -1,4 +1,4 @@
-# Fantasfor Overlay — Arquitetura
+# StreamFantas — Arquitetura
 
 Plataforma de overlays para lives da Twitch e do YouTube (estilo StreamElements): multichat, editor de overlays com URL para o OBS, alertas, metas, pontos dos espectadores, sorteios e sorteios com minigame.
 
@@ -9,7 +9,7 @@ Este documento descreve a arquitetura completa. A Fase 1 (esta) entrega só o es
 ## 1. Visão geral
 
 ```
- Navegador do streamer                    Cloudflare (Worker "fantasfor-overlay-api")          Plataformas
+ Navegador do streamer                    Cloudflare (Worker "streamfantas-api")          Plataformas
  (GitHub Pages, site estático)            ─────────────────────────────────────────           ─────────────
  ┌──────────────────────────┐   HTTPS    ┌─────────────────────────────────────────┐   OAuth   ┌──────────┐
  │ painel, editor, multichat│──────────▶│ rotas /auth/*  (OAuth Twitch e Google)   │◀────────▶│  Twitch  │
@@ -29,8 +29,8 @@ Este documento descreve a arquitetura completa. A Fase 1 (esta) entrega só o es
                                                 └──────────────────┘
 ```
 
-- **Site**: estático no GitHub Pages (`fantasfor.github.io/fantasfor-overlay`), mesma estrutura das wikis: SPA com rotas por `#`, páginas em `pages/`, componentes em `components/`, textos PT/EN em `assets/js/i18n.js`.
-- **Backend**: um Cloudflare Worker novo, `fantasfor-overlay-api`, separado do `gdmbot-loja`. Código na pasta `servidor/` deste projeto.
+- **Site**: estático no GitHub Pages (`fantasfor.github.io/streamfantas`), mesma estrutura das wikis: SPA com rotas por `#`, páginas em `pages/`, componentes em `components/`, textos PT/EN em `assets/js/i18n.js`.
+- **Backend**: um Cloudflare Worker novo, `streamfantas-api`, separado do `gdmbot-loja`. Código na pasta `servidor/` deste projeto.
 - **Tempo real**: Durable Objects (um por streamer) com WebSockets, a partir da Fase 2.
 - **Dados**: Firestore do projeto `gdmbot-141e7`, coleções com prefixo `ovl_`, acessadas só pelo Worker.
 
@@ -51,7 +51,7 @@ Este documento descreve a arquitetura completa. A Fase 1 (esta) entrega só o es
 
 **Custos**: o plano grátis da Cloudflare (Workers e Durable Objects com SQLite) e o plano grátis do Firebase (Spark) devem bastar para começar. Se a plataforma crescer, o Workers Paid custa US$ 5/mês. Os limites exatos mudam: conferir na página de preços antes de abrir para outros streamers.
 
-**Domínio próprio (mais tarde)**: para publicar o app do Google para qualquer pessoa (sair do modo de teste), o Google pede um domínio verificado. Um domínio próprio (ex.: `fantasforoverlay.com.br`, com `api.` apontando para o Worker) resolve isso e também deixa as URLs mais bonitas. Não é necessário na Fase 1.
+**Domínio próprio (mais tarde)**: para publicar o app do Google para qualquer pessoa (sair do modo de teste), o Google pede um domínio verificado. Um domínio próprio (ex.: `streamfantas.com.br`, com `api.` apontando para o Worker) resolve isso e também deixa as URLs mais bonitas. Não é necessário na Fase 1.
 
 ## 3. Como receber os eventos
 
@@ -172,7 +172,7 @@ As regras do Firestore das wikis já terminam com `match /{document=**} { allow 
 - Cada recurso novo pede o escopo dele só quando o streamer liga o recurso (autorização incremental), com tela explicando o porquê.
 
 **URLs de overlay**
-- Formato: `https://fantasfor.github.io/fantasfor-overlay/overlay.html#<overlayId>.<chave>`. A chave (128 bits) fica depois do `#`, então não vai para os logs do GitHub nem do Worker.
+- Formato: `https://fantasfor.github.io/streamfantas/overlay.html#<overlayId>.<chave>`. A chave (128 bits) fica depois do `#`, então não vai para os logs do GitHub nem do Worker.
 - O overlay manda a chave no corpo de um POST (nunca em endereço), o Worker compara o SHA-256 com o `keyHash` guardado e devolve um bilhete de WebSocket de 60 s, cifrado e preso ao overlay e à versão da chave.
 - A chave só permite **mostrar** aquele overlay. Não dá acesso ao painel nem a outros overlays.
 - Botão "Gerar nova chave" troca a chave na hora: o Durable Object fecha (código 4001) os OBS que usavam a versão antiga, e a URL antiga não conecta mais. Excluir o overlay faz o mesmo.
@@ -190,7 +190,7 @@ As regras do Firestore das wikis já terminam com `match /{document=**} { allow 
 ## 6. Organização do código
 
 ```
-fantasfor-overlay/
+streamfantas/                 (repositório; a pasta no PC continua fantasfor-overlay/)
   index.html                 casca do site (SPA)
   overlay.html               página que o OBS abre (#<id>.<chave>)
   components/sidebar.html    barra lateral
@@ -205,7 +205,7 @@ fantasfor-overlay/
   assets/js/games/           rng.js (gerador com semente), logic.js (sorteio e simulação dos 3 minigames, usado também
                              pelo servidor), giveaway-spec.js (opções do sorteio), view.js (desenho dos minigames em Canvas)
   assets/data/updates.json   notas de atualização
-  servidor/                  Cloudflare Worker "fantasfor-overlay-api"
+  servidor/                  Cloudflare Worker "streamfantas-api"
     src/worker.js            rotas de login/conta + classe do Durable Object "Canal"
     src/realtime.js          rotas da Fase 2: overlays, tempo real, multichat, /eventsub, eventos de teste
     src/canal.js             lógica do Durable Object (WebSockets, histórico, leitura do YouTube com cota,

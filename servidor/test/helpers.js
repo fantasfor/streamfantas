@@ -14,7 +14,7 @@ export const ENV = {
   GOOGLE_CLIENT_ID: 'g-id.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: 'g-secret',
   ALLOWED_ORIGINS: 'https://fantasfor.github.io,http://localhost:8800',
-  SITE_URL: 'https://fantasfor.github.io/fantasfor-overlay/',
+  SITE_URL: 'https://fantasfor.github.io/streamfantas/',
 };
 
 const enc = (obj) => bytesToB64url(new TextEncoder().encode(JSON.stringify(obj)));

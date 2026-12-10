@@ -218,7 +218,7 @@ async function devLogin(app, host = 'http://localhost:8787') {
 test('dev-login: só com DEV_LOGIN=1, banco em memória e endereço local', async () => {
   assert.equal((await devLogin(makeApp().app)).status, 404);
   assert.equal((await devLogin(makeApp({ env: { DEV_LOGIN: '1' }, storeKind: 'firestore' }).app)).status, 404);
-  assert.equal((await devLogin(makeApp({ env: { DEV_LOGIN: '1' } }).app, 'https://fantasfor-overlay-api.gdmbot-loja.workers.dev')).status, 404);
+  assert.equal((await devLogin(makeApp({ env: { DEV_LOGIN: '1' } }).app, 'https://streamfantas-api.gdmbot-loja.workers.dev')).status, 404);
   const ok = await devLogin(makeApp({ env: { DEV_LOGIN: '1' } }).app, 'http://192.168.3.12:8787');
   assert.equal(ok.status, 200);
   assert.equal(ok.data.me.accounts.twitch.name, 'Streamer de teste');

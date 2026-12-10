@@ -43,7 +43,7 @@ const STRINGS = {
     'account.loading': 'carregando...',
     'account.open': 'abrir o painel',
 
-    'footer.copyright': '© {year} Fantasfor Overlay — feito por Fantasfor',
+    'footer.copyright': '© {year} StreamFantas — feito por Fantasfor',
     'footer.rights': 'Twitch e YouTube são marcas de seus donos. Este site não é afiliado à Twitch nem ao Google.',
 
     'home.welcome': 'Bem-vindo ao',
@@ -206,7 +206,7 @@ const STRINGS = {
     'account.loading': 'loading...',
     'account.open': 'open dashboard',
 
-    'footer.copyright': '© {year} Fantasfor Overlay — made by Fantasfor',
+    'footer.copyright': '© {year} StreamFantas — made by Fantasfor',
     'footer.rights': 'Twitch and YouTube are trademarks of their owners. This site is not affiliated with Twitch or Google.',
 
     'home.welcome': 'Welcome to',

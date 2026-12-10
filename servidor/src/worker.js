@@ -1,5 +1,5 @@
 /**
- * Fantasfor Overlay — servidor (Cloudflare Worker "fantasfor-overlay-api").
+ * StreamFantas — servidor (Cloudflare Worker "streamfantas-api").
  *
  * Segredos (nunca no código; `npx.cmd wrangler secret put NOME`):
  *   OVL_SECRET                segredo longo e aleatório; dele saem as chaves de cifra (src/crypto.js)
@@ -37,7 +37,7 @@ import { makeRateLimiter, bucketFor } from './ratelimit.js';
 
 const STATE_SECONDS = 600;
 const TICKET_SECONDS = 300;
-const DEFAULT_SITE = 'https://fantasfor.github.io/fantasfor-overlay/';
+const DEFAULT_SITE = 'https://fantasfor.github.io/streamfantas/';
 const globalFetch = (...args) => globalThis.fetch(...args);
 // um por instância do Worker (createApp roda a cada pedido; o limite precisa sobreviver entre eles)
 const sharedLimiter = makeRateLimiter();
@@ -80,8 +80,8 @@ function redirect(location, extra = {}) {
 
 function htmlError(message, status = 400) {
   const safe = String(message).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
-  return new Response(`<!doctype html><meta charset="utf-8"><title>Fantasfor Overlay</title>
-<body style="background:#0b0a09;color:#f3efe8;font-family:sans-serif;padding:40px"><h1>Fantasfor Overlay</h1><p>${safe}</p></body>`, {
+  return new Response(`<!doctype html><meta charset="utf-8"><title>StreamFantas</title>
+<body style="background:#0b0a09;color:#f3efe8;font-family:sans-serif;padding:40px"><h1>StreamFantas</h1><p>${safe}</p></body>`, {
     status,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", ...SECURITY_HEADERS },
   });
@@ -345,7 +345,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
   function health() {
     return json({
       ok: Boolean(vault && accounts && providerConfigured(env, 'twitch') && providerConfigured(env, 'youtube')),
-      servico: 'fantasfor-overlay-api',
+      servico: 'streamfantas-api',
       fase: 5,
       tempoReal: env.CANAL ? 'ok' : 'faltando o Durable Object CANAL (wrangler.toml)',
       segredo: vault ? 'ok' : 'faltando OVL_SECRET (mínimo 32 caracteres)',
@@ -409,7 +409,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
         }
       }
 
-      if (path === '/') return json({ ok: true, servico: 'fantasfor-overlay-api', erroSegredo: vaultError ? true : undefined });
+      if (path === '/') return json({ ok: true, servico: 'streamfantas-api', erroSegredo: vaultError ? true : undefined });
       return json({ ok: false, error: 'not_found' }, 404);
     },
   };
