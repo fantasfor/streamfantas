@@ -1,5 +1,53 @@
 [
   {
+    "version": "0.6.0",
+    "date": "2026-12-10",
+    "pt": {
+      "added": [
+        "Enviar imagem, GIF e som direto do computador (alertas, metas, loja de pontos e editor), com a lista \"Meus arquivos\"",
+        "Perfis de alertas com nome (ex.: \"Alertas GW2\" e \"Alertas Dota\"); cada widget de alertas escolhe o perfil",
+        "Versões do multichat com nome na página Multichat, cada uma com aparência e URL do OBS próprias",
+        "Chat configurável: cor dos nomes, cantos, espaços, altura da linha, contorno, faixa da plataforma, esconder comandos e bots",
+        "Bônus opcional para sub da Twitch e membro do YouTube nos minigames (mais vida e mais velocidade)",
+        "Predefinições de sorteio com nome, salvas na conta",
+        "Novos widgets no editor: forma/fundo, texto rolante, vídeo por link e página web (isolada por segurança)",
+        "Botão \"Duplicar overlay\" no editor"
+      ],
+      "changed": [
+        "Arena de tiro: muros, caixotes e pedras de verdade; os jogadores se escondem e os tiros batem na cobertura",
+        "Arena medieval: movimento contínuo, golpes com a espada balançando e personagens virando para o lado certo",
+        "Cenários novos nos três minigames (areia e arquibancada com tochas, terreno com mato, pista com grama e público), desenhados uma vez só para continuar leve no OBS",
+        "Opções de cada alerta separadas em Mídia, Texto, Animação e Voz",
+        "Galeria do editor separada em \"Do StreamFantas\", \"Seu conteúdo\" e \"De fora do site\""
+      ],
+      "fixed": [
+        "Sons de alertas por link https agora tocam no OBS (faltava a permissão de mídia na página)"
+      ]
+    },
+    "en": {
+      "added": [
+        "Upload images, GIFs and sounds straight from your computer (alerts, goals, points store and editor), with a \"My files\" list",
+        "Named alert profiles (e.g. \"GW2 alerts\" and \"Dota alerts\"); each alert widget picks its profile",
+        "Named multichat versions on the Multichat page, each with its own look and OBS URL",
+        "Configurable chat: name color, corners, spacing, line height, outline, platform strip, hide commands and bots",
+        "Optional bonus for Twitch subs and YouTube members in minigames (more HP and speed)",
+        "Named giveaway presets saved to your account",
+        "New editor widgets: shape/background, scrolling text, video by link and web page (sandboxed)",
+        "\"Duplicate overlay\" button in the editor"
+      ],
+      "changed": [
+        "Shooting arena: real walls, crates and rocks; players take cover and shots hit the cover",
+        "Medieval arena: continuous movement, swinging swords and characters facing the right way",
+        "New scenery in all three minigames, drawn once so it stays light in OBS",
+        "Each alert's options split into Media, Text, Animation and Voice",
+        "Editor gallery split into \"From StreamFantas\", \"Your content\" and \"From outside\""
+      ],
+      "fixed": [
+        "Alert sounds from https links now play in OBS (the page was missing the media permission)"
+      ]
+    }
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-10",
     "pt": {

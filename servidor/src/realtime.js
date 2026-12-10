@@ -19,7 +19,7 @@
  *   POST /api/auth/dev-login                     SÓ no PC: entra como "Streamer de teste" (DEV_LOGIN=1 + banco em memória)
  *
  * Fase 3 (alertas, metas, pontos, moderação):
- *   GET  /api/settings                 (sessão)  { alerts, goals, points, moderation }
+ *   GET  /api/settings                 (sessão)  { alerts, goals, points, moderation, presets }
  *   POST /api/settings/{parte}         (sessão)  grava uma parte (validada) e avisa o canal
  *   POST /api/alerts/twitch/enable     (sessão)  assina seguidor, subs, bits, raid e live no EventSub
  *   POST /api/alerts/control           (sessão)  { action: pause|resume|skip }
@@ -39,6 +39,7 @@ import { subscribeChat, subscribeAlerts, unsubscribe, sendChat, verifyEventSub, 
 import { providerConfigured } from './oauth.js';
 import { makeViewersStore } from './viewers-store.js';
 import { sanitizeSettings, sanitizePart, SETTINGS_PARTS, ALERT_TYPES } from '../../assets/js/widgets/settings.js';
+import { MEDIA_LIMITS, MEDIA_TYPES } from './media.js';
 
 const WS_TICKET_SECONDS = 60;
 export const TWITCH_READ_SCOPES = ['user:read:chat', 'user:bot', 'channel:bot'];
@@ -75,6 +76,44 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
   // canal pode não existir (ex.: testes sem Durable Object): avisos para o OBS são "melhor esforço"
   async function tryCanal(uid, path, body) {
     try { return await callCanal(uid, path, body); } catch (e) { return null; }
+  }
+
+  // -------------------------------------------------------------- arquivos (Fase 6)
+  async function mediaToken(uid) {
+    return vault.seal({ u: uid }, 'media');
+  }
+
+  function withUrl(f, token, origin) {
+    return { ...f, url: `${origin}/m/${token}/${f.id}.${f.ext}` };
+  }
+
+  const MEDIA_HEADERS = {
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+    'Cross-Origin-Resource-Policy': 'cross-origin',
+    'Access-Control-Allow-Origin': '*',
+    'Referrer-Policy': 'no-referrer',
+  };
+
+  async function serveMedia(request, token, id) {
+    const cache = globalThis.caches && globalThis.caches.default;
+    if (cache && request.method === 'GET') {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+    }
+    const t = await vault.open(token, 'media');
+    if (!t || !t.u) return new Response('not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    const res = await canal(t.u).fetch(`https://canal/media/get?id=${id}`, { headers: { 'X-Ovl-Uid': t.u } });
+    if (!res.ok) return new Response('not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    const type = res.headers.get('Content-Type') || 'application/octet-stream';
+    if (!Object.values(MEDIA_TYPES).includes(type)) return new Response('not found', { status: 404 });
+    const bytes = await res.arrayBuffer();
+    const out = new Response(request.method === 'HEAD' ? null : bytes, { headers: { 'Content-Type': type, 'Content-Length': String(bytes.byteLength), ...MEDIA_HEADERS } });
+    if (cache && request.method === 'GET') {
+      try { await cache.put(request, out.clone()); } catch (e) { /* cache é só um extra */ }
+    }
+    return out;
   }
 
   async function wsTicket(data) {
@@ -290,13 +329,43 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     }
 
     // daqui para baixo: só com sessão
+    // Fase 6: arquivos enviados do computador (guardados no Durable Object do canal; ver src/media.js)
+    if (path === '/api/media/upload' && m === 'POST') {
+      const uid = await sessionUid(request);
+      const size = Number(request.headers.get('Content-Length') || 0);
+      if (size > MEDIA_LIMITS.fileBytes) throw new AppError('file_too_big', 413);
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.length > MEDIA_LIMITS.fileBytes) throw new AppError('file_too_big', 413);
+      const res = await canal(uid).fetch(`https://canal/media/put?name=${encodeURIComponent(String(url.searchParams.get('name') || '').slice(0, 200))}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Ovl-Uid': uid }, body: bytes,
+      });
+      const r = await res.json().catch(() => ({}));
+      if (!r.ok) throw new AppError(r.error || 'upload_failed', 400);
+      return json({ ok: true, file: withUrl(r.file, await mediaToken(uid), url.origin) });
+    }
+    if (path === '/api/media' && m === 'GET') {
+      const uid = await sessionUid(request);
+      const r = await callCanal(uid, '/media/list');
+      const token = await mediaToken(uid);
+      return json({ ok: true, files: (r.files || []).map((f) => withUrl(f, token, url.origin)), used: r.used || 0, limits: MEDIA_LIMITS });
+    }
+    if (path === '/api/media/delete' && m === 'POST') {
+      const uid = await sessionUid(request);
+      const body = await readBody(request);
+      const r = await callCanal(uid, '/media/delete', { id: String(body.id || '') });
+      if (!r.ok) throw new AppError(r.error || 'not_found', 404);
+      return json({ ok: true });
+    }
+    const media = /^\/m\/([A-Za-z0-9_-]{20,400})\/([a-z0-9]{12})\.(png|jpg|gif|webp|mp3|ogg|wav)$/.exec(path);
+    if (media && (m === 'GET' || m === 'HEAD')) return serveMedia(request, media[1], media[2]);
+
     const ov = /^\/api\/overlays(?:\/([A-Za-z0-9_-]+)(?:\/(save|rotate-key|delete))?)?$/.exec(path);
     if (ov) {
       const uid = await sessionUid(request);
       if (!ov[1] && m === 'GET') return json({ ok: true, overlays: await overlays.list(uid) });
       if (!ov[1] && m === 'POST') {
         const body = await readBody(request);
-        return json({ ok: true, overlay: await overlays.create(uid, { name: body.name, template: body.template }) });
+        return json({ ok: true, overlay: await overlays.create(uid, { name: body.name, template: body.template, copyFrom: body.copyFrom ? String(body.copyFrom) : '' }) });
       }
       return overlayRoute(request, uid, ov[1], ov[2]);
     }
@@ -406,10 +475,10 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
         return json(r);
       },
     };
-    const sp = /^\/api\/settings\/(alerts|goals|points|moderation)$/.exec(path);
+    const sp = /^\/api\/settings\/(alerts|goals|points|moderation|presets)$/.exec(path);
     if (sp && m === 'POST') {
       const uid = await sessionUid(request);
-      return json(await saveSettings(uid, sp[1], await readBody(request, 100_000)));
+      return json(await saveSettings(uid, sp[1], await readBody(request, 300_000))); // perfis de alerta deixam maior
     }
     const route = routes[`${m} ${path}`];
     if (!route) return null;

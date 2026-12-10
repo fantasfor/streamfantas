@@ -8,6 +8,7 @@ import { onLeavePage } from '../page-life.js';
 import { needLoginHtml, wireDevLogin } from './need-login.js';
 import { FONTS } from '../widgets/schema.js';
 import { cleanBySpec } from '../widgets/settings.js';
+import { mediaButtonsHtml } from './media-picker.js';
 
 /** Devolve true se há login; se não, desenha a caixa "entre para usar". */
 export async function requireLogin(box, titleKey, textKey, again) {
@@ -105,7 +106,7 @@ export function fieldHtml(prefix, key, spec, value, extra = '') {
     case 'datetime':
       return `<label class="ed-field"><span>${label}</span><input type="datetime-local" id="${id}" ${data} value="${esc(value)}"></label>`;
     case 'url':
-      return `<label class="ed-field ed-wide"><span>${label}</span><input type="url" id="${id}" ${data} value="${esc(value)}" maxlength="${spec.max || 600}" placeholder="https://"></label>`;
+      return `<label class="ed-field ed-wide"><span>${label}</span><input type="url" id="${id}" ${data} value="${esc(value)}" maxlength="${spec.max || 600}" placeholder="https://">${mediaButtonsHtml(spec.media)}</label>`;
     case 'list':
       return `<label class="ed-field ed-wide"><span>${label}</span><textarea id="${id}" ${data} rows="6" spellcheck="false">${esc((value || []).join('\n'))}</textarea></label>`;
     default:

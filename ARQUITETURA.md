@@ -187,6 +187,11 @@ As regras do Firestore das wikis já terminam com `match /{document=**} { allow 
 
 **Limite de pedidos (Fase 5)**: janela fixa de 1 minuto por IP (`CF-Connecting-IP`), na memória de cada instância do Worker: 30/min para login, troca do código, bilhete de vínculo e conexão do OBS; 60/min para abrir WebSocket; 300/min para o resto da API. O webhook da Twitch (`/eventsub`) fica de fora porque já confere a assinatura HMAC. Sem o cabeçalho (PC e testes) não limita. Resposta `429 rate_limited` com `Retry-After`. Não é um limite global exato (várias instâncias), mas barra abuso de um endereço sem custo; um limite global exigiria Durable Object ou o Rate Limiting da Cloudflare.
 
+**Arquivos enviados (Fase 6)**: ficam no Durable Object do canal (armazenamento SQLite, incluso no plano grátis), em pedaços de 120 KB (`mchunk:<id>:<nnn>`) mais um índice (`media:index`). Limites: 5 MB por arquivo, 40 MB e 60 arquivos por conta. O tipo é decidido pelos primeiros bytes (PNG, JPG, GIF, WEBP, MP3, OGG, WAV); SVG e HTML são recusados. Endereço público `/m/<dono cifrado>/<id>.<ext>`: o uid vai cifrado pelo cofre (uso `media`), então não aparece e não dá para adivinhar arquivos de outra pessoa. Resposta com `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, cache de 1 dia (Cache API da Cloudflare). Limites por IP: 20 envios/min e 600 leituras/min. Por que não R2: o R2 pede cartão cadastrado mesmo no plano grátis; o Durable Object já existe e não precisa de configuração. Se um dia o espaço apertar, dá para trocar só `src/media.js` por R2.
+
+**Página web no overlay (Fase 6)**: widget `web` com `<iframe sandbox="allow-scripts">` (sem `allow-same-origin`, `allow-top-navigation`, `allow-popups` e `allow-forms`), só https (`safeFrameUrl`), `referrerpolicy=no-referrer`. CSP das páginas: `frame-src https:` e `media-src` para sons e vídeos.
+
+
 ## 6. Organização do código
 
 ```
@@ -213,6 +218,7 @@ streamfantas/                 (repositório; a pasta no PC continua fantasfor-ov
     src/canal-deps.js        o que o Durable Object usa de fora (tokens, Twitch, Firestore)
     src/points.js            pontos e comandos do chat
     src/ratelimit.js         limite de pedidos por IP
+    src/media.js             arquivos enviados (Fase 6): tipo pelos bytes, pedaços no Durable Object
     src/giveaway.js          sorteio, minigames, comandos do jogo e histórico
     src/viewers-store.js     cópia dos pontos no Firestore (10 documentos por canal)
     src/overlays.js          overlays e chaves secretas
@@ -238,6 +244,7 @@ streamfantas/                 (repositório; a pasta no PC continua fantasfor-ov
 | **3 (feita, 0.3.0)** | Alertas, metas, pontos e moderação | EventSub (follow, subs, gift, bits, raid, live); Super Chat, Super Sticker, membros e marcos do YouTube; alertas com imagem/GIF, som, texto com variáveis, animações e variações por valor, fila com pausar/pular, leitura em voz com filtro; metas com barra, data final e comemoração; pontos por tempo, mensagem e apoio, comandos `!pontos !top !dar !loja !resgatar !unir`, loja, ranking, gravação em lote; palavras proibidas e espectadores bloqueados; páginas Alertas, Metas, Pontos e Moderação; widgets Alertas, Meta e Top de pontos |
 | **4 (feita, 0.4.0)** | Sorteio e minigames | Sorteio por palavra-chave no chat, filtros (seguidor/sub/membro, mínimo de pontos), sorteio com peso; minigames: arena medieval todos contra todos, arena de tiro, corrida de carrinhos. Simulação **determinística** com semente: o Durable Object sorteia a semente e calcula o vencedor; o overlay só desenha a mesma simulação (Canvas). Assim o resultado não depende do PC do streamer e pode ser auditado |
 | **5 (feita, 0.5.0)** | Ajuda e publicação | Página Ajuda; acessibilidade (pular para o conteúdo, foco no título, `aria-current`, Esc no menu); limite de pedidos por IP no Worker (`src/ratelimit.js`); GitHub Actions com `OVERLAY_API_URL` opcional; passo a passo para leigo. As sugestões abaixo continuam abertas |
+| **6 (feita, 0.6.0)** | Arquivos, perfis e minigames | Envio de imagem/GIF/som (`src/media.js`); perfis de alertas (`alerts.profiles`, widget com `profile`); versões do chat com nome na página Multichat; chat configurável; bônus de sub/membro nos minigames (`gameBonus`, algoritmo `fo-games-2` com cobertura na arena de tiro; registros `fo-games-1` continuam conferindo); predefinições de sorteio (`presets`); widgets `shape`, `ticker`, `video`, `web`; duplicar overlay; cenários pré-desenhados em canvas fora da tela |
 
 **Sugestões para depois (extras ainda não feitos)**
 - Comandos personalizados e temporizadores (mensagens automáticas no chat).

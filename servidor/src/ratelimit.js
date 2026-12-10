@@ -7,6 +7,8 @@ export const LIMITS = {
   auth: 30, // login, troca do código, bilhete de vínculo, conexão do OBS
   ws: 60, // abrir WebSocket
   api: 300, // o resto da API (o painel faz vários pedidos por página)
+  upload: 20, // envio de arquivos (Fase 6)
+  media: 600, // arquivos públicos /m/... (o OBS carrega imagens e sons)
 };
 
 const WINDOW_MS = 60_000;
@@ -44,6 +46,8 @@ export function bucketFor(path) {
   if (path === '/eventsub') return null;
   if (path === '/ws') return 'ws';
   if (/^\/auth\//.test(path) || ['/api/auth/exchange', '/api/auth/link-ticket', '/api/auth/dev-login', '/api/overlay/connect'].includes(path)) return 'auth';
+  if (path === '/api/media/upload') return 'upload';
   if (path.startsWith('/api/')) return 'api';
+  if (path.startsWith('/m/')) return 'media';
   return null;
 }

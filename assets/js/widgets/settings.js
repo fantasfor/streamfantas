@@ -3,6 +3,7 @@
 // (servidor/src/realtime.js valida tudo com sanitizeSettings antes de gravar).
 // Não use nada do navegador aqui.
 import { cleanProp } from './schema.js';
+import { cleanGiveaway } from '../games/giveaway-spec.js';
 
 export const ALERT_TYPES = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 // de onde vem cada alerta (para o painel mostrar o ícone certo)
@@ -17,6 +18,8 @@ export const GOAL_TYPES = ['follow', 'sub', 'bits', 'superchat', 'member', 'manu
 export const MAX_GOALS = 20;
 export const MAX_STORE = 30;
 export const MAX_VARIATIONS = 5;
+export const MAX_ALERT_PROFILES = 8;   // Fase 6: conjuntos de alertas com nome
+export const MAX_PRESETS = 12;         // Fase 6: predefinições de sorteio salvas na conta
 
 const ID_RE = /^[A-Za-z0-9_-]{4,24}$/;
 
@@ -46,8 +49,9 @@ export const ALERT_SPEC = {
   enabled: bool(true),
   text: { type: 'text', max: 200, def: '' },
   showMessage: bool(true),
-  image: { type: 'url', max: 600, def: '' },
-  sound: { type: 'url', max: 600, def: '' },
+  image: { type: 'url', max: 600, def: '', media: 'image' },
+  imageSize: num(0, 0, 800, 10), // 0 = tamanho automático
+  sound: { type: 'url', max: 600, def: '', media: 'audio' },
   volume: num(70, 0, 100, 5),
   duration: num(6, 2, 30),
   animIn: { type: 'select', options: ['fade', 'slideDown', 'slideUp', 'zoom', 'bounce', 'none'], def: 'zoom' },
@@ -56,7 +60,16 @@ export const ALERT_SPEC = {
   fontSize: num(48, 16, 120),
   textColor: { type: 'color', def: '#ffffff' },
   accentColor: { type: 'color', def: '#a970ff' },
+  textShadow: bool(true),
   tts: bool(false),
+};
+
+// Fase 6: o formulário de cada alerta separado em grupos
+export const ALERT_GROUPS = {
+  media: ['image', 'imageSize', 'sound', 'volume'],
+  text: ['text', 'showMessage', 'font', 'fontSize', 'textColor', 'accentColor', 'textShadow'],
+  anim: ['animIn', 'animOut', 'duration'],
+  voice: ['tts'],
 };
 
 // variação por valor: vale a partir de "min" (bits, valor do Super Chat, quantidade de presentes, viewers da raid, meses)
@@ -64,8 +77,8 @@ export const ALERT_SPEC = {
 export const VARIATION_SPEC = {
   min: num(1000, 1, 100000000),
   text: { type: 'text', max: 200, def: '' },
-  image: { type: 'url', max: 600, def: '' },
-  sound: { type: 'url', max: 600, def: '' },
+  image: { type: 'url', max: 600, def: '', media: 'image' },
+  sound: { type: 'url', max: 600, def: '', media: 'audio' },
   accentColor: { type: 'color', def: '#ffd166' },
 };
 
@@ -85,7 +98,7 @@ export const GOAL_SPEC = {
   start: num(0, 0, 1000000000),
   endsAt: { type: 'datetime', def: '' },
   endsAtTs: num(0, 0, 4102444800000), // a mesma data em milissegundos (o navegador calcula com o fuso do streamer)
-  sound: { type: 'url', max: 600, def: '' },
+  sound: { type: 'url', max: 600, def: '', media: 'audio' },
 };
 
 export const POINTS_SPEC = {
@@ -112,7 +125,7 @@ export const STORE_ITEM_SPEC = {
   name: { type: 'text', max: 40, def: 'Recompensa' },
   cost: num(100, 1, 1000000000),
   action: { type: 'select', options: ['sound', 'alert', 'message'], def: 'alert' },
-  sound: { type: 'url', max: 600, def: '' },
+  sound: { type: 'url', max: 600, def: '', media: 'audio' },
   text: { type: 'text', max: 200, def: '' },
   cooldown: num(30, 0, 3600),
 };
@@ -151,18 +164,56 @@ export function defaultAlert(type) {
   return { ...cleanBySpec(ALERT_SPEC, {}), text: DEFAULT_TEXT[type], tts: false, variations: [] };
 }
 
-function cleanAlerts(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
+function cleanAlertTypes(srcTypes) {
   const types = {};
   for (const type of ALERT_TYPES) {
-    const r = src.types && src.types[type];
+    const r = srcTypes && srcTypes[type];
     const base = cleanBySpec(ALERT_SPEC, { ...defaultAlert(type), ...(r || {}) });
     if (!base.text) base.text = DEFAULT_TEXT[type];
     const vars = Array.isArray(r && r.variations) ? r.variations.slice(0, MAX_VARIATIONS) : [];
     base.variations = vars.map((v) => cleanBySpec(VARIATION_SPEC, v)).sort((a, b) => a.min - b.min);
     types[type] = base;
   }
-  return { global: cleanBySpec(ALERTS_GLOBAL_SPEC, src.global), types };
+  return types;
+}
+
+/** Nome escolhido pela pessoa (uma linha, sem caracteres de controle). */
+export function cleanName(v, fallback, max = 40) {
+  const s = String(v || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, max);
+  return s || fallback;
+}
+
+function cleanAlerts(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const seen = new Set();
+  const profiles = [];
+  for (const [i, pr] of (Array.isArray(src.profiles) ? src.profiles.slice(0, MAX_ALERT_PROFILES) : []).entries()) {
+    const id = cleanId(pr && pr.id, `prof${i + 1}`);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    profiles.push({ id, name: cleanName(pr && pr.name, `Perfil ${i + 2}`), types: cleanAlertTypes(pr && pr.types) });
+  }
+  return { global: cleanBySpec(ALERTS_GLOBAL_SPEC, src.global), types: cleanAlertTypes(src.types), mainName: cleanName(src.mainName, 'Principal'), profiles };
+}
+
+/** Os alertas de um perfil ('' ou um id que não existe = o principal). */
+export function alertTypesFor(alerts, profileId) {
+  if (!alerts) return null;
+  const pr = profileId && (alerts.profiles || []).find((x) => x.id === profileId);
+  return pr ? pr.types : alerts.types;
+}
+
+function cleanPresets(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const seen = new Set();
+  const giveaway = [];
+  for (const [i, pr] of (Array.isArray(src.giveaway) ? src.giveaway.slice(0, MAX_PRESETS) : []).entries()) {
+    const id = cleanId(pr && pr.id, `gwp${i + 1}`);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    giveaway.push({ id, name: cleanName(pr && pr.name, `Sorteio ${i + 1}`), opts: cleanGiveaway(pr && pr.opts) });
+  }
+  return { giveaway };
 }
 
 function cleanGoals(raw) {
@@ -192,7 +243,7 @@ function cleanPoints(raw) {
   return { ...out, store };
 }
 
-export const SETTINGS_PARTS = ['alerts', 'goals', 'points', 'moderation'];
+export const SETTINGS_PARTS = ['alerts', 'goals', 'points', 'moderation', 'presets'];
 
 export function sanitizePart(part, raw) {
   switch (part) {
@@ -200,6 +251,7 @@ export function sanitizePart(part, raw) {
     case 'goals': return cleanGoals(raw);
     case 'points': return cleanPoints(raw);
     case 'moderation': return cleanBySpec(MOD_SPEC, raw);
+    case 'presets': return cleanPresets(raw);
     default: return null;
   }
 }

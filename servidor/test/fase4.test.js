@@ -81,7 +81,7 @@ test('minigame: bots, comando do chat numa rodada futura e vencedor decidido pel
     await core.alarm();
   }
   const end = ws.messages('gameEnd').at(-1);
-  const replay = simulate({ mode: 'race', seed: core.gw.game.seed, players: core.gw.game.players, inputs: core.gw.game.inputs }, { lite: true });
+  const replay = simulate({ mode: 'race', seed: core.gw.game.seed, players: core.gw.game.players, inputs: core.gw.game.inputs, algo: core.gw.game.algo, bonus: core.gw.game.bonus }, { lite: true });
   assert.equal(end.result.winner, replay.winner);
   assert.equal((await core.gw.testGame('xx', 5)).ok, false);
 });

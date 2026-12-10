@@ -7,7 +7,8 @@ import { connectRealtime } from '../realtime.js';
 import { onLeavePage } from '../page-life.js';
 import { needLoginHtml, wireDevLogin } from './need-login.js';
 import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
-import { WIDGETS, FONTS, STAGE, MAX_WIDGETS, newWidget, cleanProp } from '../widgets/schema.js';
+import { WIDGETS, WIDGET_GROUPS, FONTS, STAGE, MAX_WIDGETS, newWidget, cleanProp } from '../widgets/schema.js';
+import { mediaButtonsHtml, wireMediaButtons } from './media-picker.js';
 
 const TESTS = ['chat', 'follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone'];
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -59,6 +60,7 @@ export async function initEditorPage(root, params) {
         <button type="button" class="gb-btn small primary" data-copy>${esc(t('ed.copyUrl'))}</button>
         <button type="button" class="gb-btn small" data-rotate>${esc(t('ed.rotate'))}</button>
         <a class="gb-btn small" data-open target="_blank" rel="noopener">${esc(t('ed.open'))}</a>
+        <button type="button" class="gb-btn small" data-dup-overlay>${esc(t('ed.dupOverlay'))}</button>
         <button type="button" class="gb-btn small danger" data-delete>${esc(t('ed.delete'))}</button>
       </div>
     </div>
@@ -84,11 +86,12 @@ export async function initEditorPage(root, params) {
       <div class="ed-side">
         <div class="panel">
           <h2>${esc(t('ed.add'))}</h2>
-          <div class="ed-add">
-            ${Object.keys(WIDGETS).map((type) => (WIDGETS[type].soon
-              ? `<button type="button" class="gb-btn small" disabled title="${esc(t('nav.soon'))}">${esc(t(`w.${type}`))} <span class="soon-badge">${esc(t('nav.soon'))}</span></button>`
-              : `<button type="button" class="gb-btn small" data-add="${type}">+ ${esc(t(`w.${type}`))}</button>`)).join('')}
-          </div>
+          ${WIDGET_GROUPS.map((g) => `
+            <h3 class="ed-add-group">${esc(t(`ed.group.${g}`))}</h3>
+            <div class="ed-add">
+              ${Object.keys(WIDGETS).filter((type) => (WIDGETS[type].group || 'site') === g && !WIDGETS[type].soon)
+                .map((type) => `<button type="button" class="gb-btn small" data-add="${type}" title="${esc(t(`w.hint.${type}`))}">+ ${esc(t(`w.${type}`))}</button>`).join('')}
+            </div>`).join('')}
         </div>
         <div class="panel">
           <h2>${esc(t('ed.layers'))}</h2>
@@ -110,6 +113,7 @@ export async function initEditorPage(root, params) {
   const stage = $('[data-stage]');
   const sel = $('[data-sel]');
   const lang = getLang();
+  wireMediaButtons(box, show);
 
   let overlays = [];
   let current = null; // { id, name, widgets, key, keyVersion }
@@ -228,6 +232,19 @@ export async function initEditorPage(root, params) {
       return;
     }
     await loadList(r.data.overlay.id);
+  });
+
+  $('[data-dup-overlay]').addEventListener('click', async (ev) => {
+    flushSave();
+    ev.target.disabled = true;
+    const r = await api('/api/overlays', { method: 'POST', body: { name: `${current.name} (${t('ed.copy')})`.slice(0, 60), copyFrom: current.id } });
+    ev.target.disabled = false;
+    if (!r.ok) {
+      show(errorText(r.data.error || 'offline'));
+      return;
+    }
+    await loadList(r.data.overlay.id);
+    show(t('ed.dupDone'), 'ok');
   });
 
   // ---------------------------------------------------------------- URL / chave
@@ -477,8 +494,19 @@ export async function initEditorPage(root, params) {
       case 'datetime':
         return `<label class="ed-field"><span>${label}</span><input type="datetime-local" id="${id}" data-prop="${key}" value="${esc(value)}"></label>`;
       case 'url':
-        return `<label class="ed-field ed-wide"><span>${label}</span><input type="url" id="${id}" data-prop="${key}" value="${esc(value)}" maxlength="${spec.max || 600}" placeholder="https://"></label>`;
+        return `<label class="ed-field ed-wide"><span>${label}</span><input type="url" id="${id}" data-prop="${key}" value="${esc(value)}" maxlength="${spec.max || 600}" placeholder="https://">${mediaButtonsHtml(spec.media)}</label>`;
+      case 'frame':
+        return `<label class="ed-field ed-wide"><span>${label}</span><input type="url" id="${id}" data-prop="${key}" value="${esc(value)}" maxlength="${spec.max || 600}" placeholder="https://">
+          <small class="auth-small">${esc(t('p.url.frameHint'))}</small></label>`;
       case 'ref': {
+        if (key === 'profile') {
+          // perfil de alertas (página Alertas)
+          const alerts = (channelState.config && channelState.config.config && channelState.config.config.alerts) || {};
+          const opts = [`<option value="" ${value ? '' : 'selected'}>${esc(alerts.mainName || t('al.profileMain'))}</option>`]
+            .concat((alerts.profiles || []).map((x) => `<option value="${esc(x.id)}" ${x.id === value ? 'selected' : ''}>${esc(x.name)}</option>`));
+          return `<label class="ed-field ed-wide"><span>${label}</span><select id="${id}" data-prop="${key}">${opts.join('')}</select>
+            <a class="auth-small" href="#alertas">${esc(t('p.profile.manage'))}</a></label>`;
+        }
         // meta do widget de meta: lista vinda do canal
         const goals = (channelState.goals && channelState.goals.goals) || [];
         const opts = [`<option value="" ${value ? '' : 'selected'}>${esc(t('p.goalId.first'))}</option>`]

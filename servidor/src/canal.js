@@ -20,6 +20,7 @@ import { fromYouTube } from './events.js';
 import { quotaDay, nextDelay, findLiveChat, listMessages, sendMessage, COST, YouTubeError } from './youtube.js';
 import { Points, viewerKey } from './points.js';
 import { Giveaways } from './giveaway.js';
+import { Media } from './media.js';
 import { sanitizeSettings, censor } from '../../assets/js/widgets/settings.js';
 
 const CHAT_HISTORY = 60;
@@ -77,6 +78,7 @@ export class CanalCore {
     this.replies = [];
     this.chatters = { at: 0, list: [] };
     this.gw = new Giveaways(this);
+    this.media = new Media(ctx.storage, () => this.now());
   }
 
   now() {
@@ -606,8 +608,19 @@ export class CanalCore {
       const attach = JSON.parse(request.headers.get('X-Ovl-Attach') || '{}');
       return this.connect(attach);
     }
+    // Fase 6: arquivos (corpo em bytes, não JSON)
+    if (url.pathname === '/media/put' && request.method === 'POST') {
+      return json(await this.media.put(new Uint8Array(await request.arrayBuffer()), url.searchParams.get('name') || ''));
+    }
+    if (url.pathname === '/media/get') {
+      const f = await this.media.get(String(url.searchParams.get('id') || ''));
+      if (!f) return json({ ok: false, error: 'not_found' }, 404);
+      return new Response(f.bytes, { headers: { 'Content-Type': f.file.type, 'Content-Length': String(f.file.size) } });
+    }
     const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
     switch (url.pathname) {
+      case '/media/list': return json({ ok: true, ...(await this.media.list()) });
+      case '/media/delete': return json(await this.media.remove(String(body.id || '')));
       case '/event': return json({ ok: true, sent: await this.publish(Array.isArray(body.events) ? body.events : []) });
       case '/overlay':
         this.broadcast({ t: 'overlay', overlay: body.overlay }, `ov:${body.overlay && body.overlay.id}`);
@@ -669,7 +682,7 @@ export class CanalCore {
       case '/gw/reset': return json(await this.gw.reset());
       case '/gw/bots': return json(await this.gw.addBots(body.n));
       case '/gw/remove': return json(await this.gw.remove(String(body.k || '')));
-      case '/gw/test-game': return json(await this.gw.testGame(String(body.mode || ''), body.bots));
+      case '/gw/test-game': return json(await this.gw.testGame(String(body.mode || ''), body.bots, String(body.bonus || 'normal')));
       case '/gw/test-input': return json(await this.gw.testInput());
       case '/gw/history': {
         const item = await this.gw.historyItem(String(url.searchParams.get('id') || ''));

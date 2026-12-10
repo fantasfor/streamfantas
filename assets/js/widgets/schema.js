@@ -15,8 +15,11 @@ export const FONTS = ['Inter', 'Roboto', 'Montserrat', 'Poppins', 'Barlow Conden
 export const EVENT_KINDS = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 
 // tipos de propriedade:
-//   text {max} | textarea {max} | color | number {min,max,step} | bool | select {options} | font | url | datetime
-//   ref (id de outra coisa do canal, ex.: a meta do widget de meta)
+//   text {max} | textarea {max} | color | number {min,max,step} | bool | select {options} | font | datetime
+//   url {media: 'image'|'audio'} (só https; com media aparece o botão "Enviar do computador")
+//   frame (página de fora: só https) | ref (id de outra coisa do canal: meta, perfil de alertas)
+// group: onde o widget aparece na galeria do editor (site = coisas do StreamFantas, content = seu conteúdo,
+// external = coisas de fora do site).
 const P = {
   font: (def = 'Inter') => ({ type: 'font', def }),
   size: (def, min = 8, max = 200) => ({ type: 'number', def, min, max, step: 1 }),
@@ -28,6 +31,7 @@ const P = {
 export const WIDGETS = {
   chat: {
     phase: 2,
+    group: 'site',
     size: [560, 640],
     props: {
       platforms: { type: 'select', options: ['both', 'twitch', 'youtube'], def: 'both' },
@@ -46,10 +50,24 @@ export const WIDGETS = {
       bgColor: P.color('#000000'),
       bgOpacity: P.pct(0),
       shadow: P.bool(true),
+      // Fase 6: aparência configurável
+      nameColorMode: { type: 'select', options: ['user', 'platform', 'custom'], def: 'user' },
+      nameColor: P.color('#a970ff'),
+      lineHeight: { type: 'number', def: 130, min: 100, max: 220, step: 5 },
+      radius: { type: 'number', def: 10, min: 0, max: 40, step: 1 },
+      padding: { type: 'number', def: 10, min: 0, max: 40, step: 1 },
+      gap: { type: 'number', def: 6, min: 0, max: 40, step: 1 },
+      textOutline: P.bool(false),
+      platformBorder: P.bool(true),
+      inline: P.bool(true),
+      hideCommands: P.bool(false),
+      hideBots: P.bool(false),
+      botNames: { type: 'text', max: 300, def: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot' },
     },
   },
   text: {
     phase: 2,
+    group: 'content',
     size: [700, 120],
     props: {
       text: { type: 'textarea', max: 500, def: 'StreamFantas' },
@@ -66,9 +84,10 @@ export const WIDGETS = {
   },
   image: {
     phase: 2,
+    group: 'content',
     size: [400, 400],
     props: {
-      url: { type: 'url', max: 600, def: '' },
+      url: { type: 'url', max: 600, def: '', media: 'image' },
       fit: { type: 'select', options: ['contain', 'cover', 'fill'], def: 'contain' },
       opacity: P.pct(100),
       radius: { type: 'number', def: 0, min: 0, max: 50, step: 1 },
@@ -76,6 +95,7 @@ export const WIDGETS = {
   },
   clock: {
     phase: 2,
+    group: 'site',
     size: [420, 140],
     props: {
       mode: { type: 'select', options: ['clock', 'countdown', 'countup'], def: 'clock' },
@@ -94,6 +114,7 @@ export const WIDGETS = {
   },
   events: {
     phase: 2,
+    group: 'site',
     size: [460, 420],
     props: {
       follow: P.bool(true),
@@ -120,8 +141,10 @@ export const WIDGETS = {
   // aqui só onde aparece e quais tipos este widget mostra.
   alert: {
     phase: 3,
+    group: 'site',
     size: [900, 420],
     props: {
+      profile: { type: 'ref', def: '' }, // Fase 6: perfil de alertas (vazio = o principal)
       follow: P.bool(true),
       sub: P.bool(true),
       gift: P.bool(true),
@@ -139,6 +162,7 @@ export const WIDGETS = {
   },
   goal: {
     phase: 3,
+    group: 'site',
     size: [720, 110],
     props: {
       goalId: { type: 'ref', def: '' },
@@ -159,6 +183,7 @@ export const WIDGETS = {
   },
   points: {
     phase: 3,
+    group: 'site',
     size: [420, 420],
     props: {
       title: { type: 'text', max: 60, def: 'Top da live' },
@@ -175,6 +200,7 @@ export const WIDGETS = {
   // Fase 4. As regras do sorteio ficam na página Sorteio; aqui só o visual.
   giveaway: {
     phase: 4,
+    group: 'site',
     size: [900, 520],
     props: {
       showRecent: P.bool(true),
@@ -191,6 +217,7 @@ export const WIDGETS = {
   },
   minigame: {
     phase: 4,
+    group: 'site',
     size: [1920, 1080],
     props: {
       names: { type: 'select', options: ['auto', 'all', 'top'], def: 'auto' },
@@ -203,7 +230,67 @@ export const WIDGETS = {
       confetti: P.bool(true),
     },
   },
+  // ---------------------------------------------------------------- Fase 6
+  shape: {
+    phase: 6,
+    group: 'content',
+    size: [500, 200],
+    props: {
+      shape: { type: 'select', options: ['rect', 'ellipse'], def: 'rect' },
+      color: P.color('#a970ff'),
+      gradient: { type: 'select', options: ['none', 'horizontal', 'vertical', 'radial'], def: 'none' },
+      color2: P.color('#ff4f5e'),
+      opacity: P.pct(80),
+      radius: { type: 'number', def: 16, min: 0, max: 300, step: 1 },
+      borderWidth: { type: 'number', def: 0, min: 0, max: 40, step: 1 },
+      borderColor: P.color('#ffffff'),
+      shadow: P.bool(false),
+      blur: { type: 'number', def: 0, min: 0, max: 30, step: 1 }, // vidro fosco atrás da forma
+    },
+  },
+  ticker: {
+    phase: 6,
+    group: 'content',
+    size: [1920, 60],
+    props: {
+      text: { type: 'textarea', max: 500, def: 'Bem-vindos à live! Sigam o canal e digitem !pontos no chat.' },
+      speed: { type: 'number', def: 120, min: 20, max: 400, step: 10 }, // pixels por segundo
+      font: P.font('Barlow Condensed'),
+      fontSize: P.size(34, 10, 120),
+      color: P.color('#ffffff'),
+      bgColor: P.color('#0c0a10'),
+      bgOpacity: P.pct(70),
+      shadow: P.bool(true),
+    },
+  },
+  video: {
+    phase: 6,
+    group: 'external',
+    size: [640, 360],
+    props: {
+      url: { type: 'url', max: 600, def: '' }, // link https de um arquivo .mp4/.webm
+      loop: P.bool(true),
+      muted: P.bool(true),
+      volume: P.pct(60),
+      fit: { type: 'select', options: ['contain', 'cover', 'fill'], def: 'cover' },
+      opacity: P.pct(100),
+      radius: { type: 'number', def: 0, min: 0, max: 50, step: 1 },
+    },
+  },
+  web: {
+    phase: 6,
+    group: 'external',
+    size: [800, 450],
+    props: {
+      url: { type: 'frame', max: 600, def: '' },
+      zoom: { type: 'number', def: 100, min: 25, max: 300, step: 5 },
+      opacity: P.pct(100),
+      radius: { type: 'number', def: 0, min: 0, max: 50, step: 1 },
+    },
+  },
 };
+
+export const WIDGET_GROUPS = ['site', 'content', 'external'];
 
 export const ACTIVE_TYPES = Object.keys(WIDGETS).filter((k) => !WIDGETS[k].soon);
 
@@ -215,13 +302,30 @@ const ID_RE = /^[A-Za-z0-9_-]{4,24}$/;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const cleanText = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, max);
 
-/** Endereço de imagem aceito: só https (ou vazio). */
+/**
+ * Endereço de imagem/som aceito: só https (ou vazio). Exceção: http://localhost e 127.0.0.1,
+ * para os arquivos enviados funcionarem no teste local (o servidor local roda sem https).
+ */
 export function safeImageUrl(v) {
   const s = String(v || '').trim();
   if (!s) return '';
   try {
     const u = new URL(s);
-    return u.protocol === 'https:' ? u.toString().slice(0, 600) : '';
+    const local = u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+    return u.protocol === 'https:' || local ? u.toString().slice(0, 600) : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+/** Página de fora dentro do overlay (widget "Página web"): só https, sem usuário/senha no endereço. */
+export function safeFrameUrl(v) {
+  const s = String(v || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:' || u.username || u.password) return '';
+    return u.toString().slice(0, 600);
   } catch (e) {
     return '';
   }
@@ -241,6 +345,7 @@ export function cleanProp(spec, value) {
     case 'select': return spec.options.includes(v) ? v : spec.def;
     case 'font': return FONTS.includes(v) ? v : spec.def;
     case 'url': return safeImageUrl(v);
+    case 'frame': return safeFrameUrl(v);
     case 'datetime': return DATETIME_RE.test(String(v)) ? String(v) : '';
     case 'ref': return ID_RE.test(String(v)) ? String(v) : '';
     default: return spec.def;

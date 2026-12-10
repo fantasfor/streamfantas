@@ -8,13 +8,13 @@
   <meta name="theme-color" content="#0c0a10">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <!-- só scripts do próprio site; imagens de perfil da Twitch/Google; API no Worker (local ou publicado) -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' http://*:8787 ws://*:8787 https://streamfantas-api.gdmbot-loja.workers.dev wss://streamfantas-api.gdmbot-loja.workers.dev; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: http://localhost:8787 http://127.0.0.1:8787; media-src 'self' data: blob: https: http://localhost:8787 http://127.0.0.1:8787; frame-src https:; connect-src 'self' http://*:8787 ws://*:8787 https://streamfantas-api.gdmbot-loja.workers.dev wss://streamfantas-api.gdmbot-loja.workers.dev; base-uri 'self'; form-action 'self'; object-src 'none'">
   <meta property="og:site_name" content="StreamFantas">
   <meta property="og:title" content="StreamFantas — overlays para Twitch e YouTube">
   <meta property="og:description" content="Multichat, alertas, metas, pontos e sorteios com minigames para lives na Twitch e no YouTube.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="assets/img/icon.svg">
-  <link rel="stylesheet" href="assets/css/style.css?v=0.5.0">
+  <link rel="stylesheet" href="assets/css/style.css?v=0.6.0">
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Cinzel:wght@400;700&family=Inter:wght@300;400;600;700&family=Spectral:wght@400;500;600&display=swap" rel="stylesheet">
   <!-- fontes que o editor oferece para os widgets -->
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Montserrat:wght@400;700&family=Poppins:wght@400;700&family=Oswald:wght@400;700&family=Bebas+Neue&family=Lilita+One&family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -32,6 +32,6 @@
       </main>
     </div>
   </div>
-  <script type="module" src="assets/js/main.js?v=0.5.0"></script>
+  <script type="module" src="assets/js/main.js?v=0.6.0"></script>
 </body>
 </html>

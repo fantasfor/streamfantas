@@ -329,6 +329,34 @@ npx.cmd wrangler deploy
 - O servidor agora limita pedidos repetidos do mesmo endereço (proteção contra abuso). Quem passar do limite vê "Muitos pedidos seguidos. Espere um minuto".
 - Melhorias para teclado e leitor de tela (link "Pular para o conteúdo", foco no título ao trocar de página, Esc fecha o menu no celular).
 
+## 12. Fase 6: arquivos, perfis, versões e minigames novos (0.6.0)
+
+O que você precisa fazer: **só publicar o servidor de novo**. Não tem segredo novo, não precisa criar
+bucket nem cadastrar cartão.
+
+1. Abra o terminal na pasta `servidor` e rode:
+
+   ```powershell
+   npx.cmd wrangler deploy
+   ```
+
+2. Abra `https://streamfantas-api.gdmbot-loja.workers.dev/api/health` e confira se aparece `"fase": 6`.
+3. Espere o site novo ser publicado (o gestor faz isso) e teste:
+   - **Alertas**: clique em "Enviar do computador" ao lado de "Imagem ou GIF", escolha um arquivo e clique em
+     "Testar este alerta". Crie um perfil novo em "Novo perfil".
+   - **Multichat**: em "Aparência no OBS", dê um nome (ex.: "Multichat GW2"), clique em "Criar versão", mude as
+     cores e copie a URL para o OBS.
+   - **Editor**: experimente "Forma / fundo", "Texto rolante" e "Página web".
+   - **Sorteio**: escolha um "Bônus de sub/membro" e salve uma predefinição.
+
+Onde ficam os arquivos enviados: no próprio servidor do canal (Durable Object da Cloudflare, que já está no
+plano grátis). Cada conta pode guardar até 40 MB (60 arquivos), com no máximo 5 MB por arquivo. Só entram
+PNG, JPG, GIF, WEBP, MP3, OGG e WAV; o servidor confere o conteúdo do arquivo, não só o nome. Ao excluir a
+conta, os arquivos são apagados juntos.
+
+Observação: o sorteio com minigame agora usa a versão `fo-games-2` das regras (por causa da cobertura na arena
+de tiro). Os sorteios antigos do histórico continuam conferindo com as regras antigas.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

@@ -1,6 +1,6 @@
 // Opções de um sorteio (Fase 4): UMA fonte para o painel (formulário) e o servidor (validação).
 import { cleanBySpec } from '../widgets/settings.js';
-import { DRAW_MODES } from './logic.js';
+import { DRAW_MODES, GAME_BONUS } from './logic.js';
 
 const bool = (def) => ({ type: 'bool', def });
 const num = (def, min, max, step = 1) => ({ type: 'number', def, min, max, step });
@@ -19,6 +19,8 @@ export const GIVEAWAY_SPEC = {
   cost: num(0, 0, 1000000),
   subWeight: num(1, 1, 10),
   memberWeight: num(1, 1, 10),
+  // Fase 6: vida/velocidade extra para sub da Twitch e membro do YouTube nos minigames
+  gameBonus: { type: 'select', options: GAME_BONUS, def: 'off' },
   duration: num(0, 0, 180),
   chatCommands: bool(true),
   announce: bool(true),

@@ -30,14 +30,15 @@ function changed() {
 }
 
 /** Chamada à API. Devolve { ok, status, data }. status 0 = servidor fora do ar. */
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, raw } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (raw) headers['Content-Type'] = 'application/octet-stream'; // arquivo (Fase 6)
+  else if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
   try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    res = await fetch(`${API_BASE}${path}`, { method, headers, body: raw || (body !== undefined ? JSON.stringify(body) : undefined), cache: 'no-store' });
   } catch (e) {
     return { ok: false, status: 0, data: { error: 'offline' } };
   }

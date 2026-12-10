@@ -346,7 +346,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
     return json({
       ok: Boolean(vault && accounts && providerConfigured(env, 'twitch') && providerConfigured(env, 'youtube')),
       servico: 'streamfantas-api',
-      fase: 5,
+      fase: 6,
       tempoReal: env.CANAL ? 'ok' : 'faltando o Durable Object CANAL (wrangler.toml)',
       segredo: vault ? 'ok' : 'faltando OVL_SECRET (mínimo 32 caracteres)',
       banco: storeKind,
@@ -377,11 +377,11 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
         }
       }
 
-      // webhook da Twitch e WebSocket: fora do /api (sem CORS; cada um confere o que precisa)
-      if ((path === '/eventsub' && request.method === 'POST') || (path === '/ws' && request.method === 'GET')) {
+      // webhook da Twitch, WebSocket e arquivos públicos (/m/...): fora do /api (sem CORS; cada um confere o que precisa)
+      if ((path === '/eventsub' && request.method === 'POST') || (path === '/ws' && request.method === 'GET') || path.startsWith('/m/')) {
         if (!realtime) return json({ ok: false, error: 'server_not_ready' }, 503);
         try {
-          return await realtime.handle(request, url, path);
+          return (await realtime.handle(request, url, path)) || json({ ok: false, error: 'not_found' }, 404);
         } catch (error) {
           if (error instanceof AppError) return json({ ok: false, error: error.code }, error.status);
           console.error('OVL_RT', path, error && error.message);

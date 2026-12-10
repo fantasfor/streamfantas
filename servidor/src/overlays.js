@@ -67,15 +67,20 @@ export function makeOverlays({ store, vault, now = () => Date.now() }) {
   async function list(uid) {
     const rows = await store.queryEq('ovl_overlays', 'uid', uid, MAX_OVERLAYS + 5);
     return rows
-      .map((r) => ({ id: r.id, name: r.data.name, widgets: (r.data.widgets || []).length, updatedAt: r.data.updatedAt }))
+      .map((r) => ({
+        id: r.id, name: r.data.name, widgets: (r.data.widgets || []).length, updatedAt: r.data.updatedAt,
+        types: [...new Set((r.data.widgets || []).map((w) => w.type))], // Fase 6: a página Multichat lista os overlays com chat
+      }))
       .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   }
 
-  async function create(uid, { name, template: kind } = {}) {
+  /** Novo overlay: de um modelo ou cópia de outro do mesmo dono (copyFrom = id). */
+  async function create(uid, { name, template: kind, copyFrom } = {}) {
     const existing = await store.queryEq('ovl_overlays', 'uid', uid, MAX_OVERLAYS + 1);
     if (existing.length >= MAX_OVERLAYS) throw new AppError('too_many_overlays', 400);
+    const source = copyFrom ? await owned(uid, copyFrom) : null;
     const id = randomToken(12);
-    const clean = sanitizeOverlay({ name: name || 'Overlay', widgets: template(kind) });
+    const clean = sanitizeOverlay({ name: name || (source ? source.name : 'Overlay'), widgets: source ? source.widgets || [] : template(kind) });
     const { fields } = await keyFields(1);
     const doc = { uid, ...clean, ...fields, createdAt: date(), updatedAt: date() };
     await store.commit([{ op: 'create', path: path(id), data: doc }]);

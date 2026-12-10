@@ -4,8 +4,8 @@
 // renderOverlay(stage, overlay, { preview, lang }) -> { update(overlay), event(e), history(list), destroy() }
 // Para um widget novo: escreva um "mount" em MOUNT e as props em schema.js.
 import { LOGO } from '../icons.js';
-import { STAGE, safeImageUrl } from './schema.js';
-import { pickVariation, alertVars, fillTemplate, sanitizeSettings } from './settings.js';
+import { STAGE, safeImageUrl, safeFrameUrl } from './schema.js';
+import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor } from './settings.js';
 import { createGameView } from '../games/view.js';
 
 const EMOTE_HOSTS = ['static-cdn.jtvnw.net', 'yt3.ggpht.com', 'yt4.ggpht.com', 'www.gstatic.com'];
@@ -87,6 +87,14 @@ function applyBox(node, p) {
 }
 
 const SHADOW = '0 2px 4px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9)';
+const OUTLINE = '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000';
+const PLATFORM_COLOR = { twitch: '#a970ff', youtube: '#ff4f4f' };
+
+/** Texto puro de uma mensagem do chat (para esconder comandos). */
+function plainText(e) {
+  if (e.parts) return e.parts.map((x) => (x.t === 'emote' ? '' : x.v || '')).join('').trim();
+  return String(e.text || '').trim();
+}
 
 // ------------------------------------------------------------------ chat
 function mountChat(root, ctx) {
@@ -103,6 +111,11 @@ function mountChat(root, ctx) {
     if (e.kind === 'superchat' || e.amount) row.classList.add('ow-highlight');
     if (animate && p.animation !== 'none') row.classList.add(`ow-anim-${p.animation}`);
     row.style.background = rgba(p.msgBgColor, p.msgBgOpacity);
+    // Fase 6: aparência configurável
+    row.style.borderRadius = `${p.radius}px`;
+    row.style.padding = `${Math.round(p.padding * 0.5)}px ${p.padding}px`;
+    if (p.platformBorder) row.style.boxShadow = `inset 4px 0 0 ${PLATFORM_COLOR[e.platform] || PLATFORM_COLOR.twitch}`;
+    if (!p.inline) row.classList.add('ow-stack');
     if (p.showPlatform) row.appendChild(platformIcon(e.platform));
     if (p.showBadges && e.user && e.user.badges && e.user.badges.length) {
       const b = el('span', 'ow-badges');
@@ -110,8 +123,10 @@ function mountChat(root, ctx) {
       row.appendChild(b);
     }
     const name = el('span', 'ow-name', (e.user && e.user.name) || '?');
-    name.style.color = nameColor(e.user);
+    name.style.color = p.nameColorMode === 'custom' ? p.nameColor
+      : p.nameColorMode === 'platform' ? (PLATFORM_COLOR[e.platform] || PLATFORM_COLOR.twitch) : nameColor(e.user);
     if (!p.nameBold) name.style.fontWeight = '400';
+    if (p.nameFont && p.nameFont !== 'same') name.style.fontFamily = `'${p.nameFont}', sans-serif`;
     row.appendChild(name);
     const text = el('span', 'ow-text');
     if (e.amount) text.appendChild(el('span', 'ow-amount', e.amount));
@@ -140,6 +155,12 @@ function mountChat(root, ctx) {
 
   function accepts(e) {
     if (e.kind !== 'chat' && e.kind !== 'superchat') return false;
+    if (p.hideCommands && e.kind === 'chat' && plainText(e).startsWith('!')) return false;
+    if (p.hideBots && e.user) {
+      const bots = String(p.botNames || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+      const who = [e.user.name, e.user.login].filter(Boolean).map((s) => String(s).toLowerCase());
+      if (who.some((s) => bots.includes(s))) return false;
+    }
     return p.platforms === 'both' || p.platforms === e.platform;
   }
 
@@ -177,8 +198,10 @@ function mountChat(root, ctx) {
       root.style.fontFamily = `'${p.font}', sans-serif`;
       root.style.fontSize = `${p.fontSize}px`;
       root.style.color = p.textColor;
-      root.style.textShadow = p.shadow ? SHADOW : 'none';
+      root.style.textShadow = [p.textOutline ? OUTLINE : '', p.shadow ? SHADOW : ''].filter(Boolean).join(', ') || 'none';
+      root.style.lineHeight = String((p.lineHeight || 130) / 100);
       applyBox(root, p);
+      list.style.gap = `${p.gap}px`;
       list.classList.toggle('ow-top', p.direction === 'top');
       items = items.filter(accepts).slice(-p.maxMessages);
       draw();
@@ -299,10 +322,11 @@ function mountImage(root, ctx) {
   return {
     update(w) {
       const p = w.props;
-      const ok = /^https:\/\//.test(p.url);
+      const src = safeImageUrl(p.url);
+      const ok = Boolean(src);
       img.hidden = !ok;
       empty.hidden = ok || !ctx.preview;
-      if (ok && img.getAttribute('src') !== p.url) img.src = p.url;
+      if (ok && img.getAttribute('src') !== src) img.src = src;
       img.style.objectFit = p.fit;
       img.style.opacity = String(p.opacity / 100);
       img.style.borderRadius = `${p.radius}%`;
@@ -406,7 +430,7 @@ function mountAlert(root, ctx) {
   function wants(e) {
     if (!e || e.noAlert || e.old || e.kind === 'chat' || e.kind === 'deleted') return false;
     if (!p[e.kind]) return false;
-    const cfg = settings().types[e.kind];
+    const cfg = alertTypesFor(settings(), p.profile)[e.kind];
     if (!cfg || !cfg.enabled) return false;
     if (e.kind === 'redeem' && e.mode === 'message') return false;
     return true;
@@ -423,8 +447,13 @@ function mountAlert(root, ctx) {
       i.src = img;
       i.alt = '';
       i.referrerPolicy = 'no-referrer';
+      if (cfg.imageSize > 0) {
+        i.style.width = `${cfg.imageSize}px`;
+        i.style.maxHeight = `${cfg.imageSize}px`;
+      }
       box.appendChild(i);
     }
+    if (cfg.textShadow === false) box.classList.add('ow-al-noshadow');
     const body = el('div', 'ow-alert-body');
     const title = el('div', 'ow-alert-title');
     title.style.fontSize = `${cfg.fontSize}px`;
@@ -470,7 +499,7 @@ function mountAlert(root, ctx) {
     if (ctx.shared.alertctl && ctx.shared.alertctl.paused) return;
     const e = queue.shift();
     const g = settings().global;
-    const base = settings().types[e.kind];
+    const base = alertTypesFor(settings(), p.profile)[e.kind];
     const cfg = pickVariation(base, Number(e.value) || 0);
     // resgate só de som: toca e passa para o próximo
     if (e.kind === 'redeem' && e.mode === 'sound') {
@@ -923,9 +952,134 @@ export function replayChannel(state) {
   return out;
 }
 
+// ------------------------------------------------------------------ Fase 6: forma
+function mountShape(root) {
+  root.classList.add('ow-shape');
+  const box = el('div', 'ow-shape-box');
+  root.appendChild(box);
+  return {
+    update(w) {
+      const p = w.props;
+      const a = rgba(p.color, 100);
+      const b = rgba(p.color2, 100);
+      box.style.background = p.gradient === 'horizontal' ? `linear-gradient(90deg, ${a}, ${b})`
+        : p.gradient === 'vertical' ? `linear-gradient(180deg, ${a}, ${b})`
+          : p.gradient === 'radial' ? `radial-gradient(circle, ${a}, ${b})` : a;
+      box.style.opacity = String(p.opacity / 100);
+      box.style.borderRadius = p.shape === 'ellipse' ? '50%' : `${p.radius}px`;
+      box.style.border = p.borderWidth ? `${p.borderWidth}px solid ${p.borderColor}` : 'none';
+      box.style.boxShadow = p.shadow ? '0 10px 30px rgba(0,0,0,.55)' : 'none';
+      root.style.backdropFilter = p.blur ? `blur(${p.blur}px)` : '';
+      root.style.borderRadius = box.style.borderRadius;
+    },
+    history() {}, event() {}, destroy() {},
+  };
+}
+
+// ------------------------------------------------------------------ Fase 6: texto rolante
+function mountTicker(root) {
+  root.classList.add('ow-ticker');
+  const track = el('div', 'ow-ticker-track');
+  root.appendChild(track);
+  let p = {};
+  let anim = null;
+  function start() {
+    if (anim) anim.cancel();
+    track.textContent = '';
+    // duas cópias lado a lado: quando a primeira sai, a segunda está no lugar dela (sem "pulo")
+    for (let k = 0; k < 2; k += 1) track.appendChild(el('span', 'ow-ticker-item', p.text));
+    const width = track.firstChild.getBoundingClientRect().width || 600;
+    const ms = Math.max(2000, (width / Math.max(20, p.speed)) * 1000);
+    anim = track.animate([{ transform: 'translateX(0)' }, { transform: `translateX(-${width}px)` }], { duration: ms, iterations: Infinity });
+  }
+  let key = '';
+  return {
+    update(w) {
+      p = w.props;
+      root.style.fontFamily = `'${p.font}', sans-serif`;
+      root.style.fontSize = `${p.fontSize}px`;
+      root.style.color = p.color;
+      root.style.textShadow = p.shadow ? SHADOW : 'none';
+      applyBox(root, p);
+      const k = `${p.text}|${p.speed}|${p.font}|${p.fontSize}|${w.w}`;
+      if (k !== key) { key = k; requestAnimationFrame(start); }
+    },
+    history() {}, event() {},
+    destroy() { if (anim) anim.cancel(); },
+  };
+}
+
+// ------------------------------------------------------------------ Fase 6: vídeo (link https de .mp4/.webm)
+function mountVideo(root, ctx) {
+  root.classList.add('ow-video');
+  const v = el('video');
+  v.playsInline = true;
+  v.autoplay = true;
+  v.setAttribute('referrerpolicy', 'no-referrer');
+  const empty = el('div', 'ow-image-empty', ctx.lang === 'en' ? 'Video: paste an https:// link (.mp4 or .webm)' : 'Vídeo: cole um link https:// (.mp4 ou .webm)');
+  root.append(v, empty);
+  return {
+    update(w) {
+      const p = w.props;
+      const src = safeImageUrl(p.url);
+      v.hidden = !src;
+      empty.hidden = Boolean(src) || !ctx.preview;
+      v.loop = p.loop;
+      // na prévia do editor fica sempre mudo (o som vai só para o OBS)
+      v.muted = ctx.preview || p.muted;
+      v.volume = Math.max(0, Math.min(1, p.volume / 100));
+      v.style.objectFit = p.fit;
+      v.style.opacity = String(p.opacity / 100);
+      v.style.borderRadius = `${p.radius}%`;
+      if (src && v.getAttribute('src') !== src) {
+        v.src = src;
+        v.play().catch(() => {});
+      }
+    },
+    history() {}, event() {},
+    destroy() { v.pause(); v.removeAttribute('src'); },
+  };
+}
+
+// ------------------------------------------------------------------ Fase 6: página web (iframe isolado)
+// Só https. sandbox sem allow-top-navigation, allow-popups e allow-forms: a página de fora não troca o overlay,
+// não abre janelas e não envia formulários. Sem allow-same-origin ela nem lê os próprios cookies;
+// com allow-scripts os widgets comuns (contadores, players) funcionam.
+function mountWeb(root, ctx) {
+  root.classList.add('ow-web');
+  const frame = el('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.setAttribute('referrerpolicy', 'no-referrer');
+  frame.setAttribute('loading', 'lazy');
+  frame.setAttribute('allow', 'autoplay');
+  frame.title = 'web';
+  const empty = el('div', 'ow-image-empty', ctx.lang === 'en' ? 'Web page: paste an https:// link' : 'Página web: cole um link https://');
+  root.append(frame, empty);
+  return {
+    update(w) {
+      const p = w.props;
+      const src = safeFrameUrl(p.url);
+      frame.hidden = !src;
+      empty.hidden = Boolean(src) || !ctx.preview;
+      const z = p.zoom / 100;
+      frame.style.width = `${100 / z}%`;
+      frame.style.height = `${100 / z}%`;
+      frame.style.transform = `scale(${z})`;
+      root.style.opacity = String(p.opacity / 100);
+      root.style.borderRadius = `${p.radius}%`;
+      if (src && frame.getAttribute('src') !== src) frame.src = src;
+      // no editor, o clique vai para o widget (arrastar), não para a página
+      frame.style.pointerEvents = ctx.preview ? 'none' : '';
+    },
+    history() {}, event() {},
+    destroy() { frame.src = 'about:blank'; },
+  };
+}
+
 const MOUNT = {
   chat: mountChat, events: mountEvents, text: mountText, image: mountImage, clock: mountClock,
   alert: mountAlert, goal: mountGoal, points: mountPoints, giveaway: mountGiveaway, minigame: mountMinigame,
+  shape: mountShape, ticker: mountTicker, video: mountVideo, web: mountWeb,
 };
 
 // ------------------------------------------------------------------ overlay inteiro

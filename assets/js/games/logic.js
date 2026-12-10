@@ -8,7 +8,14 @@
 // Comando do chat = { r: rodada, i: índice do participante, c: 'atk' | 'def' | 'turbo' }.
 import { makeRng, shuffle, DIRS } from './rng.js';
 
-export const ALGO = 'fo-games-1';
+// fo-games-1: Fase 4 (bônus = peso do sorteio). fo-games-2: Fase 6 (bônus configurável para sub/membro e
+// arena de tiro com cobertura). Os registros antigos guardam o algo e continuam conferindo igual.
+export const ALGO = 'fo-games-2';
+export const ALGOS = ['fo-games-1', 'fo-games-2'];
+// bônus de sub da Twitch / membro do YouTube nos minigames (nível escolhido no sorteio)
+export const GAME_BONUS = ['off', 'small', 'normal', 'big'];
+export const BONUS_HP = [0, 10, 20, 35];
+export const BONUS_SPEED = [0, 0.25, 0.5, 0.9];
 export const GAME_MODES = ['arena', 'shooter', 'race'];
 export const DRAW_MODES = ['classic', ...GAME_MODES];
 export const MAX_GAME_PLAYERS = 200;
@@ -27,8 +34,22 @@ const SWORD = 0;
 const SHIELD = 1;
 const BOW = 2;
 
-/** Bônus de quem tem peso extra (sub/membro): 0 a 3. */
+/** Bônus de quem tem peso extra (sub/membro): 0 a 3 (só no fo-games-1). */
 export const bonusOf = (w) => Math.min(3, Math.max(0, Math.round(Number(w) || 1) - 1));
+const bonusLevel = (b) => Math.min(3, Math.max(0, Math.round(Number(b) || 0)));
+
+/** Vida e velocidade extra de cada jogador, conforme o algoritmo do jogo. */
+function extras(game) {
+  const players = game.players || [];
+  if (game.algo === 'fo-games-1') {
+    return { hp: players.map((p) => bonusOf(p.w) * 10), spd: players.map((p) => bonusOf(p.w) * 0.4) };
+  }
+  const lv = bonusLevel(game.bonus);
+  return {
+    hp: players.map((p) => (p.s ? BONUS_HP[lv] : 0)),
+    spd: players.map((p) => (p.s ? BONUS_SPEED[lv] : 0)),
+  };
+}
 const weightOf = (w) => Math.min(10, Math.max(1, Math.round(Number(w) || 1)));
 
 // ------------------------------------------------------------------ sorteio comum
@@ -101,7 +122,7 @@ function finish(order, hp, extraKey) {
 }
 
 // ------------------------------------------------------------------ arena medieval (todos contra todos)
-function simArena(rng, players, inputs, lite) {
+function simArena(rng, players, inputs, lite, ex) {
   const n = players.length;
   const { w: W, h: H } = ARENA;
   const cx = W / 2;
@@ -118,7 +139,7 @@ function simArena(rng, players, inputs, lite) {
   const defB = new Int32Array(n);
   for (let i = 0; i < n; i += 1) {
     cls[i] = rng.int(3);
-    maxHp[i] = 100 + bonusOf(players[i].w) * 10;
+    maxHp[i] = 100 + ex.hp[i];
     hp[i] = maxHp[i];
     for (let t = 0; t < 40; t += 1) {
       const px = Math.round(rng.range(cx - rx, cx + rx));
@@ -246,7 +267,7 @@ function simArena(rng, players, inputs, lite) {
 }
 
 // ------------------------------------------------------------------ arena de tiro (zona que encolhe)
-function simShooter(rng, players, inputs, lite) {
+function simShooterV1(rng, players, inputs, lite, ex) {
   const n = players.length;
   const { w: W, h: H } = SHOOTER;
   const covers = [];
@@ -258,7 +279,7 @@ function simShooter(rng, players, inputs, lite) {
   const maxHp = new Int32Array(n);
   const kills = new Int32Array(n);
   for (let i = 0; i < n; i += 1) {
-    maxHp[i] = 100 + bonusOf(players[i].w) * 10;
+    maxHp[i] = 100 + ex.hp[i];
     hp[i] = maxHp[i];
     for (let t = 0; t < 30; t += 1) {
       x[i] = Math.round(rng.range(40, W - 40));
@@ -411,10 +432,259 @@ function simShooter(rng, players, inputs, lite) {
   return { ...finish(order, hp, (i) => kills[i]), rounds: r, frames, events, covers, kills: Array.from(kills), maxHp: Array.from(maxHp) };
 }
 
+// ------------------------------------------------------------------ arena de tiro v2 (cobertura de verdade)
+// Muros (vários círculos em linha), caixotes e pedras. Cada atirador escolhe por rodada:
+//  - fora da zona: corre para dentro;
+//  - ferido ou sem linha de tiro: vai para trás da cobertura mais perto, do lado oposto ao inimigo;
+//  - com linha de tiro: atira; se está colado numa cobertura, fica nela (só "espia").
+// Tiro cuja linha passa por uma cobertura acerta a cobertura (faíscas no desenho).
+function simShooterV2(rng, players, inputs, lite, ex) {
+  const n = players.length;
+  const { w: W, h: H } = SHOOTER;
+  const covers = [];
+  const nWalls = 3 + Math.min(4, Math.floor(n / 30));
+  for (let k = 0; k < nWalls; k += 1) {
+    const cx = Math.round(rng.range(220, W - 220));
+    const cy = Math.round(rng.range(170, H - 170));
+    const vert = rng.int(2);
+    const segs = 3 + rng.int(2);
+    for (let s = 0; s < segs; s += 1) {
+      const o = (s - (segs - 1) / 2) * 40;
+      covers.push({ x: vert ? cx : cx + o, y: vert ? cy + o : cy, r: 24, g: k + 1, kind: 2 });
+    }
+  }
+  const nLoose = 8 + Math.min(10, Math.floor(n / 12));
+  for (let k = 0; k < nLoose; k += 1) {
+    const crate = rng.int(2);
+    covers.push({ x: Math.round(rng.range(110, W - 110)), y: Math.round(rng.range(90, H - 90)), r: crate ? 30 + rng.int(10) : 34 + rng.int(26), g: 0, kind: crate });
+  }
+  const x = new Float64Array(n);
+  const y = new Float64Array(n);
+  const hp = new Int32Array(n);
+  const maxHp = new Int32Array(n);
+  const kills = new Int32Array(n);
+  const inCover = new Uint8Array(n);
+  const target = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i += 1) {
+    maxHp[i] = 100 + ex.hp[i];
+    hp[i] = maxHp[i];
+    for (let t = 0; t < 30; t += 1) {
+      x[i] = Math.round(rng.range(40, W - 40));
+      y[i] = Math.round(rng.range(40, H - 40));
+      let ok = true;
+      for (const c of covers) {
+        const dx = x[i] - c.x;
+        const dy = y[i] - c.y;
+        if (dx * dx + dy * dy < (c.r + 20) * (c.r + 20)) { ok = false; break; }
+      }
+      if (ok) break;
+    }
+  }
+  const zone = { x: W / 2, y: H / 2, r: 1000 };
+  const fx = Math.round(rng.range(W * 0.3, W * 0.7));
+  const fy = Math.round(rng.range(H * 0.3, H * 0.7));
+  const shrinkStart = 6;
+  const shrinkRounds = 24 + Math.floor(n / 5);
+  const startR = 1000;
+  const endR = 70;
+  const frames = [];
+  const events = [[]];
+  const snap = () => {
+    if (!lite) {
+      frames.push({
+        x: Float32Array.from(x), y: Float32Array.from(y), hp: Int16Array.from(hp), zone: { x: zone.x, y: zone.y, r: zone.r },
+        c: Uint8Array.from(inCover), tg: Int16Array.from(target),
+      });
+    }
+  };
+  snap();
+  const order = [];
+  let aliveCount = n;
+  let r = 0;
+
+  /** Cobertura que corta a linha a->b (índice) ou -1. */
+  function blocker(ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy || 1;
+    let best = -1;
+    let bestT = 2;
+    for (let k = 0; k < covers.length; k += 1) {
+      const c = covers[k];
+      const t = ((c.x - ax) * dx + (c.y - ay) * dy) / len2;
+      if (t <= 0.02 || t >= 0.98) continue;
+      const px = ax + dx * t - c.x;
+      const py = ay + dy * t - c.y;
+      const rr = c.r * 0.85;
+      if (px * px + py * py < rr * rr && t < bestT) { bestT = t; best = k; }
+    }
+    return best;
+  }
+
+  /** Lugar atrás da cobertura mais perto, do lado oposto ao inimigo (ou null). */
+  function hideSpot(a, b) {
+    let best = null;
+    let bestD = 260 * 260;
+    for (const c of covers) {
+      const dx = c.x - x[a];
+      const dy = c.y - y[a];
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= bestD) continue;
+      const ex2 = c.x - x[b];
+      const ey2 = c.y - y[b];
+      const el = Math.sqrt(ex2 * ex2 + ey2 * ey2) || 1;
+      const hx = c.x + (ex2 / el) * (c.r + 17);
+      const hy = c.y + (ey2 / el) * (c.r + 17);
+      const zx = hx - zone.x;
+      const zy = hy - zone.y;
+      if (zx * zx + zy * zy > (zone.r - 15) * (zone.r - 15)) continue; // não se esconde fora da zona
+      bestD = d2;
+      best = { x: hx, y: hy };
+    }
+    return best;
+  }
+
+  function damage(b, d, a, ev, extra) {
+    if (hp[b] <= 0) return;
+    if (hp[b] - d <= 0 && aliveCount === 1) d = hp[b] - 1;
+    hp[b] = Math.max(0, hp[b] - d);
+    if (hp[b] === 0) {
+      aliveCount -= 1;
+      order.push(b);
+      if (a >= 0) kills[a] += 1;
+      ev.push({ t: 'kill', a, b, ...extra });
+    }
+  }
+
+  function moveTo(a, tx, ty, speed) {
+    const dx = tx - x[a];
+    const dy = ty - y[a];
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 1) return [0, 0];
+    const s = Math.min(speed, d);
+    return [(dx / d) * s, (dy / d) * s];
+  }
+
+  while (aliveCount > 1 && r < MAX_ROUNDS.shooter) {
+    r += 1;
+    const ev = [];
+    if (r > shrinkStart) {
+      const k = Math.min(1, (r - shrinkStart) / shrinkRounds);
+      zone.r = startR + (endR - startR) * k;
+      zone.x = W / 2 + (fx - W / 2) * k;
+      zone.y = H / 2 + (fy - H / 2) * k;
+      if (k === 1) zone.r = Math.max(24, endR - (r - shrinkStart - shrinkRounds) * 4);
+    }
+    const alive = shuffle(aliveList(hp), rng);
+    target.fill(-1);
+    for (const a of alive) {
+      let best = -1;
+      let bestD = Infinity;
+      for (const b of alive) {
+        if (b === a) continue;
+        const dx = x[b] - x[a];
+        const dy = y[b] - y[a];
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD) { bestD = d2; best = b; }
+      }
+      target[a] = best;
+    }
+    // movimento
+    for (const a of alive) {
+      const zx = zone.x - x[a];
+      const zy = zone.y - y[a];
+      const zd = Math.sqrt(zx * zx + zy * zy) || 1;
+      let mx = 0;
+      let my = 0;
+      const b = target[a];
+      if (zd > zone.r - 20) {
+        const s = Math.min(85, zd);
+        mx = (zx / zd) * s;
+        my = (zy / zd) * s;
+      } else if (b >= 0) {
+        const dx = x[b] - x[a];
+        const dy = y[b] - y[a];
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const los = blocker(x[a], y[a], x[b], y[b]) < 0;
+        const hurt = hp[a] < maxHp[a] * 0.45;
+        const spot = hideSpot(a, b);
+        const atSpot = spot && (spot.x - x[a]) * (spot.x - x[a]) + (spot.y - y[a]) * (spot.y - y[a]) < 30 * 30;
+        if (spot && (hurt || (!los && rng.next() < 0.5) || (los && d < 420 && rng.next() < 0.55))) {
+          if (!atSpot) [mx, my] = moveTo(a, spot.x, spot.y, 75);
+          else if (los && rng.next() < 0.25) { const dir = DIRS[rng.int(16)]; mx = dir[0] * 12; my = dir[1] * 12; } // espia
+        } else if (!los) {
+          // contorna: anda para o inimigo puxando para o lado
+          const side = rng.next() < 0.5 ? 1 : -1;
+          mx = (dx / d) * 45 + (-dy / d) * 40 * side;
+          my = (dy / d) * 45 + (dx / d) * 40 * side;
+        } else if (d > 380) { mx = (dx / d) * 60; my = (dy / d) * 60; } else if (d < 140) { mx = (-dx / d) * 45; my = (-dy / d) * 45; } else {
+          const dir = DIRS[rng.int(16)];
+          mx = dir[0] * 30;
+          my = dir[1] * 30;
+        }
+      }
+      let nx = x[a] + mx;
+      let ny = y[a] + my;
+      for (const c of covers) {
+        const dx = nx - c.x;
+        const dy = ny - c.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        const min = c.r + 14;
+        if (d < min) {
+          if (d < 0.001) { nx = c.x + min; } else { nx = c.x + (dx / d) * min; ny = c.y + (dy / d) * min; }
+        }
+      }
+      x[a] = Math.round(Math.max(20, Math.min(W - 20, nx)));
+      y[a] = Math.round(Math.max(20, Math.min(H - 20, ny)));
+      inCover[a] = 0;
+      for (const c of covers) {
+        const dx = x[a] - c.x;
+        const dy = y[a] - c.y;
+        if (dx * dx + dy * dy < (c.r + 22) * (c.r + 22)) { inCover[a] = 1; break; }
+      }
+    }
+    // tiros
+    for (const a of alive) {
+      const b = target[a];
+      if (hp[a] <= 0 || b < 0 || hp[b] <= 0) continue;
+      const dx = x[b] - x[a];
+      const dy = y[b] - y[a];
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 600) continue;
+      const blk = blocker(x[a], y[a], x[b], y[b]);
+      if (blk >= 0) {
+        if (rng.next() < 0.3) ev.push({ t: 'shot', a, b, hit: 0, blk: blk + 1 });
+        continue;
+      }
+      let chance = Math.max(0.2, 0.62 - d / 1600);
+      if (inCover[b]) chance *= 0.7; // meio escondido
+      if (rng.next() >= chance) { ev.push({ t: 'shot', a, b, hit: 0 }); continue; }
+      const hs = rng.next() < 0.1;
+      let dmg = 16 + rng.int(11);
+      if (hs) dmg *= 2;
+      ev.push({ t: 'shot', a, b, hit: 1, d: dmg, hs: hs ? 1 : 0 });
+      damage(b, dmg, a, ev, { hs: hs ? 1 : 0 });
+    }
+    for (const a of alive) {
+      if (hp[a] <= 0) continue;
+      const zx = zone.x - x[a];
+      const zy = zone.y - y[a];
+      if (zx * zx + zy * zy > zone.r * zone.r) {
+        const dmg = 6 + Math.floor(r / 5);
+        ev.push({ t: 'zone', b: a, d: dmg });
+        damage(a, dmg, -1, ev, { zone: 1 });
+      }
+    }
+    events.push(lite ? [] : ev);
+    snap();
+  }
+  return { ...finish(order, hp, (i) => kills[i]), rounds: r, frames, events, covers, kills: Array.from(kills), maxHp: Array.from(maxHp) };
+}
+
 // ------------------------------------------------------------------ corrida de carrinhos
 export const RACE_STATE = { normal: 0, boost: 1, slow: 2, crash: 3, chat: 4, done: 5 };
 
-function simRace(rng, players, inputs, lite) {
+function simRace(rng, players, inputs, lite, ex) {
   const n = players.length;
   const FIN = RACE.laps * RACE.lap;
   const lanes = Math.max(1, Math.min(n, 12));
@@ -432,7 +702,7 @@ function simRace(rng, players, inputs, lite) {
     lane[i] = pos % lanes;
     prog[i] = -Math.floor(pos / lanes) * 14; // largada em fila
   });
-  for (let i = 0; i < n; i += 1) spd[i] = 30 + rng.range(0, 5) + bonusOf(players[i].w) * 0.4;
+  for (let i = 0; i < n; i += 1) spd[i] = 30 + rng.range(0, 5) + ex.spd[i];
   const frames = [];
   const events = [[]];
   const state = new Uint8Array(n);
@@ -499,16 +769,19 @@ function simRace(rng, players, inputs, lite) {
 }
 
 /**
- * Simulação completa. game = { mode, seed, players: [{ n, w }], inputs }.
+ * Simulação completa. game = { mode, seed, players: [{ n, w, s }], inputs, algo, bonus }.
+ * s = 1 para sub/membro; bonus = nível do bônus (0 a 3); algo ausente = o atual.
  * lite = true: sem frames (o servidor só precisa do vencedor e do número de rodadas).
  */
 export function simulate(game, { lite = false } = {}) {
   const players = game.players || [];
   const rng = makeRng(`${game.seed}|${game.mode}|${players.length}`);
+  const g = { ...game, algo: ALGOS.includes(game.algo) ? game.algo : ALGO };
+  const ex = extras(g);
   let out;
-  if (game.mode === 'arena') out = simArena(rng, players, game.inputs, lite);
-  else if (game.mode === 'shooter') out = simShooter(rng, players, game.inputs, lite);
-  else out = simRace(rng, players, game.inputs, lite);
+  if (g.mode === 'arena') out = simArena(rng, players, g.inputs, lite, ex);
+  else if (g.mode === 'shooter') out = g.algo === 'fo-games-1' ? simShooterV1(rng, players, g.inputs, lite, ex) : simShooterV2(rng, players, g.inputs, lite, ex);
+  else out = simRace(rng, players, g.inputs, lite, ex);
   return { mode: game.mode, roundMs: ROUND_MS[game.mode], decidedAt: out.rounds, ...out };
 }
 

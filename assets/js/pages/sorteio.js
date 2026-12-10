@@ -7,11 +7,13 @@ import { LOGO } from '../icons.js';
 import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
 import { newWidget } from '../widgets/schema.js';
 import { GIVEAWAY_SPEC, cleanGiveaway } from '../games/giveaway-spec.js';
-import { drawClassic, simulate } from '../games/logic.js';
-import { requireLogin, headHtml, noticer, formHtml, readField, dashRealtime, createOverlay } from './live-common.js';
+import { verifyRecord } from '../games/verify.js';
+import { requireLogin, headHtml, noticer, formHtml, readField, dashRealtime, createOverlay, loadSettings } from './live-common.js';
+import { MAX_PRESETS } from '../widgets/settings.js';
 import { onLeavePage } from '../page-life.js';
 
 const OPTS_KEY = 'ovl.gwOpts';
+const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 const ACTIVE = ['open', 'closed', 'game'];
 
 function loadOpts() {
@@ -41,7 +43,11 @@ export async function initGiveawayPage(root) {
   if (!me) return;
   box.innerHTML = headHtml('gw.title', 'gw.lead');
   const show = noticer(box);
-  const opts = loadOpts();
+  let opts = loadOpts();
+  // Fase 6: predefinições com nome, salvas na conta (servem em qualquer computador)
+  const settings = await loadSettings();
+  const presets = (settings && settings.presets && settings.presets.giveaway) || [];
+  let presetId = '';
   let state = { gw: null, game: null, history: [] };
   let filter = '';
 
@@ -50,8 +56,14 @@ export async function initGiveawayPage(root) {
       <div class="lv-col">
         <div class="panel" data-new-panel>
           <h2>${esc(t('gw.new'))}</h2>
+          <div class="gw-presets">
+            <label class="ed-field"><span>${esc(t('gw.preset'))}</span><select data-preset></select></label>
+            <button type="button" class="gb-btn small" data-preset-save>${esc(t('gw.presetSave'))}</button>
+            <button type="button" class="gb-btn small danger" data-preset-del>${esc(t('gw.presetDel'))}</button>
+          </div>
           <div data-form>${formHtml('gw.f', GIVEAWAY_SPEC, opts)}</div>
           <p class="auth-small" data-mode-hint></p>
+          <p class="auth-small">${esc(t('gw.bonusHint'))}</p>
           <button type="button" class="gb-btn primary" data-act="open">${esc(t('gw.open'))}</button>
         </div>
         <div class="panel">
@@ -101,6 +113,53 @@ export async function initGiveawayPage(root) {
   // ---------------------------------------------------------------- formulário
   function modeHint() { $('[data-mode-hint]').textContent = t(`gw.modeHint.${opts.mode}`); }
   modeHint();
+
+  // ---------------------------------------------------------------- predefinições
+  function renderPresets() {
+    $('[data-preset]').innerHTML = [`<option value="">${esc(t('gw.presetNone'))}</option>`]
+      .concat(presets.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`)).join('');
+    $('[data-preset]').value = presetId;
+    $('[data-preset-del]').disabled = !presetId;
+  }
+  async function savePresets() {
+    const r = await api('/api/settings/presets', { method: 'POST', body: { giveaway: presets } });
+    if (!r.ok) { show(errorText(r.data.error || 'offline')); return false; }
+    return true;
+  }
+  $('[data-preset]').addEventListener('change', (ev) => {
+    presetId = ev.target.value;
+    const pr = presets.find((x) => x.id === presetId);
+    if (pr) {
+      opts = cleanGiveaway(structuredClone(pr.opts));
+      saveOpts(opts);
+      $('[data-form]').innerHTML = formHtml('gw.f', GIVEAWAY_SPEC, opts);
+      modeHint();
+    }
+    renderPresets();
+  });
+  $('[data-preset-save]').addEventListener('click', async () => {
+    const cur = presets.find((x) => x.id === presetId);
+    const name = window.prompt(t('gw.presetName'), cur ? cur.name : opts.title);
+    if (!name || !name.trim()) return;
+    const same = presets.find((x) => x.name === name.trim());
+    if (same) same.opts = structuredClone(opts);
+    else {
+      if (presets.length >= MAX_PRESETS) { show(t('gw.presetMax', { n: MAX_PRESETS })); return; }
+      presets.push({ id: randomId(), name: name.trim().slice(0, 40), opts: structuredClone(opts) });
+    }
+    presetId = (same || presets[presets.length - 1]).id;
+    if (await savePresets()) show(t('gw.presetSaved'), 'ok');
+    renderPresets();
+  });
+  $('[data-preset-del]').addEventListener('click', async () => {
+    const i = presets.findIndex((x) => x.id === presetId);
+    if (i < 0 || !window.confirm(t('gw.presetDelConfirm', { name: presets[i].name }))) return;
+    presets.splice(i, 1);
+    presetId = '';
+    await savePresets();
+    renderPresets();
+  });
+  renderPresets();
   $('[data-form]').addEventListener('input', (ev) => {
     if (readField(ev.target, GIVEAWAY_SPEC, opts)) { saveOpts(opts); modeHint(); }
   });
@@ -230,12 +289,4 @@ export async function initGiveawayPage(root) {
   await refresh();
 }
 
-/** Refaz o sorteio com a semente e a lista gravadas: o ganhador tem que ser o mesmo. */
-export function verifyRecord(item) {
-  if (!item) return false;
-  const entries = item.entries.map(([n, p, w]) => ({ n, p, w }));
-  if (item.mode === 'classic') return drawClassic(item.seed, entries) === item.winnerIdx;
-  const players = (item.picked || entries.map((_, i) => i)).map((i) => entries[i]);
-  const res = simulate({ mode: item.mode, seed: item.seed, players, inputs: item.inputs || [] }, { lite: true });
-  return res.winner === item.winnerIdx && players[res.winner].n === item.winner.n;
-}
+export { verifyRecord };

@@ -7,6 +7,7 @@ import { PT as FASE2_PT, EN as FASE2_EN } from './strings-fase2.js';
 import { PT as FASE3_PT, EN as FASE3_EN } from './strings-fase3.js';
 import { PT as FASE4_PT, EN as FASE4_EN } from './strings-fase4.js';
 import { PT as FASE5_PT, EN as FASE5_EN } from './strings-fase5.js';
+import { PT as FASE6_PT, EN as FASE6_EN } from './strings-fase6.js';
 
 const STORAGE_KEY = 'site_lang';
 const SUPPORTED = ['pt', 'en'];
@@ -340,8 +341,8 @@ const STRINGS = {
   },
 };
 
-Object.assign(STRINGS.pt, FASE2_PT, FASE3_PT, FASE4_PT, FASE5_PT);
-Object.assign(STRINGS.en, FASE2_EN, FASE3_EN, FASE4_EN, FASE5_EN);
+Object.assign(STRINGS.pt, FASE2_PT, FASE3_PT, FASE4_PT, FASE5_PT, FASE6_PT);
+Object.assign(STRINGS.en, FASE2_EN, FASE3_EN, FASE4_EN, FASE5_EN, FASE6_EN);
 
 // fusos horários de países de língua portuguesa
 const PT_ZONE = /^(America\/(Sao_Paulo|Noronha|Fortaleza|Recife|Bahia|Maceio|Belem|Araguaina|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Eirunepe|Santarem)|Brazil\/|Europe\/Lisbon|Portugal$|Atlantic\/(Azores|Madeira|Cape_Verde)|Africa\/(Luanda|Maputo|Bissau|Sao_Tome)|Asia\/(Dili|Macau))/;

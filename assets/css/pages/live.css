@@ -202,3 +202,27 @@
 .gw-ok { color: var(--ok); font-weight: 700; }
 .gw-bad { color: var(--yt-soft); font-weight: 700; }
 .live-page .panel.is-off { opacity: .55; }
+/* ---------------- Fase 6: arquivos, perfis, grupos, galeria ---------------- */
+.md-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.md-dialog { margin: auto; width: min(760px, 94vw); max-height: 86vh; border: 1px solid var(--line); border-radius: 12px; background: var(--panel, #15121b); color: inherit; padding: 16px 18px; }
+.md-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+.md-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.md-head h2 { margin: 0; }
+.md-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; overflow: auto; max-height: 58vh; }
+.md-item { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 0; }
+.md-item img { width: 100%; height: 90px; object-fit: contain; background: repeating-conic-gradient(#2a2433 0 25%, #1d1924 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
+.md-audio { height: 90px; display: flex; align-items: center; justify-content: center; font-size: 40px; opacity: .7; }
+.md-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.al-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; align-items: end; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.al-profiles .auth-small { grid-column: 1 / -1; margin: 0; }
+.al-group { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px 10px; margin: 10px 0; }
+.al-group legend { padding: 0 6px; font-weight: 700; }
+.ed-add-group { margin: 10px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+.gw-presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 10px; }
+.mc-versions { display: flex; flex-direction: column; gap: 8px; }
+.mc-version { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.mc-version.is-active { border-color: var(--accent, #a970ff); }
+.mc-version strong { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }.mc-look { margin-top: 16px; }
+.mc-look-preview { position: relative; overflow: hidden; border-radius: 8px; background: repeating-conic-gradient(#2a2433 0 25%, #1d1924 0 50%) 0 0 / 24px 24px; margin-bottom: 10px; }
+.mc-look-preview [data-look-stage] { transform-origin: 0 0; position: absolute; left: 0; top: 0; }

@@ -5,8 +5,20 @@ import { esc, errorText, PROVIDER_LABEL } from '../util.js';
 import { connectRealtime } from '../realtime.js';
 import { onLeavePage } from '../page-life.js';
 import { needLoginHtml, wireDevLogin } from './need-login.js';
-import { eventPhrase, safeEmote, nameColor, platformIcon, badgeLabel } from '../widgets/render.js';
+import { eventPhrase, safeEmote, nameColor, platformIcon, badgeLabel, renderOverlay } from '../widgets/render.js';
 import { LOGO } from '../icons.js';
+import { WIDGETS } from '../widgets/schema.js';
+import { fieldHtml, readField } from './live-common.js';
+import { overlayUrl } from './editor.js';
+
+// Fase 6: opções do chat em grupos na seção "Aparência no OBS"
+const CHAT_GROUPS = {
+  text: ['font', 'fontSize', 'textColor', 'lineHeight', 'textOutline', 'shadow'],
+  names: ['nameColorMode', 'nameColor', 'nameBold', 'showPlatform', 'showBadges'],
+  box: ['msgBgColor', 'msgBgOpacity', 'radius', 'padding', 'gap', 'platformBorder', 'inline', 'bgColor', 'bgOpacity'],
+  behavior: ['platforms', 'maxMessages', 'hideAfter', 'direction', 'animation', 'hideCommands', 'hideBots', 'botNames'],
+};
+const CHAT_SPEC = WIDGETS.chat.props;
 
 const MAX_ROWS = 300;
 const TESTS = ['chat', 'follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'member'];
@@ -104,13 +116,31 @@ export async function initMultichatPage(root, params) {
           <p class="auth-small">${esc(t('mc.testHint'))}</p>
         </div>
         <div class="panel">
-          <h2>${esc(t('mc.overlayTitle'))}</h2>
-          <p>${esc(t('mc.overlayText'))}</p>
-          <p class="mc-actions">
-            <button type="button" class="gb-btn small primary" data-create-overlay>${esc(t('mc.createOverlay'))}</button>
-            <a class="gb-btn small" href="#editor">${esc(t('mc.openEditor'))}</a>
-          </p>
+          <h2>${esc(t('mc.looksTitle'))}</h2>
+          <p class="auth-small">${esc(t('mc.looksText'))}</p>
+          <div class="mc-versions" data-versions><p class="auth-small">${esc(t('site.loading'))}</p></div>
+          <div class="lv-row mc-new-version">
+            <label class="ed-field ed-grow"><span>${esc(t('mc.versionName'))}</span><input type="text" maxlength="60" data-version-name placeholder="${esc(t('mc.versionPh'))}"></label>
+            <button type="button" class="gb-btn small primary" data-create-overlay>+ ${esc(t('mc.versionCreate'))}</button>
+          </div>
         </div>
+      </div>
+    </div>
+    <div class="panel mc-look" data-look hidden>
+      <div class="lv-row lv-between">
+        <h2 data-look-title></h2>
+        <span class="ed-save" data-look-save></span>
+      </div>
+      <div class="lv-grid">
+        <div class="lv-col lv-wide">
+          <div class="mc-look-preview" data-look-wrap><div data-look-stage></div></div>
+          <div class="lv-row">
+            <button type="button" class="gb-btn small primary" data-look-copy>${esc(t('ed.copyUrl'))}</button>
+            <a class="gb-btn small" data-look-editor>${esc(t('mc.openEditor'))}</a>
+            <button type="button" class="gb-btn small" data-look-close>${esc(t('md.close'))}</button>
+          </div>
+        </div>
+        <div class="lv-col" data-look-form></div>
       </div>
     </div>`;
 
@@ -269,16 +299,110 @@ export async function initMultichatPage(root, params) {
   }));
 
   // ---------------------------------------------------------------- criar overlay de chat
+  // ---------------------------------------------------------------- aparência no OBS (versões do chat com nome)
+  let versions = [];
+  let look = null; // { overlay, widget, view, timer }
+  const lookBox = box.querySelector('[data-look]');
+
+  async function loadVersions() {
+    const r = await api('/api/overlays');
+    const el2 = box.querySelector('[data-versions]');
+    if (!r.ok) { el2.innerHTML = `<p class="auth-small">${esc(errorText(r.data.error || 'offline'))}</p>`; return; }
+    versions = r.data.overlays.filter((o) => (o.types || []).includes('chat'));
+    el2.innerHTML = versions.length ? versions.map((o) => `
+      <div class="mc-version${look && look.overlay.id === o.id ? ' is-active' : ''}">
+        <strong title="${esc(o.name)}">${esc(o.name)}</strong>
+        <button type="button" class="gb-btn small" data-look-open="${esc(o.id)}">${esc(t('mc.versionEdit'))}</button>
+      </div>`).join('') : `<p class="auth-small">${esc(t('mc.versionNone'))}</p>`;
+  }
+
+  async function saveLook() {
+    if (!look) return;
+    const state = box.querySelector('[data-look-save]');
+    const r = await api(`/api/overlays/${encodeURIComponent(look.overlay.id)}/save`, { method: 'POST', body: { name: look.overlay.name, widgets: look.overlay.widgets } });
+    state.textContent = r.ok ? t('ed.saved') : t('ed.saveError');
+    if (!r.ok) show(errorText(r.data.error || 'offline'));
+  }
+
+  function fitLook() {
+    if (!look) return;
+    const wrap = box.querySelector('[data-look-wrap]');
+    const stage = box.querySelector('[data-look-stage]');
+    const k = Math.min(1, wrap.clientWidth / look.widget.w);
+    stage.style.transform = `scale(${k})`;
+    wrap.style.height = `${Math.round(look.widget.h * k)}px`;
+  }
+  const lookRo = new ResizeObserver(fitLook);
+
+  async function openLook(id) {
+    const r = await api(`/api/overlays/${encodeURIComponent(id)}`);
+    if (!r.ok) { show(errorText(r.data.error || 'offline')); return; }
+    const overlay = r.data.overlay;
+    const widget = overlay.widgets.find((w) => w.type === 'chat');
+    if (!widget) return;
+    if (look && look.view) look.view.destroy();
+    const stage = box.querySelector('[data-look-stage]');
+    stage.textContent = '';
+    stage.className = '';
+    const view = renderOverlay(stage, { widgets: [{ ...widget, x: 0, y: 0 }] }, { preview: true, lang: getLang() });
+    look = { overlay, widget, view, timer: null };
+    lookBox.hidden = false;
+    box.querySelector('[data-look-title]').textContent = t('mc.lookOf', { name: overlay.name });
+    box.querySelector('[data-look-editor]').href = `#editor?id=${encodeURIComponent(overlay.id)}`;
+    box.querySelector('[data-look-save]').textContent = '';
+    box.querySelector('[data-look-form]').innerHTML = Object.entries(CHAT_GROUPS).map(([g, keys]) => `
+      <fieldset class="al-group"><legend>${esc(t(`mc.group.${g}`))}</legend>
+        <div class="ed-props-grid">${keys.map((k) => fieldHtml('p', k, CHAT_SPEC[k], widget.props[k])).join('')}</div>
+      </fieldset>`).join('');
+    lookRo.observe(box.querySelector('[data-look-wrap]'));
+    fitLook();
+    loadVersions();
+    lookBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function lookChanged(ev) {
+    if (!look || !readField(ev.target, CHAT_SPEC, look.widget.props)) return;
+    look.view.update({ widgets: [{ ...look.widget, x: 0, y: 0 }] });
+    box.querySelector('[data-look-save]').textContent = t('ed.saving');
+    clearTimeout(look.timer);
+    look.timer = setTimeout(saveLook, 700);
+  }
+  box.querySelector('[data-look-form]').addEventListener('input', lookChanged);
+  box.querySelector('[data-look-form]').addEventListener('change', lookChanged);
+  box.querySelector('[data-versions]').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-look-open]');
+    if (b) openLook(b.dataset.lookOpen);
+  });
+  box.querySelector('[data-look-close]').addEventListener('click', () => {
+    lookBox.hidden = true;
+    if (look) { clearTimeout(look.timer); saveLook(); look.view.destroy(); }
+    look = null;
+    loadVersions();
+  });
+  box.querySelector('[data-look-copy]').addEventListener('click', async () => {
+    if (!look) return;
+    try {
+      await navigator.clipboard.writeText(overlayUrl(look.overlay));
+      show(t('ed.copied'), 'ok');
+    } catch (e) {
+      window.prompt(t('ed.urlLabel'), overlayUrl(look.overlay));
+    }
+  });
+
   box.querySelector('[data-create-overlay]').addEventListener('click', async (ev) => {
+    const name = box.querySelector('[data-version-name]').value.trim() || `Chat ${versions.length + 1}`;
     ev.target.disabled = true;
-    const r = await api('/api/overlays', { method: 'POST', body: { template: 'chat', name: 'Chat' } });
+    const r = await api('/api/overlays', { method: 'POST', body: { template: 'chat', name } });
+    ev.target.disabled = false;
     if (!r.ok) {
       show(errorText(r.data.error || 'offline'));
-      ev.target.disabled = false;
       return;
     }
-    location.hash = `#editor?id=${encodeURIComponent(r.data.overlay.id)}`;
+    box.querySelector('[data-version-name]').value = '';
+    show(t('mc.versionCreated', { name }), 'ok');
+    await openLook(r.data.overlay.id);
   });
+  loadVersions();
 
   // ---------------------------------------------------------------- tempo real
   const conn = connectRealtime({
@@ -291,7 +415,10 @@ export async function initMultichatPage(root, params) {
     onMessage(m) {
       if (m.t === 'history') (m.events || []).forEach((e) => addEvent(e, false));
       if (m.t === 'history') list.scrollTop = list.scrollHeight;
-      if (m.t === 'event') addEvent(m.e);
+      if (m.t === 'event') {
+        addEvent(m.e);
+        if (look) look.view.event(m.e);
+      }
       if (m.t === 'status' && chat && m.status && m.status.youtube) {
         Object.assign(chat.youtube, m.status.youtube);
         renderSources();
@@ -302,7 +429,11 @@ export async function initMultichatPage(root, params) {
       pill.dataset.state = state;
     },
   });
-  onLeavePage(() => conn.close());
+  onLeavePage(() => {
+    conn.close();
+    lookRo.disconnect();
+    if (look) { clearTimeout(look.timer); saveLook(); look.view.destroy(); }
+  });
 
   await loadStatus();
 }
