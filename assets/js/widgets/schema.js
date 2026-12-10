@@ -1,0 +1,300 @@
+// Esquema dos overlays e widgets: UMA fonte para o editor (formulários), para o OBS (desenho)
+// e para o servidor (validação ao salvar: servidor/src/overlays.js importa este arquivo).
+// Não use nada do navegador aqui (roda também no Cloudflare Worker e no Node dos testes).
+//
+// Widget = { id, type, name, x, y, w, h, hidden, props: {...} }   (posição em pixels da tela 1920x1080)
+// Para um widget novo: acrescente em WIDGETS (com phase e props) e o desenho em widgets/render.js.
+
+export const STAGE = { w: 1920, h: 1080 };
+export const MAX_WIDGETS = 40;
+export const MAX_OVERLAYS = 20;
+
+export const FONTS = ['Inter', 'Roboto', 'Montserrat', 'Poppins', 'Barlow Condensed', 'Oswald', 'Bebas Neue', 'Cinzel', 'Spectral', 'Lilita One', 'Press Start 2P'];
+
+// tipos de evento (chat e "últimos eventos"); os da Twitch e YouTube de verdade chegam nas fases 2 e 3
+export const EVENT_KINDS = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
+
+// tipos de propriedade:
+//   text {max} | textarea {max} | color | number {min,max,step} | bool | select {options} | font | url | datetime
+//   ref (id de outra coisa do canal, ex.: a meta do widget de meta)
+const P = {
+  font: (def = 'Inter') => ({ type: 'font', def }),
+  size: (def, min = 8, max = 200) => ({ type: 'number', def, min, max, step: 1 }),
+  color: (def) => ({ type: 'color', def }),
+  pct: (def) => ({ type: 'number', def, min: 0, max: 100, step: 5 }),
+  bool: (def) => ({ type: 'bool', def }),
+};
+
+export const WIDGETS = {
+  chat: {
+    phase: 2,
+    size: [560, 640],
+    props: {
+      platforms: { type: 'select', options: ['both', 'twitch', 'youtube'], def: 'both' },
+      font: P.font('Inter'),
+      fontSize: P.size(24, 10, 72),
+      textColor: P.color('#ffffff'),
+      nameBold: P.bool(true),
+      showPlatform: P.bool(true),
+      showBadges: P.bool(true),
+      maxMessages: { type: 'number', def: 12, min: 1, max: 50, step: 1 },
+      hideAfter: { type: 'number', def: 0, min: 0, max: 600, step: 5 },
+      direction: { type: 'select', options: ['bottom', 'top'], def: 'bottom' },
+      animation: { type: 'select', options: ['slide', 'fade', 'none'], def: 'slide' },
+      msgBgColor: P.color('#0c0a10'),
+      msgBgOpacity: P.pct(55),
+      bgColor: P.color('#000000'),
+      bgOpacity: P.pct(0),
+      shadow: P.bool(true),
+    },
+  },
+  text: {
+    phase: 2,
+    size: [700, 120],
+    props: {
+      text: { type: 'textarea', max: 500, def: 'Fantasfor Overlay' },
+      font: P.font('Cinzel'),
+      fontSize: P.size(64, 8, 300),
+      color: P.color('#ffffff'),
+      bold: P.bool(true),
+      italic: P.bool(false),
+      align: { type: 'select', options: ['left', 'center', 'right'], def: 'center' },
+      shadow: P.bool(true),
+      bgColor: P.color('#0c0a10'),
+      bgOpacity: P.pct(0),
+    },
+  },
+  image: {
+    phase: 2,
+    size: [400, 400],
+    props: {
+      url: { type: 'url', max: 600, def: '' },
+      fit: { type: 'select', options: ['contain', 'cover', 'fill'], def: 'contain' },
+      opacity: P.pct(100),
+      radius: { type: 'number', def: 0, min: 0, max: 50, step: 1 },
+    },
+  },
+  clock: {
+    phase: 2,
+    size: [420, 140],
+    props: {
+      mode: { type: 'select', options: ['clock', 'countdown', 'countup'], def: 'clock' },
+      target: { type: 'datetime', def: '' },
+      label: { type: 'text', max: 80, def: '' },
+      doneText: { type: 'text', max: 80, def: '00:00' },
+      showSeconds: P.bool(true),
+      font: P.font('Barlow Condensed'),
+      fontSize: P.size(80, 12, 300),
+      color: P.color('#ffffff'),
+      labelColor: P.color('#a970ff'),
+      shadow: P.bool(true),
+      bgColor: P.color('#0c0a10'),
+      bgOpacity: P.pct(0),
+    },
+  },
+  events: {
+    phase: 2,
+    size: [460, 420],
+    props: {
+      follow: P.bool(true),
+      sub: P.bool(true),
+      gift: P.bool(true),
+      bits: P.bool(true),
+      raid: P.bool(true),
+      superchat: P.bool(true),
+      supersticker: P.bool(true),
+      member: P.bool(true),
+      milestone: P.bool(true),
+      redeem: P.bool(true),
+      maxItems: { type: 'number', def: 6, min: 1, max: 20, step: 1 },
+      showPlatform: P.bool(true),
+      font: P.font('Inter'),
+      fontSize: P.size(22, 10, 64),
+      color: P.color('#ffffff'),
+      accentColor: P.color('#a970ff'),
+      bgColor: P.color('#0c0a10'),
+      bgOpacity: P.pct(55),
+    },
+  },
+  // Fase 3. O visual de cada tipo de alerta fica na página Alertas (vale para todos os overlays);
+  // aqui só onde aparece e quais tipos este widget mostra.
+  alert: {
+    phase: 3,
+    size: [900, 420],
+    props: {
+      follow: P.bool(true),
+      sub: P.bool(true),
+      gift: P.bool(true),
+      bits: P.bool(true),
+      raid: P.bool(true),
+      superchat: P.bool(true),
+      supersticker: P.bool(true),
+      member: P.bool(true),
+      milestone: P.bool(true),
+      redeem: P.bool(true),
+      layout: { type: 'select', options: ['above', 'side', 'textOnly'], def: 'above' },
+      sounds: P.bool(true),
+      tts: P.bool(true),
+    },
+  },
+  goal: {
+    phase: 3,
+    size: [720, 110],
+    props: {
+      goalId: { type: 'ref', def: '' },
+      style: { type: 'select', options: ['bar', 'thin', 'pill'], def: 'bar' },
+      showTitle: P.bool(true),
+      showNumbers: P.bool(true),
+      showPercent: P.bool(false),
+      showEnd: P.bool(true),
+      font: P.font('Barlow Condensed'),
+      fontSize: P.size(30, 10, 120),
+      textColor: P.color('#ffffff'),
+      barColor: P.color('#a970ff'),
+      barColor2: P.color('#ff4f9a'),
+      trackColor: P.color('#0c0a10'),
+      trackOpacity: P.pct(70),
+      celebrate: P.bool(true),
+    },
+  },
+  points: {
+    phase: 3,
+    size: [420, 420],
+    props: {
+      title: { type: 'text', max: 60, def: 'Top da live' },
+      count: { type: 'number', def: 5, min: 1, max: 20, step: 1 },
+      showPlatform: P.bool(true),
+      font: P.font('Inter'),
+      fontSize: P.size(24, 10, 72),
+      color: P.color('#ffffff'),
+      accentColor: P.color('#ffd166'),
+      bgColor: P.color('#0c0a10'),
+      bgOpacity: P.pct(55),
+    },
+  },
+  // Fase 4. As regras do sorteio ficam na página Sorteio; aqui só o visual.
+  giveaway: {
+    phase: 4,
+    size: [900, 520],
+    props: {
+      showRecent: P.bool(true),
+      showTimer: P.bool(true),
+      confetti: P.bool(true),
+      font: P.font('Barlow Condensed'),
+      fontSize: P.size(34, 12, 96),
+      color: P.color('#ffffff'),
+      accentColor: P.color('#a970ff'),
+      accent2Color: P.color('#ff4f5e'),
+      bgColor: P.color('#0c0a10'),
+      bgOpacity: P.pct(80),
+    },
+  },
+  minigame: {
+    phase: 4,
+    size: [1920, 1080],
+    props: {
+      names: { type: 'select', options: ['auto', 'all', 'top'], def: 'auto' },
+      nameSize: { type: 'number', def: 18, min: 10, max: 40, step: 1 },
+      showFeed: P.bool(true),
+      showBoard: P.bool(true),
+      sceneOpacity: P.pct(100),
+      colorA: P.color('#a970ff'),
+      colorB: P.color('#ff4f5e'),
+      confetti: P.bool(true),
+    },
+  },
+};
+
+export const ACTIVE_TYPES = Object.keys(WIDGETS).filter((k) => !WIDGETS[k].soon);
+
+// ------------------------------------------------------------------ validação (servidor e editor)
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+const ID_RE = /^[A-Za-z0-9_-]{4,24}$/;
+
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const cleanText = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, max);
+
+/** Endereço de imagem aceito: só https (ou vazio). */
+export function safeImageUrl(v) {
+  const s = String(v || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' ? u.toString().slice(0, 600) : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export function cleanProp(spec, value) {
+  const v = value === undefined ? spec.def : value;
+  switch (spec.type) {
+    case 'text': return cleanText(v, spec.max || 200).replace(/[\r\n]+/g, ' ');
+    case 'textarea': return cleanText(v, spec.max || 500);
+    case 'color': return COLOR_RE.test(String(v)) ? String(v).toLowerCase() : spec.def;
+    case 'number': {
+      const n = Number(v);
+      return Number.isFinite(n) ? clamp(Math.round(n / (spec.step || 1)) * (spec.step || 1), spec.min, spec.max) : spec.def;
+    }
+    case 'bool': return v === true || v === 'true';
+    case 'select': return spec.options.includes(v) ? v : spec.def;
+    case 'font': return FONTS.includes(v) ? v : spec.def;
+    case 'url': return safeImageUrl(v);
+    case 'datetime': return DATETIME_RE.test(String(v)) ? String(v) : '';
+    case 'ref': return ID_RE.test(String(v)) ? String(v) : '';
+    default: return spec.def;
+  }
+}
+
+export function defaultProps(type) {
+  const out = {};
+  for (const [k, spec] of Object.entries(WIDGETS[type].props)) out[k] = spec.def;
+  return out;
+}
+
+/** Widget novo, já no meio da tela. */
+export function newWidget(type, id) {
+  const [w, h] = WIDGETS[type].size;
+  return { id, type, name: '', x: Math.round((STAGE.w - w) / 2), y: Math.round((STAGE.h - h) / 2), w, h, hidden: false, props: defaultProps(type) };
+}
+
+/** Limpa um widget vindo do navegador. Devolve null se o tipo não existe. */
+export function sanitizeWidget(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const def = WIDGETS[raw.type];
+  if (!def || def.soon) return null;
+  const id = ID_RE.test(String(raw.id)) ? String(raw.id) : null;
+  if (!id) return null;
+  const w = clamp(Math.round(Number(raw.w) || def.size[0]), 20, STAGE.w * 2);
+  const h = clamp(Math.round(Number(raw.h) || def.size[1]), 20, STAGE.h * 2);
+  const props = {};
+  const src = raw.props && typeof raw.props === 'object' ? raw.props : {};
+  for (const [k, spec] of Object.entries(def.props)) props[k] = cleanProp(spec, src[k]);
+  return {
+    id,
+    type: raw.type,
+    name: cleanText(raw.name, 40).replace(/[\r\n]+/g, ' '),
+    x: clamp(Math.round(Number(raw.x) || 0), -w + 20, STAGE.w - 20),
+    y: clamp(Math.round(Number(raw.y) || 0), -h + 20, STAGE.h - 20),
+    w,
+    h,
+    hidden: raw.hidden === true,
+    props,
+  };
+}
+
+/** Limpa nome + widgets de um overlay. Ids repetidos ficam só uma vez. */
+export function sanitizeOverlay(raw) {
+  const seen = new Set();
+  const widgets = [];
+  for (const w of Array.isArray(raw && raw.widgets) ? raw.widgets.slice(0, MAX_WIDGETS) : []) {
+    const clean = sanitizeWidget(w);
+    if (clean && !seen.has(clean.id)) {
+      seen.add(clean.id);
+      widgets.push(clean);
+    }
+  }
+  const name = cleanText(raw && raw.name, 60).replace(/[\r\n]+/g, ' ').trim() || 'Overlay';
+  return { name, widgets };
+}

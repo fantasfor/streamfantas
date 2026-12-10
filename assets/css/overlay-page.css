@@ -1,0 +1,10 @@
+/* Página do OBS: fundo transparente, tela 1920x1080 escalada para caber na janela. */
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; width: 100%; height: 100%; }
+#stage { position: absolute; left: 0; top: 0; }
+#ovl-msg {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  max-width: 80vw; padding: 18px 24px; border-radius: 8px;
+  background: rgba(12, 10, 16, .88); color: #f3efe8; border: 1px solid #5f5a69;
+  font: 600 20px/1.4 Inter, sans-serif; text-align: center;
+}
+#ovl-msg.small { top: auto; bottom: 12px; transform: translateX(-50%); font-size: 13px; padding: 6px 12px; opacity: .8; }

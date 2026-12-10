@@ -1,0 +1,65 @@
+/* Padrão de botões do site: o mesmo "card de comida" das wikis (Domesticáveis e montarias, bloco Alimentação).
+   - normal: fundo escuro, borda fina de 1px, cantos retos;
+   - hover / foco: só a borda acende, em roxo claro (--accent);
+   - selecionado: borda roxa forte (--accent-strong) e fundo um pouco mais claro;
+   - destaque: .primary roxo, .yt vermelho YouTube, .danger vermelho de perigo.
+   Para um botão novo, use .gb-btn (ou uma classe da lista abaixo). */
+
+body :is(.gb-btn, .account-login, .account-logout, .lang-switch-btn, .sidebar-menu-toggle, .action-card, .home-update-more > summary) {
+  --gb-line: color-mix(in srgb, var(--tone, var(--btn-line)) 35%, var(--btn-line));
+  --gb-bg: var(--btn-bg);
+  border: 1px solid var(--gb-line);
+  border-radius: 0;
+  background-color: var(--gb-bg);
+  background-image: none;
+  box-shadow: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+body :is(.gb-btn, .account-login, .account-logout, .lang-switch-btn, .sidebar-menu-toggle, .action-card, .home-update-more > summary):is(:hover, :focus-visible):not(:disabled) {
+  --gb-line: var(--tone, var(--accent));
+  color: var(--text);
+  outline: none;
+}
+
+body :is(.lang-switch-btn, .gb-btn)[aria-pressed="true"],
+body .gb-btn.is-active {
+  --gb-line: var(--tone, var(--accent-strong));
+  --gb-bg: var(--tone-bg, var(--accent-bg));
+  color: var(--text);
+}
+
+.gb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 16px;
+  color: var(--text);
+  font-family: Spectral, serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.gb-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.gb-btn svg { width: 20px; height: 20px; flex: none; fill: currentColor; }
+
+/* cor de identificação: Twitch roxo, YouTube vermelho */
+body .gb-btn.tw { --tone: #9146ff; --tone-bg: color-mix(in srgb, #9146ff 14%, var(--btn-bg)); }
+body .gb-btn.yt { --tone: #ff0033; --tone-bg: color-mix(in srgb, #ff0033 12%, var(--btn-bg)); }
+body .gb-btn.tw svg { color: #a970ff; }
+body .gb-btn.yt svg { color: #ff3355; }
+
+/* destaque */
+body .gb-btn.primary { --gb-line: var(--accent-strong); }
+body .gb-btn.primary:is(:hover, :focus-visible):not(:disabled) { --gb-bg: var(--accent-bg); }
+
+body .gb-btn.danger { --gb-line: rgba(255, 62, 80, 0.6); color: #ffb3bb; }
+body .gb-btn.danger:is(:hover, :focus-visible):not(:disabled) { --gb-line: #ff6a78; --gb-bg: #2a1a1f; }
+
+.gb-btn.small { min-height: 32px; padding: 5px 12px; font-size: 13px; }
+.gb-btn.block { width: 100%; }

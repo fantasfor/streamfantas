@@ -1,0 +1,426 @@
+/**
+ * Rotas da Fase 2: tempo real (WebSocket), overlays do editor, multichat, webhook da Twitch e eventos de teste.
+ *
+ *   POST /api/realtime/ticket          (sessão)  bilhete de 60 s para abrir o WebSocket do painel
+ *   GET  /ws?ticket=...                           WebSocket -> Durable Object do canal
+ *   GET  /api/overlays                 (sessão)  lista
+ *   POST /api/overlays                 (sessão)  cria { name, template: blank|chat|starter }
+ *   GET  /api/overlays/{id}            (sessão)  overlay completo + chave da URL
+ *   POST /api/overlays/{id}/save       (sessão)  { name, widgets } -> valida e avisa os OBS abertos (prévia ao vivo)
+ *   POST /api/overlays/{id}/rotate-key (sessão)  nova chave; a URL antiga para na hora
+ *   POST /api/overlays/{id}/delete     (sessão)
+ *   POST /api/overlay/connect                    { id, key } (página do OBS) -> overlay + bilhete do WebSocket
+ *   POST /api/test-event               (sessão)  { type, platform } -> evento falso para todos os conectados
+ *   GET  /api/chat/status              (sessão)  o que está ligado e o que falta autorizar
+ *   POST /api/chat/twitch/enable       (sessão)  cria a assinatura do chat no EventSub
+ *   POST /api/chat/youtube/start|stop  (sessão)  liga/desliga a leitura do chat do YouTube
+ *   POST /api/chat/send                (sessão)  { platform, text }
+ *   POST /eventsub                               webhook da Twitch (assinatura HMAC conferida)
+ *   POST /api/auth/dev-login                     SÓ no PC: entra como "Streamer de teste" (DEV_LOGIN=1 + banco em memória)
+ *
+ * Fase 3 (alertas, metas, pontos, moderação):
+ *   GET  /api/settings                 (sessão)  { alerts, goals, points, moderation }
+ *   POST /api/settings/{parte}         (sessão)  grava uma parte (validada) e avisa o canal
+ *   POST /api/alerts/twitch/enable     (sessão)  assina seguidor, subs, bits, raid e live no EventSub
+ *   POST /api/alerts/control           (sessão)  { action: pause|resume|skip }
+ *   POST /api/goals/adjust             (sessão)  { id, delta? | set? | reset? | celebrate? }
+ *   POST /api/live                     (sessão)  { manual } liga/desliga "estou ao vivo" (pontos por tempo)
+ *   GET  /api/points/top?q=            (sessão)  ranking
+ *   POST /api/points/adjust|merge|unmerge (sessão)
+ *   GET  /api/giveaway                 (sessão)  sorteio atual, jogo, histórico
+ *   GET  /api/giveaway/history?id=     (sessão)  registro completo (semente, inscritos, comandos) para conferir
+ *   POST /api/giveaway/action          (sessão)  { action: open|close|draw|cancel|reset|bots|remove|test-game|test-input, ... }
+ */
+import { AppError } from './accounts.js';
+import { makeOverlays } from './overlays.js';
+import { makeTokens, TokenError } from './tokens.js';
+import { fromTwitchChat, fromTwitchNotification, testEvent, TEST_TYPES } from './events.js';
+import { subscribeChat, subscribeAlerts, unsubscribe, sendChat, verifyEventSub, eventsubSecret } from './twitch.js';
+import { providerConfigured } from './oauth.js';
+import { makeViewersStore } from './viewers-store.js';
+import { sanitizeSettings, sanitizePart, SETTINGS_PARTS, ALERT_TYPES } from '../../assets/js/widgets/settings.js';
+
+const WS_TICKET_SECONDS = 60;
+export const TWITCH_READ_SCOPES = ['user:read:chat', 'user:bot', 'channel:bot'];
+export const TWITCH_SEND_SCOPES = ['user:write:chat'];
+export const TWITCH_ALERT_SCOPES = ['moderator:read:followers', 'channel:read:subscriptions', 'bits:read'];
+export const TWITCH_CHATTERS_SCOPES = ['moderator:read:chatters'];
+export const YOUTUBE_SEND_SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl'];
+
+const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/;
+
+export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, now, sessionUid, readBody, json, allowedOrigins }) {
+  const overlays = makeOverlays({ store, vault, now });
+  const tokens = makeTokens({ store, vault, env, fetchFn, now });
+  const settingsPath = (uid) => `ovl_settings/${uid}`;
+  const configPath = (uid) => `ovl_config/${uid}`;
+  const viewers = makeViewersStore(store);
+
+  async function getConfig(uid) {
+    return sanitizeSettings((await store.get(configPath(uid))) || {});
+  }
+
+  function canal(uid) {
+    if (!env.CANAL) throw new AppError('realtime_not_configured', 503);
+    return env.CANAL.get(env.CANAL.idFromName(uid));
+  }
+
+  async function callCanal(uid, path, body) {
+    const res = await canal(uid).fetch(`https://canal${path}`, body === undefined
+      ? { headers: { 'X-Ovl-Uid': uid } }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ovl-Uid': uid }, body: JSON.stringify(body) });
+    return res.json().catch(() => ({}));
+  }
+
+  // canal pode não existir (ex.: testes sem Durable Object): avisos para o OBS são "melhor esforço"
+  async function tryCanal(uid, path, body) {
+    try { return await callCanal(uid, path, body); } catch (e) { return null; }
+  }
+
+  async function wsTicket(data) {
+    return vault.seal(data, 'ws', WS_TICKET_SECONDS);
+  }
+
+  // -------------------------------------------------------------- overlays
+  async function overlayRoute(request, uid, id, action) {
+    if (!action && request.method === 'GET') return json({ ok: true, overlay: await overlays.get(uid, id) });
+    if (request.method !== 'POST') throw new AppError('not_found', 404);
+    if (action === 'save') {
+      const saved = await overlays.save(uid, id, await readBody(request, 200_000));
+      await tryCanal(uid, '/overlay', { overlay: saved });
+      return json({ ok: true, overlay: saved });
+    }
+    if (action === 'rotate-key') {
+      const o = await overlays.rotateKey(uid, id);
+      await tryCanal(uid, '/revoke', { overlayId: id, keyVersion: o.keyVersion });
+      return json({ ok: true, overlay: o });
+    }
+    if (action === 'delete') {
+      await overlays.remove(uid, id);
+      await tryCanal(uid, '/revoke', { overlayId: id, keyVersion: null });
+      return json({ ok: true });
+    }
+    throw new AppError('not_found', 404);
+  }
+
+  // -------------------------------------------------------------- chat
+  async function chatStatus(uid) {
+    const me = await accounts.me(uid);
+    const settings = (await store.get(settingsPath(uid))) || {};
+    const tw = me.accounts.twitch;
+    const yt = me.accounts.youtube;
+    const live = (await tryCanal(uid, '/status')) || {};
+    return {
+      twitch: {
+        linked: Boolean(tw),
+        canRead: Boolean(tw) && await tokens.hasScopes(uid, 'twitch', TWITCH_READ_SCOPES),
+        canSend: Boolean(tw) && await tokens.hasScopes(uid, 'twitch', TWITCH_SEND_SCOPES),
+        enabled: Boolean(settings.twitchChat && settings.twitchChat.enabled),
+        revoked: (settings.twitchChat && settings.twitchChat.revoked) || '',
+        canAlerts: Boolean(tw) && await tokens.hasScopes(uid, 'twitch', [...TWITCH_READ_SCOPES, ...TWITCH_ALERT_SCOPES]),
+        alertsEnabled: Boolean(settings.twitchAlerts && settings.twitchAlerts.enabled),
+        alertsFailed: (settings.twitchAlerts && settings.twitchAlerts.failed) || [],
+      },
+      live: (live.status && live.status.live) || { twitch: false, manual: false, youtube: false },
+      alertsPaused: Boolean(live.status && live.status.alerts && live.status.alerts.paused),
+      youtube: {
+        linked: Boolean(yt),
+        hasChannel: Boolean(yt && yt.channelId),
+        canSend: Boolean(yt) && await tokens.hasScopes(uid, 'youtube', YOUTUBE_SEND_SCOPES),
+        ...((live.status && live.status.youtube) || { running: false }),
+      },
+      realtime: Boolean(env.CANAL),
+    };
+  }
+
+  async function enableTwitch(uid, origin) {
+    const me = await accounts.me(uid);
+    if (!me.accounts.twitch) throw new AppError('not_linked', 400);
+    if (!await tokens.hasScopes(uid, 'twitch', TWITCH_READ_SCOPES)) throw new AppError('need_permission', 400);
+    if (!origin.startsWith('https://')) throw new AppError('needs_https', 400);
+    const r = await subscribeChat({ env, fetchFn, broadcasterId: me.accounts.twitch.id, callback: `${origin}/eventsub` });
+    if (!r.ok) {
+      console.error('OVL_EVENTSUB', r.status, r.message);
+      throw new AppError('twitch_subscribe_failed', 502);
+    }
+    const prev = ((await store.get(settingsPath(uid))) || {}).twitchChat || {};
+    await store.commit([{ op: 'merge', path: settingsPath(uid), data: { twitchChat: { enabled: true, subId: r.id || prev.subId || '', enabledAt: new Date(now()), revoked: '' } } }]);
+    return { ok: true };
+  }
+
+  async function enableTwitchAlerts(uid, origin) {
+    const me = await accounts.me(uid);
+    if (!me.accounts.twitch) throw new AppError('not_linked', 400);
+    if (!await tokens.hasScopes(uid, 'twitch', TWITCH_ALERT_SCOPES)) throw new AppError('need_permission', 400);
+    if (!origin.startsWith('https://')) throw new AppError('needs_https', 400);
+    const r = await subscribeAlerts({ env, fetchFn, broadcasterId: me.accounts.twitch.id, callback: `${origin}/eventsub` });
+    if (r.failed.length === 8) throw new AppError('twitch_subscribe_failed', 502);
+    const prev = ((await store.get(settingsPath(uid))) || {}).twitchAlerts || {};
+    const ids = [...new Set([...(prev.subIds || []), ...r.ids])].slice(0, 20);
+    await store.commit([{ op: 'merge', path: settingsPath(uid), data: { twitchAlerts: { enabled: true, subIds: ids, failed: r.failed, enabledAt: new Date(now()) } } }]);
+    return { ok: true, failed: r.failed };
+  }
+
+  async function unsubscribeAll(uid) {
+    const s = (await store.get(settingsPath(uid))) || {};
+    const ids = [(s.twitchChat || {}).subId, ...((s.twitchAlerts || {}).subIds || [])].filter(Boolean);
+    for (const id of ids) await unsubscribe({ env, fetchFn, id });
+  }
+
+  async function saveSettings(uid, part, raw) {
+    if (!SETTINGS_PARTS.includes(part)) throw new AppError('not_found', 404);
+    const clean = sanitizePart(part, raw);
+    if (part === 'goals') {
+      // data final: o navegador manda endsAtTs no fuso do streamer
+      for (const g of clean) if (!g.endsAt) g.endsAtTs = 0;
+    }
+    await store.commit([{ op: 'merge', path: configPath(uid), data: { [part]: clean, updatedAt: new Date(now()) } }]);
+    const config = await getConfig(uid);
+    await tryCanal(uid, '/config', { config });
+    return { ok: true, [part]: clean };
+  }
+
+  async function sendMessage(uid, platform, text) {
+    const clean = String(text || '').replace(/[\r\n]+/g, ' ').trim();
+    if (!clean) throw new AppError('empty_message', 400);
+    if (platform === 'twitch') {
+      if (clean.length > 500) throw new AppError('message_too_long', 400);
+      const me = await accounts.me(uid);
+      if (!me.accounts.twitch) throw new AppError('not_linked', 400);
+      if (!await tokens.hasScopes(uid, 'twitch', TWITCH_SEND_SCOPES)) throw new AppError('need_permission', 400);
+      const token = await tokens.getAccess(uid, 'twitch');
+      const r = await sendChat({ env, fetchFn, token, broadcasterId: me.accounts.twitch.id, text: clean });
+      if (!r.ok) throw new AppError('send_failed', 502);
+      return { ok: true };
+    }
+    if (platform === 'youtube') {
+      if (clean.length > 200) throw new AppError('message_too_long', 400);
+      if (!await tokens.hasScopes(uid, 'youtube', YOUTUBE_SEND_SCOPES)) throw new AppError('need_permission', 400);
+      const r = await callCanal(uid, '/yt/send', { text: clean });
+      if (!r.ok) throw new AppError(r.error || 'send_failed', 400);
+      return { ok: true };
+    }
+    throw new AppError('bad_platform', 400);
+  }
+
+  // -------------------------------------------------------------- webhook da Twitch
+  async function eventsub(request) {
+    const body = await request.text();
+    if (body.length > 64_000) return new Response('too large', { status: 413 });
+    const check = await verifyEventSub(request.headers, body, await eventsubSecret(env), now());
+    if (!check.ok) return new Response('forbidden', { status: 403 });
+    let msg;
+    try { msg = JSON.parse(body); } catch (e) { return new Response('bad json', { status: 400 }); }
+    const type = request.headers.get('Twitch-Eventsub-Message-Type');
+    if (type === 'webhook_callback_verification') {
+      return new Response(String(msg.challenge || ''), { status: 200, headers: { 'Content-Type': 'text/plain' } });
+    }
+    const sub = msg.subscription || {};
+    const broadcaster = (sub.condition && sub.condition.broadcaster_user_id) || (msg.event && msg.event.broadcaster_user_id);
+    const mapping = broadcaster ? await store.get(`ovl_accounts/twitch_${String(broadcaster).replace(/[^0-9]/g, '')}`) : null;
+    if (!mapping) return new Response(null, { status: 204 });
+    if (type === 'revocation') {
+      if (sub.type === 'channel.chat.message') {
+        await store.commit([{ op: 'merge', path: settingsPath(mapping.uid), data: { twitchChat: { enabled: false, subId: '', revoked: String(sub.status || 'revoked') } } }]);
+      } else {
+        const prev = ((await store.get(settingsPath(mapping.uid))) || {}).twitchAlerts || {};
+        await store.commit([{ op: 'merge', path: settingsPath(mapping.uid), data: { twitchAlerts: { ...prev, enabled: false, subIds: (prev.subIds || []).filter((x) => x !== sub.id), revoked: String(sub.status || 'revoked') } } }]);
+      }
+      return new Response(null, { status: 204 });
+    }
+    if (type === 'notification' && msg.event) {
+      // id = id da mensagem do EventSub: reenvios da Twitch são descartados no canal
+      const e = sub.type === 'channel.chat.message'
+        ? fromTwitchChat(msg.event, now())
+        : fromTwitchNotification(sub.type, msg.event, check.id, now());
+      if (e) await tryCanal(mapping.uid, '/event', { events: [e] });
+    }
+    return new Response(null, { status: 204 });
+  }
+
+  // -------------------------------------------------------------- limpeza (desvincular / excluir conta)
+  async function onUnlink(uid, provider) {
+    if (provider === 'twitch') {
+      await unsubscribeAll(uid);
+      await store.commit([{ op: 'merge', path: settingsPath(uid), data: { twitchChat: { enabled: false, subId: '', revoked: '' }, twitchAlerts: { enabled: false, subIds: [], failed: [] } } }]);
+    } else {
+      await tryCanal(uid, '/yt/stop', {});
+    }
+  }
+
+  async function onDeleteAccount(uid) {
+    await unsubscribeAll(uid);
+    await overlays.deleteAll(uid);
+    await store.commit([{ op: 'delete', path: settingsPath(uid) }, { op: 'delete', path: configPath(uid) }]);
+    await viewers.deleteAll(uid);
+    await tryCanal(uid, '/clear', {});
+  }
+
+  // -------------------------------------------------------------- roteador
+  async function handle(request, url, path) {
+    const m = request.method;
+
+    if (path === '/eventsub' && m === 'POST') return eventsub(request);
+
+    if (path === '/ws' && m === 'GET') {
+      const origin = request.headers.get('Origin');
+      if (origin && !allowedOrigins.includes(origin)) return new Response('origin', { status: 403 });
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      const t = await vault.open(url.searchParams.get('ticket') || '', 'ws');
+      if (!t || !t.uid) return new Response('ticket', { status: 403 });
+      if (!env.CANAL) return new Response('realtime not configured', { status: 503 });
+      const headers = new Headers(request.headers);
+      headers.set('X-Ovl-Attach', JSON.stringify({ role: t.role, overlayId: t.overlayId || null, keyVersion: t.keyVersion || 0 }));
+      headers.set('X-Ovl-Uid', t.uid);
+      return canal(t.uid).fetch(new Request('https://canal/ws', { headers }));
+    }
+
+    if (path === '/api/overlay/connect' && m === 'POST') {
+      const body = await readBody(request);
+      const r = await overlays.connect(String(body.id || ''), String(body.key || ''));
+      const ticket = await wsTicket({ uid: r.uid, role: 'overlay', overlayId: r.overlay.id, keyVersion: r.keyVersion });
+      return json({ ok: true, overlay: r.overlay, ticket, realtime: Boolean(env.CANAL) });
+    }
+
+    if (path === '/api/auth/dev-login' && m === 'POST') {
+      if (env.DEV_LOGIN !== '1' || storeKind !== 'memory' || !LOCAL_HOST_RE.test(url.hostname)) throw new AppError('not_found', 404);
+      const profile = { provider: 'twitch', id: '999000111', name: 'Streamer de teste', login: 'streamer_de_teste', avatar: '', channelId: '999000111' };
+      const uid = await accounts.loginOrCreate(profile, { accessToken: 'dev', refreshToken: null, expiresAt: now() + 3600_000, scopes: [] });
+      return json({ ok: true, mode: 'login', provider: 'twitch', token: await accounts.createSession(uid), me: await accounts.me(uid), dev: true });
+    }
+
+    // daqui para baixo: só com sessão
+    const ov = /^\/api\/overlays(?:\/([A-Za-z0-9_-]+)(?:\/(save|rotate-key|delete))?)?$/.exec(path);
+    if (ov) {
+      const uid = await sessionUid(request);
+      if (!ov[1] && m === 'GET') return json({ ok: true, overlays: await overlays.list(uid) });
+      if (!ov[1] && m === 'POST') {
+        const body = await readBody(request);
+        return json({ ok: true, overlay: await overlays.create(uid, { name: body.name, template: body.template }) });
+      }
+      return overlayRoute(request, uid, ov[1], ov[2]);
+    }
+
+    const routes = {
+      'POST /api/realtime/ticket': async (uid) => json({ ok: true, ticket: await wsTicket({ uid, role: 'dash' }), realtime: Boolean(env.CANAL) }),
+      'POST /api/test-event': async (uid) => {
+        const body = await readBody(request);
+        const type = TEST_TYPES.includes(body.type) ? body.type : 'chat';
+        const value = Number(body.value);
+        const e = testEvent(type, body.platform, now(), Number.isFinite(value) && value > 0 ? Math.min(value, 1e8) : undefined);
+        const r = await callCanal(uid, '/event', { events: [e] });
+        return json({ ok: true, event: e, sent: r.sent || 0 });
+      },
+      'GET /api/chat/status': async (uid) => json({ ok: true, chat: await chatStatus(uid) }),
+      'POST /api/chat/twitch/enable': async (uid) => {
+        if (!providerConfigured(env, 'twitch')) throw new AppError('provider_not_configured', 503);
+        return json(await enableTwitch(uid, url.origin));
+      },
+      'POST /api/chat/youtube/start': async (uid) => {
+        const me = await accounts.me(uid);
+        if (!me.accounts.youtube) throw new AppError('not_linked', 400);
+        const r = await callCanal(uid, '/yt/start', { uid });
+        if (!r.ok) throw new AppError(r.error || 'youtube_error', 400);
+        return json({ ok: true, title: r.title });
+      },
+      'POST /api/chat/youtube/stop': async (uid) => {
+        await callCanal(uid, '/yt/stop', {});
+        return json({ ok: true });
+      },
+      'POST /api/chat/send': async (uid) => {
+        const body = await readBody(request);
+        return json(await sendMessage(uid, body.platform, body.text));
+      },
+      // ---- Fase 3
+      'GET /api/settings': async (uid) => json({ ok: true, settings: await getConfig(uid), alertTypes: ALERT_TYPES }),
+      'POST /api/alerts/twitch/enable': async (uid) => {
+        if (!providerConfigured(env, 'twitch')) throw new AppError('provider_not_configured', 503);
+        return json(await enableTwitchAlerts(uid, url.origin));
+      },
+      'POST /api/alerts/control': async (uid) => {
+        const body = await readBody(request);
+        if (!['pause', 'resume', 'skip'].includes(body.action)) throw new AppError('bad_action', 400);
+        return json(await callCanal(uid, '/alertctl', { action: body.action }));
+      },
+      'POST /api/goals/adjust': async (uid) => {
+        const body = await readBody(request);
+        const r = await callCanal(uid, '/goal', {
+          id: String(body.id || ''),
+          delta: body.delta === undefined ? undefined : Number(body.delta),
+          set: body.set === undefined ? undefined : Number(body.set),
+          reset: body.reset === true,
+          celebrate: body.celebrate === true,
+        });
+        if (!r.ok) throw new AppError(r.error || 'not_found', 404);
+        return json(r);
+      },
+      'GET /api/goals': async (uid) => json(await callCanal(uid, '/goals')),
+      'POST /api/live': async (uid) => {
+        const body = await readBody(request);
+        return json(await callCanal(uid, '/live', { manual: body.manual === true }));
+      },
+      'GET /api/points/top': async (uid) => {
+        const q = new URLSearchParams({ q: String(url.searchParams.get('q') || '').slice(0, 40), limit: String(Math.min(500, Number(url.searchParams.get('limit')) || 100)) });
+        return json(await callCanal(uid, `/points/top?${q}`));
+      },
+      'POST /api/points/adjust': async (uid) => {
+        const body = await readBody(request);
+        const r = await callCanal(uid, '/points/adjust', { key: String(body.key || ''), delta: body.delta, set: body.set });
+        if (!r.ok) throw new AppError(r.error || 'not_found', 404);
+        return json(r);
+      },
+      // ---- Fase 4: sorteio e minigames
+      'GET /api/giveaway': async (uid) => json(await callCanal(uid, '/gw')),
+      'GET /api/giveaway/history': async (uid) => {
+        const id = String(url.searchParams.get('id') || '').slice(0, 40);
+        const r = await callCanal(uid, `/gw/history?${new URLSearchParams({ id })}`);
+        if (!r.ok) throw new AppError('not_found', 404);
+        return json(r);
+      },
+      'POST /api/giveaway/action': async (uid) => {
+        const body = await readBody(request);
+        const action = String(body.action || '');
+        const allowed = ['open', 'close', 'draw', 'cancel', 'reset', 'bots', 'remove', 'test-game', 'test-input'];
+        if (!allowed.includes(action)) throw new AppError('bad_action', 400);
+        const r = await callCanal(uid, `/gw/${action}`, {
+          opts: body.opts && typeof body.opts === 'object' ? body.opts : {},
+          n: Number(body.n) || 0,
+          k: String(body.k || '').slice(0, 80),
+          mode: String(body.mode || '').slice(0, 20),
+          bots: Number(body.bots) || 0,
+          onlyGame: body.onlyGame === true,
+        });
+        if (!r.ok) throw new AppError(r.error || 'giveaway_error', 400);
+        return json(r);
+      },
+      'POST /api/points/merge': async (uid) => {
+        const body = await readBody(request);
+        const r = await callCanal(uid, '/points/merge', { a: String(body.a || ''), b: String(body.b || '') });
+        if (!r.ok) throw new AppError('cannot_merge', 400);
+        return json(r);
+      },
+      'POST /api/points/unmerge': async (uid) => {
+        const body = await readBody(request);
+        const r = await callCanal(uid, '/points/unmerge', { key: String(body.key || '') });
+        if (!r.ok) throw new AppError('cannot_unmerge', 400);
+        return json(r);
+      },
+    };
+    const sp = /^\/api\/settings\/(alerts|goals|points|moderation)$/.exec(path);
+    if (sp && m === 'POST') {
+      const uid = await sessionUid(request);
+      return json(await saveSettings(uid, sp[1], await readBody(request, 100_000)));
+    }
+    const route = routes[`${m} ${path}`];
+    if (!route) return null;
+    const uid = await sessionUid(request);
+    try {
+      return await route(uid);
+    } catch (e) {
+      if (e instanceof TokenError) throw new AppError(e.code, 400);
+      throw e;
+    }
+  }
+
+  return { handle, onUnlink, onDeleteAccount, overlays, tokens };
+}

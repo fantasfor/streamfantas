@@ -1,0 +1,241 @@
+// Página Sorteio (Fase 4): abrir e fechar inscrições, escolher o modo (comum ou minigame), sortear, cancelar,
+// lista de participantes ao vivo, ganhadores e histórico com "Conferir" (refaz o resultado com a semente).
+import { t, getLang } from '../i18n.js';
+import { api } from '../session.js';
+import { esc, errorText } from '../util.js';
+import { LOGO } from '../icons.js';
+import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
+import { newWidget } from '../widgets/schema.js';
+import { GIVEAWAY_SPEC, cleanGiveaway } from '../games/giveaway-spec.js';
+import { drawClassic, simulate } from '../games/logic.js';
+import { requireLogin, headHtml, noticer, formHtml, readField, dashRealtime, createOverlay } from './live-common.js';
+import { onLeavePage } from '../page-life.js';
+
+const OPTS_KEY = 'ovl.gwOpts';
+const ACTIVE = ['open', 'closed', 'game'];
+
+function loadOpts() {
+  try { return cleanGiveaway(JSON.parse(localStorage.getItem(OPTS_KEY) || '{}')); } catch (e) { return cleanGiveaway({}); }
+}
+function saveOpts(o) {
+  try { localStorage.setItem(OPTS_KEY, JSON.stringify(o)); } catch (e) { /* sem armazenamento */ }
+}
+
+/** Prévia 1920x1080 reduzida, com o mesmo desenho do OBS. */
+export function previewStage(stage, widgets) {
+  const view = renderOverlay(stage, { widgets }, { preview: true, lang: getLang() });
+  const fit = () => {
+    const w = stage.parentElement.clientWidth;
+    stage.style.transform = `scale(${w / 1920})`;
+    stage.parentElement.style.height = `${Math.round((w / 1920) * 1080)}px`;
+  };
+  const ro = new ResizeObserver(fit);
+  ro.observe(stage.parentElement);
+  onLeavePage(() => { ro.disconnect(); view.destroy(); });
+  return view;
+}
+
+export async function initGiveawayPage(root) {
+  const box = root.querySelector('#lv-root');
+  const me = await requireLogin(box, 'gw.title', 'gw.needLogin', () => initGiveawayPage(root));
+  if (!me) return;
+  box.innerHTML = headHtml('gw.title', 'gw.lead');
+  const show = noticer(box);
+  const opts = loadOpts();
+  let state = { gw: null, game: null, history: [] };
+  let filter = '';
+
+  box.insertAdjacentHTML('beforeend', `
+    <div class="lv-grid">
+      <div class="lv-col">
+        <div class="panel" data-new-panel>
+          <h2>${esc(t('gw.new'))}</h2>
+          <div data-form>${formHtml('gw.f', GIVEAWAY_SPEC, opts)}</div>
+          <p class="auth-small" data-mode-hint></p>
+          <button type="button" class="gb-btn primary" data-act="open">${esc(t('gw.open'))}</button>
+        </div>
+        <div class="panel">
+          <h2>${esc(t('gw.control'))}</h2>
+          <p data-status></p>
+          <p class="auth-small" data-seed></p>
+          <div class="lv-row" data-buttons></div>
+          <h3>${esc(t('gw.bots'))}</h3>
+          <p class="auth-small">${esc(t('gw.botsHint'))}</p>
+          <div class="lv-row">
+            ${[10, 50, 100].map((n) => `<button type="button" class="gb-btn small" data-bots="${n}">+${n} bots</button>`).join('')}
+          </div>
+        </div>
+        <div class="panel">
+          <h2>${esc(t('gw.obs'))}</h2>
+          <p class="auth-small">${esc(t('gw.obsHint'))}</p>
+          <button type="button" class="gb-btn" data-create>${esc(t('gw.create'))}</button>
+        </div>
+      </div>
+      <div class="lv-col lv-wide">
+        <div class="panel">
+          <h2>${esc(t('gw.preview'))}</h2>
+          <div class="lv-preview-wrap"><div class="lv-preview" data-preview></div></div>
+        </div>
+        <div class="panel">
+          <div class="lv-row lv-between">
+            <h2 data-count>${esc(t('gw.entries'))}</h2>
+            <label class="ed-field lv-small"><span class="sr-only">${esc(t('gw.search'))}</span><input type="search" data-search placeholder="${esc(t('gw.search'))}"></label>
+          </div>
+          <div class="gw-list" data-list></div>
+        </div>
+        <div class="panel">
+          <h2>${esc(t('gw.history'))}</h2>
+          <p class="auth-small">${esc(t('gw.historyHint'))}</p>
+          <div class="lv-table-wrap" data-history></div>
+        </div>
+      </div>
+    </div>`);
+
+  const $ = (s) => box.querySelector(s);
+  const channel = {};
+  const view = previewStage($('[data-preview]'), [
+    { ...newWidget('minigame', 'pg1'), x: 0, y: 0 },
+    { ...newWidget('giveaway', 'pw1'), x: 510, y: 280 },
+  ]);
+
+  // ---------------------------------------------------------------- formulário
+  function modeHint() { $('[data-mode-hint]').textContent = t(`gw.modeHint.${opts.mode}`); }
+  modeHint();
+  $('[data-form]').addEventListener('input', (ev) => {
+    if (readField(ev.target, GIVEAWAY_SPEC, opts)) { saveOpts(opts); modeHint(); }
+  });
+  $('[data-form]').addEventListener('change', (ev) => {
+    if (readField(ev.target, GIVEAWAY_SPEC, opts)) { saveOpts(opts); modeHint(); }
+  });
+
+  // ---------------------------------------------------------------- estado
+  const plat = (p) => `<span class="lv-plat ${p === 'youtube' ? 'youtube' : 'twitch'}">${LOGO[p === 'youtube' ? 'youtube' : 'twitch']}</span>`;
+
+  function renderStatus() {
+    const g = state.gw;
+    const game = state.game;
+    const running = game && game.status === 'running';
+    let text = t('gw.st.none');
+    if (g) {
+      text = t(`gw.st.${g.status}`, { n: g.count, k: g.keyword, m: t(`gw.mode.${g.mode}`) });
+      if (g.status === 'done' && g.winner) text += ` ${t('gw.st.winner', { n: g.winner.n })}`;
+      if (g.test) text += ` ${t('gw.st.test')}`;
+    } else if (running) text = t('gw.st.testGame');
+    $('[data-status]').textContent = text;
+    $('[data-seed]').textContent = g ? (g.seed ? t('gw.seedOpen', { h: g.seedHash.slice(0, 16), s: g.seed }) : t('gw.seedHash', { h: g.seedHash.slice(0, 16) })) : '';
+    if (g && g.warn) show(t(`gw.warn.${g.warn}`));
+    const btn = (act, key, cls = '') => `<button type="button" class="gb-btn small ${cls}" data-act="${act}">${esc(t(key))}</button>`;
+    const b = [];
+    if (g && g.status === 'open') b.push(btn('close', 'gw.close'));
+    if (g && ['open', 'closed'].includes(g.status)) b.push(btn('draw', g.mode === 'classic' ? 'gw.draw' : 'gw.start', 'primary'));
+    if (g && g.status === 'done') b.push(btn('draw', g.mode === 'classic' ? 'gw.redraw' : 'gw.restart', 'primary'));
+    if (running && game.chatCommands) b.push(btn('test-input', 'gw.testInput'));
+    if ((g && ACTIVE.includes(g.status)) || running) b.push(btn('cancel', 'gw.cancel', 'danger'));
+    if (g && ['done', 'cancelled'].includes(g.status)) b.push(btn('reset', 'gw.reset'));
+    $('[data-buttons]').innerHTML = b.join('');
+    const busy = g && ACTIVE.includes(g.status);
+    $('[data-new-panel]').classList.toggle('is-off', Boolean(busy));
+    $('[data-act="open"]').disabled = Boolean(busy) || Boolean(running);
+    box.querySelectorAll('[data-bots]').forEach((x) => { x.disabled = !g || g.status !== 'open'; });
+  }
+
+  function renderList() {
+    const g = state.gw;
+    const list = (g && g.entries) || [];
+    $('[data-count]').textContent = `${t('gw.entries')} (${list.length})`;
+    const q = filter.toLowerCase();
+    const rows = list.filter((e) => !q || e.n.toLowerCase().includes(q)).slice(-300).reverse();
+    const won = new Set(((g && g.winnersList) || []).map((w) => w.n));
+    const canRemove = g && ['open', 'closed'].includes(g.status);
+    $('[data-list]').innerHTML = rows.length ? rows.map((e) => `
+      <span class="gw-entry${won.has(e.n) ? ' is-winner' : ''}">${plat(e.p)}<span>${esc(e.n)}</span>${e.w > 1 ? `<small>x${e.w}</small>` : ''}${e.bot ? '<small>bot</small>' : ''}
+      ${canRemove ? `<button type="button" class="lv-link" data-remove="${esc(e.k)}" aria-label="${esc(t('gw.remove'))}">×</button>` : ''}</span>`).join('')
+      : `<p class="auth-small">${esc(t('gw.noEntries'))}</p>`;
+  }
+
+  function renderHistory() {
+    const h = state.history || [];
+    $('[data-history]').innerHTML = h.length ? `
+      <table class="lv-table"><thead><tr><th>${esc(t('gw.h.when'))}</th><th>${esc(t('gw.h.title'))}</th><th>${esc(t('gw.h.mode'))}</th><th>${esc(t('gw.h.count'))}</th><th>${esc(t('gw.h.winner'))}</th><th></th></tr></thead>
+      <tbody>${h.map((r) => `<tr>
+        <td>${esc(new Date(r.at).toLocaleString(getLang() === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td>
+        <td>${esc(r.title)}${r.test ? ` <small>(${esc(t('gw.testTag'))})</small>` : ''}</td>
+        <td>${esc(t(`gw.mode.${r.mode}`))}</td><td class="lv-num">${r.count}</td>
+        <td><span class="lv-name">${plat(r.winner.p)}${esc(r.winner.n)}</span></td>
+        <td class="lv-actions"><button type="button" class="gb-btn small" data-verify="${esc(r.id)}">${esc(t('gw.verify'))}</button> <span data-verified="${esc(r.id)}"></span></td>
+      </tr>`).join('')}</tbody></table>` : `<p class="auth-small">${esc(t('gw.noHistory'))}</p>`;
+  }
+
+  function render() { renderStatus(); renderList(); renderHistory(); }
+
+  async function refresh() {
+    const r = await api('/api/giveaway');
+    if (!r.ok) { show(errorText(r.data.error || 'offline')); return; }
+    state = r.data;
+    render();
+  }
+
+  let refreshTimer = null;
+  const refreshSoon = () => {
+    if (refreshTimer) return;
+    refreshTimer = setTimeout(() => { refreshTimer = null; refresh(); }, 700);
+  };
+
+  // ---------------------------------------------------------------- ações
+  async function act(action, extra = {}) {
+    show('');
+    const r = await api('/api/giveaway/action', { method: 'POST', body: { action, ...extra } });
+    if (!r.ok) { show(errorText(r.data.error || 'offline')); return false; }
+    await refresh();
+    return true;
+  }
+
+  box.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.act) {
+      if (b.dataset.act === 'cancel' && !window.confirm(t('gw.confirmCancel'))) return;
+      b.disabled = true;
+      await act(b.dataset.act, b.dataset.act === 'open' ? { opts } : {});
+      b.disabled = false;
+    } else if (b.dataset.bots) {
+      b.disabled = true;
+      await act('bots', { n: Number(b.dataset.bots) });
+      b.disabled = false;
+    } else if (b.dataset.remove) {
+      await act('remove', { k: b.dataset.remove });
+    } else if (b.dataset.verify) {
+      const out = box.querySelector(`[data-verified="${CSS.escape(b.dataset.verify)}"]`);
+      const r = await api(`/api/giveaway/history?id=${encodeURIComponent(b.dataset.verify)}`);
+      if (!r.ok) { out.textContent = errorText(r.data.error || 'offline'); return; }
+      const ok = verifyRecord(r.data.item);
+      out.textContent = ok ? t('gw.verifyOk') : t('gw.verifyBad');
+      out.className = ok ? 'gw-ok' : 'gw-bad';
+    } else if (b.hasAttribute('data-create')) {
+      await createOverlay('giveaway', t('gw.overlayName'), show);
+    }
+  });
+  $('[data-search]').addEventListener('input', (ev) => { filter = ev.target.value; renderList(); });
+
+  // ---------------------------------------------------------------- tempo real
+  dashRealtime(box, (m) => {
+    if (['gw', 'game', 'gameInput', 'gameEnd', 'config'].includes(m.t)) {
+      keepChannel(channel, m);
+      view.channel(m);
+    }
+    if (m.t === 'gw' || m.t === 'gameEnd' || m.t === 'game') refreshSoon();
+    if (m.t === 'hello') for (const x of replayChannel(channel)) view.channel(x);
+  });
+
+  await refresh();
+}
+
+/** Refaz o sorteio com a semente e a lista gravadas: o ganhador tem que ser o mesmo. */
+export function verifyRecord(item) {
+  if (!item) return false;
+  const entries = item.entries.map(([n, p, w]) => ({ n, p, w }));
+  if (item.mode === 'classic') return drawClassic(item.seed, entries) === item.winnerIdx;
+  const players = (item.picked || entries.map((_, i) => i)).map((i) => entries[i]);
+  const res = simulate({ mode: item.mode, seed: item.seed, players, inputs: item.inputs || [] }, { lite: true });
+  return res.winner === item.winnerIdx && players[res.winner].n === item.winner.n;
+}

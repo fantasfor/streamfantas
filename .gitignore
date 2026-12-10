@@ -1,0 +1,21 @@
+__pycache__/
+node_modules/
+*.log
+_site/
+
+# segredos: nunca vão para o GitHub
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+*.pem
+*.key
+conta-de-servico*.json
+*firebase-adminsdk*.json
+servidor/.wrangler/
+.wrangler/
+
+# configurações locais do Claude/VS Code (podem ter permissões e caminhos do PC)
+.claude/settings.local.json
+.vscode/

@@ -1,0 +1,17 @@
+# Teste local do servidor (npm run dev, em http://localhost:8787).
+# Copie este arquivo para ".dev.vars" (sem o .example) e preencha. O .dev.vars NUNCA vai para o GitHub.
+# Os valores são os mesmos que você põe no Worker publicado.
+
+OVL_SECRET=cole-aqui-um-valor-longo-e-aleatorio-com-pelo-menos-32-caracteres
+TWITCH_CLIENT_ID=
+TWITCH_CLIENT_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Sem Firebase no teste local: os perfis ficam só na memória e somem quando o servidor reinicia.
+DEV_MEMORY_STORE=1
+
+# Botão "Entrar como teste" no site local (só funciona com DEV_MEMORY_STORE=1 e endereço local).
+DEV_LOGIN=1
+# Para testar no celular, troque 192.168.0.10 pelo IP do PC na rede de casa.
+ALLOWED_ORIGINS=http://localhost:8800,http://127.0.0.1:8800,http://192.168.0.10:8800

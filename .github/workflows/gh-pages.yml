@@ -1,0 +1,62 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages-deploy'
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      # Endereço do Worker publicado. Para trocar sem mexer no código, crie a variável do repositório
+      # OVERLAY_API_URL (Settings > Secrets and variables > Actions > Variables), ex.: https://api.seudominio.com.br
+      DEFAULT_API: https://fantasfor-overlay-api.gdmbot-loja.workers.dev
+      OVERLAY_API_URL: ${{ vars.OVERLAY_API_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # publica só o site; a pasta servidor/ (Worker) e os documentos ficam de fora
+      - name: Montar a pasta do site
+        run: |
+          mkdir _site
+          cp -r index.html overlay.html privacidade.html .nojekyll assets components pages _site/
+
+      - name: Apontar para o Worker (se OVERLAY_API_URL estiver definida)
+        if: ${{ env.OVERLAY_API_URL != '' }}
+        run: |
+          API="${OVERLAY_API_URL%/}"
+          if ! [[ "$API" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+            echo "OVERLAY_API_URL precisa ser só https://endereco (sem caminho): $API"; exit 1
+          fi
+          OLD_HOST="${DEFAULT_API#https://}"
+          NEW_HOST="${API#https://}"
+          # config.js (fetch) e a Content-Security-Policy das duas páginas (https:// e wss://)
+          sed -i "s#${OLD_HOST}#${NEW_HOST}#g" _site/assets/js/config.js _site/index.html _site/overlay.html
+          grep -q "$NEW_HOST" _site/assets/js/config.js
+          echo "API: $API"
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

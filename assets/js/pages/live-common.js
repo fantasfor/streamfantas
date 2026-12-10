@@ -1,0 +1,164 @@
+// Partes comuns das páginas da Fase 3 (Alertas, Metas, Pontos, Moderação):
+// login, configurações do canal (ler e salvar com atraso), formulário gerado pelo esquema e o WebSocket do painel.
+import { t } from '../i18n.js';
+import { loadMe, api } from '../session.js';
+import { esc, errorText } from '../util.js';
+import { connectRealtime } from '../realtime.js';
+import { onLeavePage } from '../page-life.js';
+import { needLoginHtml, wireDevLogin } from './need-login.js';
+import { FONTS } from '../widgets/schema.js';
+import { cleanBySpec } from '../widgets/settings.js';
+
+/** Devolve true se há login; se não, desenha a caixa "entre para usar". */
+export async function requireLogin(box, titleKey, textKey, again) {
+  const { me, offline } = await loadMe({ force: true });
+  if (me) return me;
+  box.innerHTML = needLoginHtml(t(titleKey), textKey, offline);
+  wireDevLogin(box, again);
+  return null;
+}
+
+export function headHtml(titleKey, leadKey) {
+  return `
+    <div class="page-head">
+      <h1>${esc(t(titleKey))} <span class="rt-pill" data-rt>${esc(t('rt.connecting'))}</span></h1>
+      <p>${esc(t(leadKey))}</p>
+    </div>
+    <div class="lv-notice" aria-live="polite"></div>`;
+}
+
+export function noticer(box) {
+  const n = box.querySelector('.lv-notice');
+  let timer = null;
+  return (text, kind = 'error') => {
+    clearTimeout(timer);
+    n.innerHTML = text ? `<div class="notice ${kind}" role="${kind === 'error' ? 'alert' : 'status'}">${esc(text)}</div>` : '';
+    if (text && kind === 'ok') timer = setTimeout(() => { n.innerHTML = ''; }, 3500);
+  };
+}
+
+export async function loadSettings() {
+  const r = await api('/api/settings');
+  return r.ok ? r.data.settings : { error: r.data.error || 'offline' };
+}
+
+/**
+ * Salvar uma parte das configurações com atraso (vários cliques = uma gravação).
+ * get() devolve o valor atual; el mostra "Salvando..." / "Salvo".
+ */
+export function autoSaver(part, get, el, show, delay = 800) {
+  let timer = null;
+  let busy = false;
+  let again = false;
+  async function run() {
+    if (busy) {
+      again = true;
+      while (busy) await new Promise((r) => { setTimeout(r, 50); });
+      return;
+    }
+    busy = true;
+    const r = await api(`/api/settings/${part}`, { method: 'POST', body: get() });
+    busy = false;
+    if (!r.ok) {
+      if (el) el.textContent = t('ed.saveError');
+      show(errorText(r.data.error || 'offline'));
+    } else if (el && !again) el.textContent = t('ed.saved');
+    if (again) { again = false; run(); }
+  }
+  const api2 = {
+    schedule() {
+      if (el) el.textContent = t('ed.saving');
+      clearTimeout(timer);
+      timer = setTimeout(run, delay);
+    },
+    /** Grava já o que estiver pendente. Devolve uma promessa (espere antes de usar a configuração no servidor). */
+    flush() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+        return run();
+      }
+      return Promise.resolve();
+    },
+  };
+  onLeavePage(() => api2.flush());
+  return api2;
+}
+
+// ---------------------------------------------------------------- formulário pelo esquema
+// Rótulos: t(`${prefix}.${chave}`) e, para opções de select, t(`${prefix}.${chave}.${opção}`).
+export function fieldHtml(prefix, key, spec, value, extra = '') {
+  const id = `f-${prefix.replace(/\W/g, '')}-${key}${extra}`;
+  const label = esc(t(`${prefix}.${key}`));
+  const data = `data-k="${key}"`;
+  switch (spec.type) {
+    case 'bool':
+      return `<label class="ed-check"><input type="checkbox" id="${id}" ${data} ${value ? 'checked' : ''}> ${label}</label>`;
+    case 'color':
+      return `<label class="ed-field ed-color"><span>${label}</span><input type="color" id="${id}" ${data} value="${esc(value)}"></label>`;
+    case 'number':
+      return `<label class="ed-field"><span>${label}</span><input type="number" id="${id}" ${data} value="${esc(value)}" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}"></label>`;
+    case 'select':
+      return `<label class="ed-field"><span>${label}</span><select id="${id}" ${data}>${spec.options.map((o) => `<option value="${esc(o)}" ${o === value ? 'selected' : ''}>${esc(t(`${prefix}.${key}.${o}`))}</option>`).join('')}</select></label>`;
+    case 'font':
+      return `<label class="ed-field"><span>${label}</span><select id="${id}" ${data}>${FONTS.map((f) => `<option ${f === value ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>`;
+    case 'datetime':
+      return `<label class="ed-field"><span>${label}</span><input type="datetime-local" id="${id}" ${data} value="${esc(value)}"></label>`;
+    case 'url':
+      return `<label class="ed-field ed-wide"><span>${label}</span><input type="url" id="${id}" ${data} value="${esc(value)}" maxlength="${spec.max || 600}" placeholder="https://"></label>`;
+    case 'list':
+      return `<label class="ed-field ed-wide"><span>${label}</span><textarea id="${id}" ${data} rows="6" spellcheck="false">${esc((value || []).join('\n'))}</textarea></label>`;
+    default:
+      return `<label class="ed-field ed-wide"><span>${label}</span><input type="text" id="${id}" ${data} value="${esc(value)}" maxlength="${spec.max || 200}"></label>`;
+  }
+}
+
+export function formHtml(prefix, spec, obj, keys = Object.keys(spec)) {
+  return `<div class="ed-props-grid">${keys.map((k) => fieldHtml(prefix, k, spec[k], obj[k])).join('')}</div>`;
+}
+
+/** Lê um campo do formulário para dentro de obj (limpando pelo esquema). Devolve true se mudou algo. */
+export function readField(input, spec, obj) {
+  const k = input.dataset.k;
+  if (!k || !spec[k]) return false;
+  const s = spec[k];
+  if (s.type === 'number' && input.value === '') return false;
+  const raw = s.type === 'bool' ? input.checked : input.value;
+  obj[k] = cleanBySpec({ [k]: s }, { [k]: raw })[k];
+  return true;
+}
+
+// ---------------------------------------------------------------- tempo real do painel
+export function dashRealtime(box, onMessage) {
+  const pill = box.querySelector('[data-rt]');
+  const conn = connectRealtime({
+    async getTicket() {
+      const r = await api('/api/realtime/ticket', { method: 'POST', body: {} });
+      if (r.ok && !r.data.realtime) return { error: 'realtime_not_configured', fatal: true };
+      if (r.status === 401) return { error: 'unauthorized', fatal: true };
+      return r.ok ? r.data : { error: r.data.error || 'offline' };
+    },
+    onMessage,
+    onState(state) {
+      if (!pill) return;
+      pill.textContent = t(`rt.${state === 'revoked' ? 'unavailable' : state}`);
+      pill.dataset.state = state;
+    },
+  });
+  onLeavePage(() => conn.close());
+  return conn;
+}
+
+/** Botão "criar overlay com este widget" -> abre no editor. */
+export async function createOverlay(template, name, show) {
+  const r = await api('/api/overlays', { method: 'POST', body: { template, name } });
+  if (!r.ok) {
+    show(errorText(r.data.error || 'offline'));
+    return;
+  }
+  location.hash = `#editor?id=${encodeURIComponent(r.data.overlay.id)}`;
+}
+
+export function randomId(prefix) {
+  return `${prefix}${Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('')}`;
+}

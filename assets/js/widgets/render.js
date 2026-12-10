@@ -1,0 +1,1022 @@
+// Desenho dos widgets: o MESMO código no editor (prévia) e no OBS (overlay.html).
+// Segurança: texto vindo do chat/eventos entra só com textContent; imagens só de endereços conferidos.
+//
+// renderOverlay(stage, overlay, { preview, lang }) -> { update(overlay), event(e), history(list), destroy() }
+// Para um widget novo: escreva um "mount" em MOUNT e as props em schema.js.
+import { LOGO } from '../icons.js';
+import { STAGE, safeImageUrl } from './schema.js';
+import { pickVariation, alertVars, fillTemplate, sanitizeSettings } from './settings.js';
+import { createGameView } from '../games/view.js';
+
+const EMOTE_HOSTS = ['static-cdn.jtvnw.net', 'yt3.ggpht.com', 'yt4.ggpht.com', 'www.gstatic.com'];
+const NAME_COLORS = ['#ff7a90', '#c39bff', '#5fe0a0', '#ffd166', '#6fd3f5', '#ffa552', '#9be564', '#f58fd0'];
+
+const TEXT = {
+  pt: {
+    follow: 'seguiu o canal', sub: 'se inscreveu', gift: 'deu {n} sub(s) de presente', bits: 'mandou {a}', raid: 'trouxe uma raid de {n}',
+    superchat: 'mandou um Super Chat de {a}', member: 'virou membro', memberMonths: 'é membro há {n} meses', subMonths: 'se inscreveu ({n} meses)',
+    supersticker: 'mandou um Super Sticker de {a}', milestone: 'é membro há {n} meses', redeem: 'resgatou {i}',
+    goalEnds: 'até {d}', goalEnded: 'encerrada', goalPick: 'Escolha a meta nas propriedades', topEmpty: 'Ninguém pontuou ainda',
+    alertSample: 'Área do alerta',
+    badge: { broadcaster: 'CANAL', moderator: 'MOD', vip: 'VIP', subscriber: 'SUB', member: 'MEMBRO', verified: '✓' },
+    sample: ['Boa noite, chat!', 'Que jogada!', 'Primeira vez aqui'], sampleNames: ['Ana_Plays', 'PixelPirata', 'LoboSolitario'],
+  },
+  en: {
+    follow: 'followed', sub: 'subscribed', gift: 'gifted {n} sub(s)', bits: 'cheered {a}', raid: 'raided with {n}',
+    superchat: 'sent a {a} Super Chat', member: 'became a member', memberMonths: 'member for {n} months', subMonths: 'subscribed ({n} months)',
+    supersticker: 'sent a {a} Super Sticker', milestone: 'member for {n} months', redeem: 'redeemed {i}',
+    goalEnds: 'until {d}', goalEnded: 'ended', goalPick: 'Pick the goal in the properties', topEmpty: 'Nobody scored yet',
+    alertSample: 'Alert area',
+    badge: { broadcaster: 'HOST', moderator: 'MOD', vip: 'VIP', subscriber: 'SUB', member: 'MEMBER', verified: '✓' },
+    sample: ['Good evening, chat!', 'What a play!', 'First time here'], sampleNames: ['Ana_Plays', 'PixelPirata', 'LoneWolf'],
+  },
+};
+
+// ------------------------------------------------------------------ utilidades
+export function rgba(hex, pct) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  if (!m) return 'transparent';
+  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${Math.max(0, Math.min(100, Number(pct) || 0)) / 100})`;
+}
+
+export function badgeLabel(kind, lang = 'pt') {
+  return (TEXT[lang] || TEXT.pt).badge[kind] || kind;
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+export function safeEmote(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && EMOTE_HOSTS.includes(u.hostname) ? u.toString() : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export function nameColor(user) {
+  if (user && /^#[0-9a-f]{6}$/i.test(user.color || '')) return user.color;
+  let h = 0;
+  for (const c of String((user && user.name) || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return NAME_COLORS[h % NAME_COLORS.length];
+}
+
+const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+
+/** Frase do evento ("seguiu o canal", "mandou 500 bits"...). */
+export function eventPhrase(e, lang = 'pt') {
+  const L = TEXT[lang] || TEXT.pt;
+  if (e.kind === 'sub' && e.months > 1) return fill(L.subMonths, { n: e.months });
+  if (e.kind === 'member' && e.months > 1) return fill(L.memberMonths, { n: e.months });
+  return fill(L[e.kind] || e.kind, { n: e.kind === 'milestone' ? e.months : (e.count || 1), a: e.amount || '', i: e.item || '' });
+}
+
+export function platformIcon(platform) {
+  const s = el('span', `ow-plat ${platform === 'youtube' ? 'yt' : 'tw'}`);
+  s.innerHTML = LOGO[platform === 'youtube' ? 'youtube' : 'twitch']; // SVG fixo do próprio site
+  return s;
+}
+
+function applyBox(node, p) {
+  node.style.background = p.bgOpacity ? rgba(p.bgColor, p.bgOpacity) : 'transparent';
+}
+
+const SHADOW = '0 2px 4px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9)';
+
+// ------------------------------------------------------------------ chat
+function mountChat(root, ctx) {
+  root.classList.add('ow-chat');
+  const list = el('div', 'ow-chat-list');
+  root.appendChild(list);
+  let p = {};
+  let items = [];
+
+  function messageNode(e, animate) {
+    const L = TEXT[ctx.lang] || TEXT.pt;
+    const row = el('div', 'ow-msg');
+    row.dataset.id = e.id;
+    if (e.kind === 'superchat' || e.amount) row.classList.add('ow-highlight');
+    if (animate && p.animation !== 'none') row.classList.add(`ow-anim-${p.animation}`);
+    row.style.background = rgba(p.msgBgColor, p.msgBgOpacity);
+    if (p.showPlatform) row.appendChild(platformIcon(e.platform));
+    if (p.showBadges && e.user && e.user.badges && e.user.badges.length) {
+      const b = el('span', 'ow-badges');
+      for (const k of e.user.badges) b.appendChild(el('span', `ow-badge b-${k}`, L.badge[k] || k));
+      row.appendChild(b);
+    }
+    const name = el('span', 'ow-name', (e.user && e.user.name) || '?');
+    name.style.color = nameColor(e.user);
+    if (!p.nameBold) name.style.fontWeight = '400';
+    row.appendChild(name);
+    const text = el('span', 'ow-text');
+    if (e.amount) text.appendChild(el('span', 'ow-amount', e.amount));
+    if (e.kind === 'chat') {
+      for (const part of e.parts || []) {
+        const src = part.t === 'emote' ? safeEmote(part.url) : '';
+        if (src) {
+          const img = el('img', 'ow-emote');
+          img.src = src;
+          img.alt = part.v || '';
+          img.referrerPolicy = 'no-referrer';
+          text.appendChild(img);
+        } else {
+          text.appendChild(document.createTextNode(part.v || ''));
+        }
+      }
+    } else if (e.text) {
+      text.appendChild(document.createTextNode(e.text));
+    }
+    row.appendChild(text);
+    if (p.hideAfter > 0) {
+      row.dataset.hideAt = String(Date.now() + p.hideAfter * 1000);
+    }
+    return row;
+  }
+
+  function accepts(e) {
+    if (e.kind !== 'chat' && e.kind !== 'superchat') return false;
+    return p.platforms === 'both' || p.platforms === e.platform;
+  }
+
+  function draw() {
+    list.textContent = '';
+    for (const e of items) list.appendChild(messageNode(e, false));
+  }
+
+  function add(e, animate = true) {
+    if (e.kind === 'deleted') {
+      items = items.filter((x) => x.id !== e.target);
+      const n = list.querySelector(`[data-id="${CSS.escape(e.target || '')}"]`);
+      if (n) n.remove();
+      return;
+    }
+    if (!accepts(e) || items.some((x) => x.id === e.id)) return;
+    items.push(e);
+    list.appendChild(messageNode(e, animate));
+    while (items.length > p.maxMessages) {
+      items.shift();
+      if (list.firstChild) list.firstChild.remove();
+    }
+  }
+
+  const timer = setInterval(() => {
+    const now = Date.now();
+    list.querySelectorAll('[data-hide-at]').forEach((n) => {
+      if (Number(n.dataset.hideAt) < now) n.classList.add('ow-gone');
+    });
+  }, 1000);
+
+  return {
+    update(w) {
+      p = w.props;
+      root.style.fontFamily = `'${p.font}', sans-serif`;
+      root.style.fontSize = `${p.fontSize}px`;
+      root.style.color = p.textColor;
+      root.style.textShadow = p.shadow ? SHADOW : 'none';
+      applyBox(root, p);
+      list.classList.toggle('ow-top', p.direction === 'top');
+      items = items.filter(accepts).slice(-p.maxMessages);
+      draw();
+    },
+    history(events) {
+      for (const e of events) add(e, false);
+      if (ctx.preview && !items.length) {
+        const L = TEXT[ctx.lang] || TEXT.pt;
+        L.sample.forEach((s, i) => add({
+          id: `sample-${i}`, at: 0, platform: i === 1 ? 'youtube' : 'twitch', kind: 'chat',
+          user: { name: L.sampleNames[i], color: '', badges: i === 0 ? ['moderator'] : (i === 1 ? ['member'] : []) },
+          parts: [{ t: 'text', v: s }],
+        }, false));
+      }
+    },
+    event(e) {
+      items = items.filter((x) => !String(x.id).startsWith('sample-'));
+      list.querySelectorAll('[data-id^="sample-"]').forEach((n) => n.remove());
+      add(e);
+    },
+    destroy() { clearInterval(timer); },
+  };
+}
+
+// ------------------------------------------------------------------ últimos eventos
+function mountEvents(root, ctx) {
+  root.classList.add('ow-events');
+  const list = el('div', 'ow-events-list');
+  root.appendChild(list);
+  let p = {};
+  let items = [];
+
+  function node(e) {
+    const row = el('div', 'ow-event ow-anim-slide');
+    row.style.background = rgba(p.bgColor, p.bgOpacity);
+    row.style.borderLeftColor = p.accentColor;
+    if (p.showPlatform) row.appendChild(platformIcon(e.platform));
+    const name = el('span', 'ow-name', (e.user && e.user.name) || '?');
+    name.style.color = p.accentColor;
+    row.appendChild(name);
+    row.appendChild(el('span', 'ow-event-text', ` ${eventPhrase(e, ctx.lang)}`));
+    return row;
+  }
+
+  function draw() {
+    list.textContent = '';
+    for (const e of items.slice().reverse()) list.appendChild(node(e));
+  }
+
+  const accepts = (e) => p[e.kind] === true;
+
+  function add(e) {
+    if (!accepts(e) || items.some((x) => x.id === e.id)) return;
+    items.push(e);
+    items = items.slice(-p.maxItems);
+    draw();
+  }
+
+  return {
+    update(w) {
+      p = w.props;
+      root.style.fontFamily = `'${p.font}', sans-serif`;
+      root.style.fontSize = `${p.fontSize}px`;
+      root.style.color = p.color;
+      draw();
+    },
+    history(events) {
+      for (const e of events) if (accepts(e) && !items.some((x) => x.id === e.id)) items.push(e);
+      items = items.slice(-p.maxItems);
+      if (ctx.preview && !items.length) {
+        const L = TEXT[ctx.lang] || TEXT.pt;
+        items = [
+          { id: 'sample-e1', platform: 'twitch', kind: 'follow', user: { name: L.sampleNames[0] } },
+          { id: 'sample-e2', platform: 'youtube', kind: 'superchat', amount: 'R$ 20,00', user: { name: L.sampleNames[1] } },
+        ].filter(accepts);
+      }
+      draw();
+    },
+    event(e) {
+      items = items.filter((x) => !String(x.id).startsWith('sample-'));
+      add(e);
+    },
+    destroy() {},
+  };
+}
+
+// ------------------------------------------------------------------ texto
+function mountText(root) {
+  root.classList.add('ow-textbox');
+  const span = el('div', 'ow-textinner');
+  root.appendChild(span);
+  return {
+    update(w) {
+      const p = w.props;
+      span.textContent = p.text;
+      root.style.fontFamily = `'${p.font}', serif`;
+      root.style.fontSize = `${p.fontSize}px`;
+      root.style.color = p.color;
+      root.style.fontWeight = p.bold ? '700' : '400';
+      root.style.fontStyle = p.italic ? 'italic' : 'normal';
+      root.style.textAlign = p.align;
+      root.style.justifyContent = { left: 'flex-start', center: 'center', right: 'flex-end' }[p.align];
+      root.style.textShadow = p.shadow ? SHADOW : 'none';
+      applyBox(root, p);
+    },
+    history() {}, event() {}, destroy() {},
+  };
+}
+
+// ------------------------------------------------------------------ imagem
+function mountImage(root, ctx) {
+  root.classList.add('ow-image');
+  const img = el('img');
+  img.alt = '';
+  img.referrerPolicy = 'no-referrer';
+  const empty = el('div', 'ow-image-empty', ctx.lang === 'en' ? 'Image: paste an https:// link' : 'Imagem: cole um link https://');
+  root.append(img, empty);
+  return {
+    update(w) {
+      const p = w.props;
+      const ok = /^https:\/\//.test(p.url);
+      img.hidden = !ok;
+      empty.hidden = ok || !ctx.preview;
+      if (ok && img.getAttribute('src') !== p.url) img.src = p.url;
+      img.style.objectFit = p.fit;
+      img.style.opacity = String(p.opacity / 100);
+      img.style.borderRadius = `${p.radius}%`;
+    },
+    history() {}, event() {}, destroy() {},
+  };
+}
+
+// ------------------------------------------------------------------ relógio / contador
+const pad = (n) => String(n).padStart(2, '0');
+
+export function clockText(p, now = Date.now()) {
+  const fmt = (ms) => {
+    const s = Math.floor(Math.abs(ms) / 1000);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const hm = h > 0 ? `${h}:${pad(m)}` : `${pad(m)}`;
+    return p.showSeconds ? `${hm}:${pad(sec)}` : (h > 0 ? `${h}:${pad(m)}` : `${m} min`);
+  };
+  if (p.mode === 'clock') {
+    const d = new Date(now);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}${p.showSeconds ? `:${pad(d.getSeconds())}` : ''}`;
+  }
+  const target = p.target ? new Date(p.target).getTime() : NaN;
+  if (!Number.isFinite(target)) return p.showSeconds ? '00:00' : '0 min';
+  if (p.mode === 'countdown') return target - now <= 0 ? p.doneText : fmt(target - now);
+  return now < target ? fmt(0) : fmt(now - target);
+}
+
+function mountClock(root) {
+  root.classList.add('ow-clock');
+  const label = el('div', 'ow-clock-label');
+  const value = el('div', 'ow-clock-value');
+  root.append(label, value);
+  let p = {};
+  const tick = () => { value.textContent = clockText(p); };
+  const timer = setInterval(tick, 250);
+  return {
+    update(w) {
+      p = w.props;
+      label.textContent = p.label;
+      label.hidden = !p.label;
+      label.style.color = p.labelColor;
+      label.style.fontSize = `${Math.round(p.fontSize * 0.35)}px`;
+      root.style.fontFamily = `'${p.font}', sans-serif`;
+      value.style.fontSize = `${p.fontSize}px`;
+      root.style.color = p.color;
+      root.style.textShadow = p.shadow ? SHADOW : 'none';
+      applyBox(root, p);
+      tick();
+    },
+    history() {}, event() {},
+    destroy() { clearInterval(timer); },
+  };
+}
+
+// ------------------------------------------------------------------ alertas (Fase 3)
+// A fila fica em cada widget de alerta (no OBS). O servidor só manda os eventos e os comandos pausar/pular.
+const ANIM_MS = 600;
+
+function speak(text, g, volume = 1) {
+  try {
+    if (!text || !('speechSynthesis' in window)) return 0;
+    const u = new SpeechSynthesisUtterance(text.slice(0, g.ttsMaxChars));
+    u.lang = g.ttsLang;
+    u.volume = Math.max(0, Math.min(1, (g.ttsVolume / 100) * volume));
+    const voice = speechSynthesis.getVoices().find((v) => v.lang === g.ttsLang);
+    if (voice) u.voice = voice;
+    speechSynthesis.speak(u);
+    return Math.min(30_000, 1500 + text.length * 70); // tempo aproximado da fala
+  } catch (e) {
+    return 0;
+  }
+}
+
+function playSound(url, volume) {
+  const src = safeImageUrl(url);
+  if (!src) return null;
+  try {
+    const a = new Audio(src);
+    a.volume = Math.max(0, Math.min(1, volume / 100));
+    a.play().catch(() => {});
+    return a;
+  } catch (e) {
+    return null;
+  }
+}
+
+function mountAlert(root, ctx) {
+  root.classList.add('ow-alert');
+  let p = {};
+  const queue = [];
+  let current = null; // { node, timer, audio, done }
+  let lastSkip = 0;
+  let sample = null;
+  const seen = new Set(); // o mesmo evento pode chegar duas vezes (resposta do Testar + WebSocket)
+
+  const settings = () => (ctx.shared.config && ctx.shared.config.alerts) || sanitizeSettings({}).alerts;
+
+  function wants(e) {
+    if (!e || e.noAlert || e.old || e.kind === 'chat' || e.kind === 'deleted') return false;
+    if (!p[e.kind]) return false;
+    const cfg = settings().types[e.kind];
+    if (!cfg || !cfg.enabled) return false;
+    if (e.kind === 'redeem' && e.mode === 'message') return false;
+    return true;
+  }
+
+  function build(e, cfg) {
+    const box = el('div', `ow-alert-box ow-al-${p.layout}`);
+    box.style.setProperty('--al-accent', cfg.accentColor);
+    box.style.fontFamily = `'${cfg.font}', sans-serif`;
+    box.style.color = cfg.textColor;
+    const img = safeImageUrl(cfg.image);
+    if (img && p.layout !== 'textOnly') {
+      const i = el('img', 'ow-alert-img');
+      i.src = img;
+      i.alt = '';
+      i.referrerPolicy = 'no-referrer';
+      box.appendChild(i);
+    }
+    const body = el('div', 'ow-alert-body');
+    const title = el('div', 'ow-alert-title');
+    title.style.fontSize = `${cfg.fontSize}px`;
+    for (const part of fillTemplate(cfg.text, alertVars(e))) {
+      const s = el('span', part.t === 'var' ? 'ow-alert-var' : '', part.v);
+      title.appendChild(s);
+    }
+    body.appendChild(title);
+    if (cfg.showMessage && e.text && e.kind !== 'member') {
+      const msg = el('div', 'ow-alert-msg', e.text);
+      msg.style.fontSize = `${Math.round(cfg.fontSize * 0.5)}px`;
+      body.appendChild(msg);
+    }
+    box.appendChild(body);
+    return box;
+  }
+
+  // busy fica ligado do início do alerta até o fim do intervalo depois dele (nada entra por cima)
+  let busy = false;
+
+  function finish() {
+    if (!current || current.ending) return;
+    const c = current;
+    c.ending = true;
+    clearTimeout(c.timer);
+    if (c.audio) try { c.audio.pause(); } catch (err) { /* ignora */ }
+    if (c.spoke) try { speechSynthesis.cancel(); } catch (err) { /* ignora */ }
+    const out = c.cfg.animOut;
+    if (out !== 'none') c.node.classList.add(`ow-al-out-${out}`);
+    setTimeout(() => {
+      c.node.remove();
+      current = null;
+      if (sample) sample.hidden = false;
+      setTimeout(() => {
+        busy = false;
+        next();
+      }, settings().global.gap * 1000);
+    }, out === 'none' ? 0 : ANIM_MS);
+  }
+
+  function next() {
+    if (busy || current || !queue.length) return;
+    if (ctx.shared.alertctl && ctx.shared.alertctl.paused) return;
+    const e = queue.shift();
+    const g = settings().global;
+    const base = settings().types[e.kind];
+    const cfg = pickVariation(base, Number(e.value) || 0);
+    // resgate só de som: toca e passa para o próximo
+    if (e.kind === 'redeem' && e.mode === 'sound') {
+      if (p.sounds && !ctx.preview) playSound(e.sound || cfg.sound, cfg.volume);
+      setTimeout(next, 300);
+      return;
+    }
+    if (sample) sample.hidden = true;
+    busy = true;
+    const node = build(e, cfg);
+    if (cfg.animIn !== 'none') node.classList.add(`ow-al-in-${cfg.animIn}`);
+    root.appendChild(node);
+    let audio = null;
+    let speakMs = 0;
+    if (!ctx.preview) {
+      if (p.sounds) audio = playSound(e.kind === 'redeem' && e.sound ? e.sound : cfg.sound, cfg.volume);
+      const value = Number(e.value) || 0;
+      if (p.tts && g.ttsEnabled && cfg.tts && e.text && value >= g.ttsMinValue) {
+        // fala depois do som começar
+        speakMs = speak(e.text, g);
+      }
+    }
+    const ms = Math.max(cfg.duration * 1000, speakMs + 500);
+    current = { node, cfg, audio, spoke: speakMs > 0, timer: setTimeout(() => finish(), ms) };
+  }
+
+  function showSample() {
+    if (!ctx.preview) return;
+    if (!sample) {
+      sample = el('div', 'ow-alert-sample');
+      root.appendChild(sample);
+    }
+    sample.textContent = (TEXT[ctx.lang] || TEXT.pt).alertSample;
+    sample.hidden = Boolean(current);
+  }
+
+  return {
+    update(w) {
+      p = w.props;
+      showSample();
+    },
+    history() { showSample(); },
+    event(e) {
+      if (!wants(e) || seen.has(e.id)) return;
+      seen.add(e.id);
+      if (seen.size > 200) seen.delete(seen.values().next().value);
+      if (queue.length > 50) queue.shift();
+      queue.push(e);
+      next();
+    },
+    channel(msg) {
+      if (msg.t === 'alertctl') {
+        if (msg.skip && msg.skip !== lastSkip) {
+          lastSkip = msg.skip;
+          finish();
+        }
+        if (!msg.paused) next();
+      }
+    },
+    destroy() {
+      if (current) clearTimeout(current.timer);
+      try { if (current && current.spoke) speechSynthesis.cancel(); } catch (e) { /* ignora */ }
+      queue.length = 0;
+    },
+  };
+}
+
+// ------------------------------------------------------------------ meta (Fase 3)
+const fmtNum = (n, type) => (type === 'superchat'
+  ? Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+  : Math.floor(Number(n)).toLocaleString('pt-BR'));
+
+export function goalPercent(g) {
+  if (!g || !g.target) return 0;
+  return Math.max(0, Math.min(100, (g.current / g.target) * 100));
+}
+
+function mountGoal(root, ctx) {
+  root.classList.add('ow-goal');
+  const title = el('div', 'ow-goal-title');
+  const track = el('div', 'ow-goal-track');
+  const bar = el('div', 'ow-goal-bar');
+  const label = el('div', 'ow-goal-label');
+  const end = el('div', 'ow-goal-end');
+  track.append(bar, label);
+  root.append(title, track, end);
+  let p = {};
+
+  function goal() {
+    const list = ctx.shared.goals || [];
+    const g = list.find((x) => x.id === p.goalId) || (p.goalId ? null : list[0]);
+    if (g) return g;
+    if (ctx.preview) return { id: 'sample', title: 'Meta de seguidores', type: 'follow', current: 37, target: 50, endsAt: '' };
+    return null;
+  }
+
+  function draw() {
+    const L = TEXT[ctx.lang] || TEXT.pt;
+    const g = goal();
+    root.classList.toggle('ow-goal-empty', !g);
+    if (!g) {
+      title.textContent = ctx.preview ? L.goalPick : '';
+      bar.style.width = '0%';
+      label.textContent = '';
+      end.textContent = '';
+      return;
+    }
+    const pct = goalPercent(g);
+    title.textContent = g.title;
+    title.hidden = !p.showTitle;
+    bar.style.width = `${pct}%`;
+    const parts = [];
+    if (p.showNumbers) parts.push(`${fmtNum(g.current, g.type)} / ${fmtNum(g.target, g.type)}`);
+    if (p.showPercent) parts.push(`${Math.floor(pct)}%`);
+    label.textContent = parts.join('  ·  ');
+    const endTs = g.endsAtTs || (g.endsAt ? new Date(g.endsAt).getTime() : 0);
+    if (p.showEnd && endTs) {
+      end.hidden = false;
+      end.textContent = Date.now() > endTs ? L.goalEnded
+        : fill(L.goalEnds, { d: new Date(endTs).toLocaleDateString(ctx.lang === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: '2-digit' }) });
+    } else end.hidden = true;
+    root.classList.toggle('ow-goal-done', pct >= 100);
+  }
+
+  return {
+    update(w) {
+      p = w.props;
+      root.className = `ow-widget ow-goal ow-goal-${p.style}`;
+      root.style.fontFamily = `'${p.font}', sans-serif`;
+      root.style.fontSize = `${p.fontSize}px`;
+      root.style.color = p.textColor;
+      root.style.setProperty('--goal-a', p.barColor);
+      root.style.setProperty('--goal-b', p.barColor2);
+      track.style.background = rgba(p.trackColor, p.trackOpacity);
+      draw();
+    },
+    history() { draw(); },
+    event() {},
+    channel(msg) {
+      if (msg.t === 'goals') draw();
+      if (msg.t === 'celebrate') {
+        const g = goal();
+        if (!g || g.id !== msg.id || !p.celebrate) return;
+        root.classList.remove('ow-goal-party');
+        void root.offsetWidth; // reinicia a animação
+        root.classList.add('ow-goal-party');
+        setTimeout(() => root.classList.remove('ow-goal-party'), 5000);
+        if (!ctx.preview && g.sound) playSound(g.sound, 80);
+      }
+    },
+    destroy() {},
+  };
+}
+
+// ------------------------------------------------------------------ top de pontos (Fase 3)
+function mountPoints(root, ctx) {
+  root.classList.add('ow-rank');
+  const head = el('div', 'ow-top-title');
+  const list = el('ol', 'ow-top-list');
+  root.append(head, list);
+  let p = {};
+
+  function draw() {
+    const L = TEXT[ctx.lang] || TEXT.pt;
+    let rows = (ctx.shared.top || []).slice(0, p.count);
+    if (!rows.length && ctx.preview) {
+      rows = L.sampleNames.map((n, i) => ({ k: `s${i}`, n, p: i === 1 ? 'youtube' : (i === 2 ? 'both' : 'twitch'), pts: [1520, 980, 455][i] }));
+    }
+    head.textContent = p.title;
+    head.hidden = !p.title || !rows.length; // no OBS, sem ninguém com pontos o widget fica vazio
+    list.textContent = '';
+    if (!rows.length) return;
+    const unit = (ctx.shared.config && ctx.shared.config.points && ctx.shared.config.points.name) || '';
+    rows.forEach((r, i) => {
+      const li = el('li', 'ow-top-row');
+      li.style.background = rgba(p.bgColor, p.bgOpacity);
+      const pos = el('span', 'ow-top-pos', `${i + 1}`);
+      pos.style.color = p.accentColor;
+      li.appendChild(pos);
+      if (p.showPlatform) {
+        const icons = el('span', 'ow-top-plat');
+        if (r.p === 'both') icons.append(platformIcon('twitch'), platformIcon('youtube'));
+        else icons.appendChild(platformIcon(r.p));
+        li.appendChild(icons);
+      }
+      li.appendChild(el('span', 'ow-top-name', r.n));
+      const pts = el('span', 'ow-top-pts', Number(r.pts).toLocaleString('pt-BR'));
+      pts.title = unit;
+      pts.style.color = p.accentColor;
+      li.appendChild(pts);
+      list.appendChild(li);
+    });
+  }
+
+  return {
+    update(w) {
+      p = w.props;
+      root.style.fontFamily = `'${p.font}', sans-serif`;
+      root.style.fontSize = `${p.fontSize}px`;
+      root.style.color = p.color;
+      draw();
+    },
+    history() { draw(); },
+    event() {},
+    channel(msg) { if (msg.t === 'top' || msg.t === 'config') draw(); },
+    destroy() {},
+  };
+}
+
+// ------------------------------------------------------------------ confete (DOM, sorteio comum)
+function confettiBurst(root, colors) {
+  const cv = document.createElement('canvas');
+  cv.className = 'ow-confetti';
+  const w = root.clientWidth || 900;
+  const h = root.clientHeight || 520;
+  cv.width = w;
+  cv.height = h;
+  root.appendChild(cv);
+  const c = cv.getContext('2d');
+  const parts = Array.from({ length: 160 }, (_, k) => ({
+    x: w / 2 + (Math.random() - 0.5) * w * 0.3, y: h * 0.45, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 14 - 4,
+    r: Math.random() * 3, vr: (Math.random() - 0.5) * 0.3, s: 6 + Math.random() * 7, col: colors[k % colors.length],
+  }));
+  const start = performance.now();
+  (function step() {
+    if (!cv.isConnected) return;
+    c.clearRect(0, 0, w, h);
+    for (const p of parts) {
+      p.vy += 0.35;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.r += p.vr;
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(p.r);
+      c.fillStyle = p.col;
+      c.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+      c.restore();
+    }
+    if (performance.now() - start < 5000) requestAnimationFrame(step);
+    else cv.remove();
+  }());
+}
+
+// ------------------------------------------------------------------ sorteio (Fase 4)
+const GW_TEXT = {
+  pt: { type: 'Digite {k} no chat para participar', closed: 'Inscrições encerradas', count: '{n} participante(s)', cost: 'custa {c} {u}',
+    subs: 'só subs e membros', followers: 'só seguidores', winner: 'Ganhador(a)', sample: 'Sorteio de exemplo', drawing: 'Sorteando...', game: 'Minigame' },
+  en: { type: 'Type {k} in chat to join', closed: 'Entries closed', count: '{n} entr(y/ies)', cost: 'costs {c} {u}',
+    subs: 'subs and members only', followers: 'followers only', winner: 'Winner', sample: 'Sample giveaway', drawing: 'Drawing...', game: 'Minigame' },
+};
+
+const SAMPLE_GW = {
+  id: 'sample', status: 'open', title: '', keyword: '!entrar', mode: 'classic', style: 'roulette', cost: 0, count: 42, endsAt: 0,
+  recent: [{ n: 'Ana_Plays', p: 'twitch' }, { n: 'PixelPirata', p: 'youtube' }, { n: 'LoboSolitario', p: 'twitch' }], draw: null, winner: null,
+};
+
+function mountGiveaway(root, ctx) {
+  root.classList.add('ow-gw');
+  const card = el('div', 'ow-gw-card');
+  root.appendChild(card);
+  let p = {};
+  let drawn = '';  // id do sorteio já animado (não repete ao redesenhar)
+  let timer = 0;
+
+  function gw() {
+    const g = ctx.shared.gw;
+    if (g) return g;
+    return ctx.preview ? { ...SAMPLE_GW, title: (GW_TEXT[ctx.lang] || GW_TEXT.pt).sample } : null;
+  }
+
+  function chip(e) {
+    const c = el('span', 'ow-gw-chip');
+    c.appendChild(platformIcon(e.p));
+    c.appendChild(el('span', '', e.n));
+    return c;
+  }
+
+  function winnerCard(g, animate) {
+    const G = GW_TEXT[ctx.lang] || GW_TEXT.pt;
+    card.textContent = '';
+    card.appendChild(el('div', 'ow-gw-title', g.title));
+    card.appendChild(el('div', 'ow-gw-label', G.winner));
+    const w = el('div', 'ow-gw-winner');
+    w.appendChild(platformIcon(g.draw.winner.p));
+    w.appendChild(el('span', '', g.draw.winner.n));
+    w.style.color = p.accentColor;
+    card.appendChild(w);
+    if (animate && p.confetti) confettiBurst(root, [p.accentColor, p.accent2Color, '#ffd166', '#ffffff']);
+  }
+
+  function roulette(g) {
+    card.textContent = '';
+    card.appendChild(el('div', 'ow-gw-title', g.title));
+    const win = el('div', 'ow-gw-reel');
+    const strip = el('div', 'ow-gw-strip');
+    for (const e of g.draw.reel) strip.appendChild(chip(e));
+    const mark = el('div', 'ow-gw-mark');
+    mark.style.background = p.accent2Color;
+    win.append(strip, mark);
+    card.appendChild(win);
+    requestAnimationFrame(() => {
+      const item = strip.children[32];
+      if (!item) return;
+      const target = item.offsetLeft + item.offsetWidth / 2 - win.clientWidth / 2;
+      strip.style.transition = 'transform 6s cubic-bezier(.12,.8,.2,1)';
+      strip.style.transform = `translateX(${-target}px)`;
+    });
+    timer = setTimeout(() => winnerCard(g, true), 6400);
+  }
+
+  function boxes(g) {
+    card.textContent = '';
+    card.appendChild(el('div', 'ow-gw-title', g.title));
+    const grid = el('div', 'ow-gw-boxes');
+    const names = g.draw.reel.slice(0, 12);
+    const winAt = 32 % 12;
+    names[winAt] = g.draw.winner;
+    const cells = names.map((e) => { const b = el('div', 'ow-gw-box'); b.appendChild(chip(e)); grid.appendChild(b); return b; });
+    card.appendChild(grid);
+    let k = 0;
+    let delay = 70;
+    let elapsed = 0;
+    const hop = () => {
+      cells.forEach((c) => c.classList.remove('on'));
+      const done = elapsed > 4800 && k % 12 === winAt;
+      cells[k % 12].classList.add('on');
+      if (done) { timer = setTimeout(() => winnerCard(g, true), 900); return; }
+      k += 1 + (elapsed < 3000 ? Math.floor(Math.random() * 3) : 0);
+      elapsed += delay;
+      delay = Math.min(360, delay * 1.06);
+      timer = setTimeout(hop, delay);
+    };
+    hop();
+  }
+
+  function draw() {
+    const G = GW_TEXT[ctx.lang] || GW_TEXT.pt;
+    const g = gw();
+    clearTimeout(timer);
+    const minigame = g && g.mode !== 'classic' && (g.status === 'game' || g.status === 'done');
+    // um minigame de teste (página Minigames) por cima de um sorteio comum já feito: o cartão sai da frente
+    const gm = ctx.shared.game && ctx.shared.game.game;
+    const testOnTop = g && g.status === 'done' && gm && gm.status === 'running' && gm.gwId !== g.id;
+    const visible = g && g.status !== 'cancelled' && !minigame && !testOnTop;
+    root.classList.toggle('ow-gw-off', !visible);
+    if (!visible) { card.textContent = ''; return; }
+    card.style.background = rgba(p.bgColor, p.bgOpacity);
+    card.style.borderColor = p.accentColor;
+    if (g.status === 'done' && g.draw) {
+      const fresh = Date.now() - (g.draw.at || 0) < 6500 + 1500 && drawn !== `${g.id}:${g.draw.drawNo}`;
+      drawn = `${g.id}:${g.draw.drawNo}`;
+      if (fresh) { if (g.style === 'boxes') boxes(g); else roulette(g); } else winnerCard(g, false);
+      return;
+    }
+    card.textContent = '';
+    card.appendChild(el('div', 'ow-gw-title', g.title));
+    const line = el('div', 'ow-gw-line', g.status === 'open' ? fill(G.type, { k: g.keyword }) : G.closed);
+    line.style.color = p.accentColor;
+    card.appendChild(line);
+    const notes = [];
+    if (g.cost) notes.push(fill(G.cost, { c: g.cost, u: (ctx.shared.config && ctx.shared.config.points && ctx.shared.config.points.name) || '' }));
+    if (g.onlySubs) notes.push(G.subs);
+    if (g.onlyFollowers) notes.push(G.followers);
+    if (notes.length) card.appendChild(el('div', 'ow-gw-notes', notes.join(' · ')));
+    const count = el('div', 'ow-gw-count', fill(G.count, { n: g.count }));
+    count.style.color = p.accent2Color;
+    card.appendChild(count);
+    if (p.showTimer && g.status === 'open' && g.endsAt) {
+      const tm = el('div', 'ow-gw-timer');
+      const tick = () => {
+        const s = Math.max(0, Math.ceil((g.endsAt - Date.now()) / 1000));
+        tm.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+        if (s > 0 && tm.isConnected) timer = setTimeout(tick, 500);
+      };
+      card.appendChild(tm);
+      tick();
+    }
+    if (p.showRecent && g.recent && g.recent.length) {
+      const rec = el('div', 'ow-gw-recent');
+      for (const e of g.recent.slice(-8).reverse()) rec.appendChild(chip(e));
+      card.appendChild(rec);
+    }
+  }
+
+  return {
+    update(w) {
+      p = w.props;
+      root.style.fontFamily = `'${p.font}', sans-serif`;
+      root.style.fontSize = `${p.fontSize}px`;
+      root.style.color = p.color;
+      draw();
+    },
+    history() {},
+    event() {},
+    channel(msg) { if (['gw', 'config', 'game', 'gameEnd'].includes(msg.t)) draw(); },
+    destroy() { clearTimeout(timer); },
+  };
+}
+
+// ------------------------------------------------------------------ minigame (Fase 4): canvas em games/view.js
+function mountMinigame(root, ctx) {
+  root.classList.add('ow-game');
+  const cv = document.createElement('canvas');
+  cv.className = 'ow-game-canvas';
+  const hint = el('div', 'ow-game-hint', ctx.lang === 'en' ? 'The minigame shows up here during a giveaway (use "Test minigame")' : 'O minigame aparece aqui durante o sorteio (use "Testar minigame")');
+  root.append(cv, hint);
+  const view = createGameView(cv, { lang: ctx.lang });
+  const setShown = (on) => {
+    root.classList.toggle('ow-game-off', !on);
+    hint.hidden = on || !ctx.preview;
+  };
+  view.onShow(setShown);
+  setShown(false);
+  const g = ctx.shared.game;
+  if (g && g.game) view.setGame(g.game, g.now + (Date.now() - g.recv));
+  return {
+    update(w) { view.setProps(w.props); },
+    history() {},
+    event() {},
+    channel(msg) {
+      if (msg.t === 'game') view.setGame(msg.game, msg.now);
+      if (msg.t === 'gameInput') view.addInput(msg.id, msg.input);
+      if (msg.t === 'gameEnd') view.end(msg.id, msg.result, msg.cancelled);
+      // sorteio comum novo (roleta) ou inscrições abertas: o final do jogo anterior sai da tela
+      if (msg.t === 'gw' && msg.gw && (msg.gw.status === 'open' || (msg.gw.mode === 'classic' && msg.gw.draw))) view.setGame(null);
+    },
+    destroy() { view.destroy(); },
+  };
+}
+
+/**
+ * Guarda o estado do canal para redesenhar um overlay novo (editor, painel): a última mensagem de cada tipo,
+ * e o jogo com os comandos e o final já aplicados.
+ */
+export function keepChannel(state, m) {
+  if (['config', 'goals', 'top', 'alertctl', 'gw'].includes(m.t)) state[m.t] = m;
+  else if (m.t === 'game') state.game = { ...m, game: m.game && { ...m.game, inputs: (m.game.inputs || []).slice() }, recv: Date.now() };
+  else if (m.t === 'gameInput' && state.game && state.game.game && state.game.game.id === m.id) state.game.game.inputs.push(m.input);
+  else if (m.t === 'gameEnd' && state.game && state.game.game && state.game.game.id === m.id) {
+    if (m.cancelled) delete state.game;
+    else Object.assign(state.game.game, { result: m.result, status: 'done' });
+  }
+}
+
+/** Mensagem do canal com o relógio corrigido (para repetir o "game" guardado). */
+export function replayChannel(state) {
+  const out = Object.entries(state).filter(([k]) => k !== 'game').map(([, m]) => m);
+  if (state.game) out.push({ ...state.game, now: state.game.now + (Date.now() - state.game.recv) });
+  return out;
+}
+
+const MOUNT = {
+  chat: mountChat, events: mountEvents, text: mountText, image: mountImage, clock: mountClock,
+  alert: mountAlert, goal: mountGoal, points: mountPoints, giveaway: mountGiveaway, minigame: mountMinigame,
+};
+
+// ------------------------------------------------------------------ overlay inteiro
+// renderer.channel(msg) recebe do WebSocket: config, goals, top, alertctl, celebrate
+export function renderOverlay(stage, overlay, { preview = false, lang = 'pt' } = {}) {
+  stage.classList.add('ow-stage');
+  stage.style.width = `${STAGE.w}px`;
+  stage.style.height = `${STAGE.h}px`;
+  const handles = new Map(); // id -> { type, node, h }
+  const recent = [];
+  const shared = { config: null, goals: [], top: [], alertctl: { paused: false, skip: 0 }, gw: null, game: null };
+
+  function place(node, w, z) {
+    node.style.left = `${w.x}px`;
+    node.style.top = `${w.y}px`;
+    node.style.width = `${w.w}px`;
+    node.style.height = `${w.h}px`;
+    node.style.zIndex = String(z + 1);
+    node.hidden = Boolean(w.hidden);
+  }
+
+  function update(o) {
+    const keep = new Set();
+    (o.widgets || []).forEach((w, i) => {
+      const mount = MOUNT[w.type];
+      if (!mount) return;
+      keep.add(w.id);
+      let cur = handles.get(w.id);
+      if (cur && cur.type !== w.type) {
+        cur.h.destroy();
+        cur.node.remove();
+        cur = null;
+      }
+      if (!cur) {
+        const node = el('div', 'ow-widget');
+        node.dataset.wid = w.id;
+        stage.appendChild(node);
+        const h = mount(node, { preview, lang, shared });
+        h.update(w);
+        h.history(recent);
+        cur = { type: w.type, node, h };
+        handles.set(w.id, cur);
+      } else {
+        cur.h.update(w);
+      }
+      place(cur.node, w, i);
+    });
+    for (const [id, cur] of handles) {
+      if (!keep.has(id)) {
+        cur.h.destroy();
+        cur.node.remove();
+        handles.delete(id);
+      }
+    }
+  }
+
+  update(overlay);
+
+  return {
+    update,
+    event(e) {
+      recent.push(e);
+      if (recent.length > 80) recent.shift();
+      for (const { h } of handles.values()) h.event(e);
+    },
+    history(list) {
+      for (const e of list) if (!recent.some((x) => x.id === e.id)) recent.push(e);
+      recent.splice(0, Math.max(0, recent.length - 80));
+      for (const { h } of handles.values()) h.history(list);
+    },
+    channel(msg) {
+      if (msg.t === 'config') shared.config = msg.config;
+      else if (msg.t === 'goals') shared.goals = msg.goals || [];
+      else if (msg.t === 'top') shared.top = msg.top || [];
+      else if (msg.t === 'alertctl') shared.alertctl = { paused: Boolean(msg.paused), skip: msg.skip || 0 };
+      else if (['game', 'gameInput', 'gameEnd', 'gw'].includes(msg.t)) {
+        if (msg.t === 'gw') shared.gw = msg.gw;
+        else keepChannel(shared, msg);
+      } else if (msg.t !== 'celebrate') return;
+      for (const { h } of handles.values()) if (h.channel) h.channel(msg);
+    },
+    node(id) {
+      const cur = handles.get(id);
+      return cur ? cur.node : null;
+    },
+    destroy() {
+      for (const { h, node } of handles.values()) {
+        h.destroy();
+        node.remove();
+      }
+      handles.clear();
+    },
+  };
+}

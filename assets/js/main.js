@@ -1,0 +1,205 @@
+// Fantasfor Overlay: roteador por # (igual às wikis), barra lateral, idioma, conta e notas de atualização.
+// As páginas ficam em pages/*.html e o código de cada uma em assets/js/pages/*.js (baixado só ao abrir).
+import { t, getLang, setLang, applyI18n } from './i18n.js';
+import { loadMe, logout } from './session.js';
+import { esc, avatarHtml } from './util.js';
+import { SOON } from './sections.js';
+import { runPageCleanup } from './page-life.js';
+
+const lazy = (file, fn) => (root, params, page) => import(`./pages/${file}.js`).then((m) => m[fn](root, params, page));
+const PAGE_INIT = {
+  home: lazy('home', 'initHomePage'),
+  entrar: lazy('entrar', 'initLoginPage'),
+  painel: lazy('painel', 'initDashboardPage'),
+  multichat: lazy('multichat', 'initMultichatPage'),
+  editor: lazy('editor', 'initEditorPage'),
+  alertas: lazy('alertas', 'initAlertsPage'),
+  metas: lazy('metas', 'initGoalsPage'),
+  pontos: lazy('pontos', 'initPointsPage'),
+  moderacao: lazy('moderacao', 'initModerationPage'),
+  sorteio: lazy('sorteio', 'initGiveawayPage'),
+  minigames: lazy('minigames', 'initMinigamesPage'),
+};
+const initSoonPage = lazy('em-breve', 'initSoonPage');
+
+async function fetchHTML(path) {
+  const r = await fetch(path, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`fetch ${path} ${r.status}`);
+  return r.text();
+}
+
+function currentPageName() {
+  return (location.hash || '#home').replace('#', '').split('?')[0] || 'home';
+}
+
+function hashParams() {
+  return new URLSearchParams(location.hash.split('?')[1] || '');
+}
+
+// ------------------------------------------------------------------ barra lateral
+function decorateSidebar() {
+  document.querySelectorAll('#site-sidebar a.nav-link[data-page]').forEach((a) => {
+    if (SOON[a.dataset.page]) a.classList.add('is-soon');
+  });
+}
+
+function renderFooter() {
+  const skip = document.querySelector('.skip-link');
+  if (skip) skip.textContent = t('site.skip');
+  const f = document.querySelector('#site-footer');
+  if (!f) return;
+  f.innerHTML = `
+    <p class="site-footer-main">${esc(t('footer.copyright', { year: new Date().getFullYear() }))}</p>
+    <p>${esc(t('footer.rights'))} <a href="#privacidade">${esc(t('nav.privacy'))}</a></p>`;
+}
+
+function setupLangSwitch() {
+  const update = () => document.querySelectorAll('.lang-switch-btn').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
+  });
+  document.querySelectorAll('.lang-switch-btn').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+  update();
+  window.addEventListener('langchange', () => {
+    update();
+    applyI18n(document.querySelector('#site-sidebar'));
+    renderFooter();
+    renderAccount();
+    updateDocumentTitle();
+    loadPageFromHash({ keepScroll: true });
+  });
+}
+
+function setupMobileMenu() {
+  const btn = document.querySelector('.sidebar-menu-toggle');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const open = document.body.classList.toggle('sidebar-open');
+    btn.setAttribute('aria-expanded', String(open));
+  });
+  // Esc fecha o menu no celular
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('sidebar-open')) {
+      document.body.classList.remove('sidebar-open');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.focus();
+    }
+  });
+}
+
+// caixa da conta na barra lateral
+let accountToken = 0;
+async function renderAccount() {
+  const box = document.querySelector('#account-box');
+  if (!box) return;
+  const token = ++accountToken;
+  const { me, offline } = await loadMe();
+  if (token !== accountToken) return;
+  if (me) {
+    box.innerHTML = `
+      <div class="account-user">
+        ${avatarHtml(me)}
+        <a class="account-text" href="#painel">
+          <strong>${esc(me.name)}</strong>
+          <span class="account-status">${esc(t('account.open'))}</span>
+        </a>
+        <button type="button" class="account-logout">${esc(t('account.logout'))}</button>
+      </div>`;
+    box.querySelector('.account-logout').addEventListener('click', async () => {
+      await logout();
+      if (currentPageName() === 'painel') location.hash = '#home';
+    });
+  } else {
+    box.innerHTML = `<a class="account-login" href="#entrar">${esc(t('account.login'))}${offline ? ` <span class="account-status">(${esc(t('account.offline'))})</span>` : ''}</a>`;
+  }
+}
+
+// ------------------------------------------------------------------ troca de página
+function updateDocumentTitle() {
+  const page = currentPageName();
+  const link = document.querySelector(`a.nav-link[data-page="${page}"] .nav-label`);
+  document.title = page !== 'home' && link ? `${link.textContent.trim()} — Fantasfor Overlay` : 'Fantasfor Overlay';
+}
+
+async function swapContent(html) {
+  const container = document.querySelector('#page-content');
+  const oldView = container.querySelector('.view');
+  if (oldView) {
+    oldView.classList.add('view-exit');
+    requestAnimationFrame(() => oldView.classList.add('view-exit-active'));
+    await new Promise((res) => {
+      const timeout = setTimeout(res, 220);
+      oldView.addEventListener('transitionend', () => { clearTimeout(timeout); res(); }, { once: true });
+    });
+  }
+  container.innerHTML = `<div class="view view-enter">${html}</div>`;
+  const view = container.querySelector('.view');
+  applyI18n(view);
+  requestAnimationFrame(() => view.classList.add('view-enter-active'));
+  setTimeout(() => view.classList.remove('view-enter', 'view-enter-active'), 260);
+  return view;
+}
+
+let loadToken = 0;
+async function loadPageFromHash(opts = {}) {
+  const token = ++loadToken;
+  runPageCleanup();
+  let page = currentPageName();
+  const file = SOON[page] ? 'em-breve' : page;
+  let view;
+  try {
+    view = await swapContent(await fetchHTML(`pages/${file}.html`));
+  } catch (e) {
+    console.warn('página não encontrada, abrindo a inicial', e);
+    page = 'home';
+    history.replaceState(null, '', '#home');
+    view = await swapContent(await fetchHTML('pages/home.html'));
+  }
+  if (token !== loadToken) return;
+  document.querySelectorAll('a.nav-link').forEach((n) => {
+    n.classList.toggle('active', n.dataset.page === page);
+    if (n.dataset.page === page) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current');
+  });
+  updateDocumentTitle();
+  const init = SOON[page] ? initSoonPage : PAGE_INIT[page];
+  if (init) {
+    try {
+      await init(view.firstElementChild || view, hashParams(), page);
+    } catch (e) {
+      console.error('init', page, e);
+    }
+  }
+  if (!opts.keepScroll) window.scrollTo({ top: 0 });
+  // leitor de tela e teclado: ao trocar de página, o foco vai para o título novo (não no primeiro carregamento)
+  if (opts.focus) {
+    const h = view.querySelector('h1');
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  }
+}
+
+window.addEventListener('hashchange', () => {
+  document.body.classList.remove('sidebar-open');
+  const toggle = document.querySelector('.sidebar-menu-toggle');
+  if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  loadPageFromHash({ focus: true });
+});
+
+// ------------------------------------------------------------------ início
+async function init() {
+  const sidebar = document.querySelector('#site-sidebar');
+  try {
+    sidebar.innerHTML = await fetchHTML('components/sidebar.html');
+    applyI18n(sidebar);
+  } catch (e) {
+    console.error('barra lateral', e);
+  }
+  decorateSidebar();
+  renderFooter();
+  setupLangSwitch();
+  setupMobileMenu();
+  window.addEventListener('session-change', renderAccount);
+  renderAccount();
+  await loadPageFromHash();
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();

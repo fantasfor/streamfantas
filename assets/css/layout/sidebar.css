@@ -1,0 +1,322 @@
+/* Barra lateral: mesma estrutura das wikis (nome, redes, conta, PT/EN, seções), em roxo Twitch */
+.sidebar {
+  width: 250px;
+  min-width: 250px;
+  max-width: 250px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  padding: 18px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background-color: var(--panel);
+  border-right: 1px solid rgba(145, 70, 255, 0.12);
+  z-index: 10;
+  scrollbar-width: none;
+}
+
+.sidebar::-webkit-scrollbar { display: none; }
+
+/* textura discreta do painel (mesma das wikis) */
+.sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'><defs><pattern id='p' width='50' height='50' patternUnits='userSpaceOnUse'><g fill='none' stroke='%23ffffff' stroke-opacity='0.03' stroke-width='1'><path d='M12.5 0 L37.5 0 L50 25 L37.5 50 L12.5 50 L0 25 Z'/></g></pattern></defs><rect width='200' height='200' fill='url(%23p)'/></svg>");
+}
+
+.sidebar-inner { position: relative; }
+
+.sidebar-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sidebar-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+}
+
+.sidebar-brand-text .site-name {
+  font-family: 'Cinzel', serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+a.sidebar-brand-text:hover .site-name,
+a.sidebar-brand-text:focus-visible .site-name { color: var(--accent); }
+
+.site-tagline {
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  color: var(--yt-soft);
+  letter-spacing: 0.6px;
+  line-height: 1.2;
+}
+
+.sidebar-social {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.sidebar-social a {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  color: #c9c3d2;
+  transition: color 0.15s, transform 0.15s;
+}
+
+.sidebar-social svg { width: 100%; height: 100%; fill: currentColor; }
+.sidebar-social a:hover, .sidebar-social a:focus-visible { transform: translateY(-1px); }
+.sidebar-social .social-yt:hover, .sidebar-social .social-yt:focus-visible { color: var(--yt); }
+.sidebar-social .social-dc:hover, .sidebar-social .social-dc:focus-visible { color: #7b8cff; }
+.sidebar-social .social-tw:hover, .sidebar-social .social-tw:focus-visible { color: var(--accent); }
+
+/* atalho discreto para as wikis */
+.sidebar-other-wiki {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.sidebar-other-wiki a { color: var(--text); font-weight: 600; }
+.sidebar-other-wiki a:hover, .sidebar-other-wiki a:focus-visible { color: var(--accent); }
+
+/* conta */
+.account-box:empty { display: none; }
+
+.account-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.account-user {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.account-user img, .account-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #2a2633;
+  object-fit: cover;
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.account-text { display: grid; min-width: 0; line-height: 1.2; }
+.account-text strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.account-status { color: var(--muted); font-size: 11px; }
+
+.account-logout {
+  padding: 2px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* idioma */
+.lang-switch {
+  display: inline-flex;
+  align-self: flex-start;
+}
+
+.lang-switch-btn {
+  min-width: 40px;
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.lang-switch-btn + .lang-switch-btn { margin-left: -1px; }
+
+/* botão "Menu" (só no celular) */
+.sidebar-menu-toggle { display: none; }
+
+/* navegação */
+.sidebar-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-section {
+  padding: 4px 12px 2px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-family: 'Cinzel', serif;
+  color: var(--yt-soft);
+}
+
+.nav-list {
+  padding: 4px;
+  margin: 3px 0 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px 7px 12px;
+  margin-left: 1px;
+  position: relative;
+  color: var(--text);
+  font-family: Spectral, serif;
+  font-size: 14px;
+  background: var(--btn-bg);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+/* barrinha à esquerda (igual às wikis), em roxo */
+.nav-link::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 2px;
+  bottom: 2px;
+  width: 4px;
+  background: var(--accent);
+  opacity: 0.35;
+  transition: opacity 200ms ease, box-shadow 200ms ease, width 200ms ease;
+}
+
+.nav-link:hover, .nav-link:focus-visible {
+  background: #221f28;
+  border-color: var(--accent);
+  outline: none;
+}
+
+.nav-link.active {
+  background: var(--accent-bg);
+  border-color: var(--accent-strong);
+  box-shadow: inset 0 0 20px rgba(145, 70, 255, 0.16);
+}
+
+.nav-link.active::before {
+  width: 6px;
+  opacity: 1;
+  background: var(--accent-strong);
+  box-shadow: 0 0 18px rgba(145, 70, 255, 0.7);
+}
+
+.nav-label { flex: 1; min-width: 0; }
+
+/* seções futuras: texto mais apagado + selo vermelho "em breve" */
+.nav-link.is-soon { color: var(--muted); }
+
+.soon-badge {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 0, 51, 0.55);
+  background: rgba(255, 0, 51, 0.12);
+  color: var(--yt-soft);
+  font-family: Inter, sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ celular: barra no topo, menu recolhível */
+@media (max-width: 900px) {
+  .sidebar {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    padding: 14px 16px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(145, 70, 255, 0.18);
+  }
+
+  .sidebar::before { display: none; }
+
+  .sidebar-top {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .sidebar-brand, .sidebar-other-wiki, .account-box { grid-column: 1 / -1; }
+
+  .sidebar-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-self: end;
+    padding: 4px 12px;
+    color: var(--text);
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .sidebar-menu-toggle svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  .sidebar-body {
+    display: none;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  body.sidebar-open .sidebar-body { display: flex; }
+}

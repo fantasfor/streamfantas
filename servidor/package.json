@@ -1,0 +1,17 @@
+{
+  "name": "fantasfor-overlay-api",
+  "description": "Servidor do Fantasfor Overlay no Cloudflare Workers: login com Twitch e YouTube, vínculo de contas e sessões",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "dev": "wrangler dev --port 8787 --ip 0.0.0.0",
+    "deploy": "npm test && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

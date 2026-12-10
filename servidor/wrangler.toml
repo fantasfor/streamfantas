@@ -1,0 +1,28 @@
+name = "fantasfor-overlay-api"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+# não apaga variáveis criadas no painel da Cloudflare ao publicar
+keep_vars = true
+
+[vars]
+# site publicado e servidor local de teste (tools/dev_server.py 8800)
+ALLOWED_ORIGINS = "https://fantasfor.github.io,http://localhost:8800,http://127.0.0.1:8800"
+SITE_URL = "https://fantasfor.github.io/fantasfor-overlay/"
+# teto diário de unidades da API do YouTube usadas pelo chat (a cota do projeto é 10.000; sobra folga)
+YT_DAILY_BUDGET = "4000"
+
+# Segredos: NÃO coloque aqui. Use `npx.cmd wrangler secret put NOME` (veja PASSO-A-PASSO.md):
+#   OVL_SECRET, TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, FIREBASE_SERVICE_ACCOUNT
+
+# Durable Object "Canal" (tempo real: multichat e overlays). O deploy cria sozinho; funciona no plano grátis.
+[[durable_objects.bindings]]
+name = "CANAL"
+class_name = "Canal"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Canal"]
+
+[observability]
+enabled = true

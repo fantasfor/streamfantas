@@ -1,0 +1,146 @@
+/* Widgets do overlay (editor e OBS usam o mesmo arquivo). Tamanhos em px da tela 1920x1080. */
+.ow-stage { position: relative; overflow: hidden; transform-origin: 0 0; }
+.ow-widget { position: absolute; box-sizing: border-box; overflow: hidden; line-height: 1.3; }
+.ow-widget[hidden] { display: none; }
+
+/* plataforma */
+.ow-plat { display: inline-flex; width: 1.05em; height: 1.05em; vertical-align: -0.15em; margin-right: 0.35em; flex: none; }
+.ow-plat svg { width: 100%; height: 100%; fill: currentColor; }
+.ow-plat.tw { color: #a970ff; }
+.ow-plat.yt { color: #ff0033; }
+
+/* chat */
+.ow-chat { display: flex; flex-direction: column; padding: 8px; }
+.ow-chat-list { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; height: 100%; overflow: hidden; }
+.ow-chat-list.ow-top { flex-direction: column-reverse; justify-content: flex-end; }
+.ow-msg { padding: 0.25em 0.5em; border-radius: 0.35em; word-wrap: break-word; overflow-wrap: anywhere; transition: opacity .6s ease; }
+.ow-msg.ow-highlight { box-shadow: inset 0.2em 0 0 #ffd166; }
+.ow-msg.ow-gone { opacity: 0; }
+.ow-name { font-weight: 700; margin-right: 0.4em; }
+.ow-name::after { content: ':'; color: inherit; opacity: .7; }
+.ow-events .ow-name::after { content: ''; }
+.ow-text { white-space: pre-wrap; }
+.ow-amount { display: inline-block; background: #ffd166; color: #1b1300; text-shadow: none; font-weight: 700; border-radius: 0.3em; padding: 0 0.35em; margin-right: 0.4em; font-size: .85em; }
+.ow-emote { height: 1.5em; vertical-align: -0.4em; margin: 0 0.1em; }
+.ow-badges { display: inline-flex; gap: 0.2em; margin-right: 0.35em; vertical-align: 0.1em; }
+.ow-badge { font-size: 0.55em; font-weight: 700; letter-spacing: .03em; padding: 0.1em 0.4em; border-radius: 0.3em; background: #3b3842; color: #fff; text-shadow: none; font-family: Inter, sans-serif; }
+.ow-badge.b-broadcaster { background: #e91916; }
+.ow-badge.b-moderator { background: #00ad03; }
+.ow-badge.b-vip { background: #e005b9; }
+.ow-badge.b-subscriber { background: #9146ff; }
+.ow-badge.b-member { background: #2ba640; }
+.ow-badge.b-verified { background: #606060; }
+
+/* animações */
+.ow-anim-slide { animation: ow-slide .35s ease-out both; }
+.ow-anim-fade { animation: ow-fade .4s ease-out both; }
+@keyframes ow-slide { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
+@keyframes ow-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* últimos eventos */
+.ow-events { padding: 8px; }
+.ow-events-list { display: flex; flex-direction: column; gap: 8px; }
+.ow-event { padding: 0.4em 0.6em; border-left: 0.25em solid #a970ff; border-radius: 0.3em; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+
+/* texto */
+.ow-textbox { display: flex; align-items: center; padding: 0 0.2em; }
+.ow-textinner { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* imagem */
+.ow-image img { width: 100%; height: 100%; display: block; }
+.ow-image-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border: 3px dashed rgba(255,255,255,.4); color: rgba(255,255,255,.7); font: 28px Inter, sans-serif; text-align: center; padding: 20px; box-sizing: border-box; }
+
+/* relógio */
+.ow-clock { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ow-clock-value { font-variant-numeric: tabular-nums; line-height: 1; }
+.ow-clock-label { line-height: 1.2; margin-bottom: 0.1em; }
+
+/* alertas (Fase 3) */
+.ow-alert { display: flex; align-items: center; justify-content: center; overflow: visible; }
+.ow-alert-box { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; --al-accent: #a970ff; }
+.ow-alert-box.ow-al-side { flex-direction: row; text-align: left; gap: 24px; }
+.ow-alert-img { max-width: 100%; max-height: 62%; object-fit: contain; }
+.ow-al-side .ow-alert-img { max-width: 38%; max-height: 100%; }
+.ow-alert-body { max-width: 100%; }
+.ow-alert-title { font-weight: 700; line-height: 1.1; text-shadow: 0 3px 6px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9); overflow-wrap: anywhere; }
+.ow-alert-var { color: var(--al-accent); }
+.ow-alert-msg { margin-top: 0.4em; font-family: Inter, sans-serif; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,.9); overflow-wrap: anywhere; white-space: pre-wrap; }
+.ow-alert-sample { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border: 3px dashed rgba(255,255,255,.35); color: rgba(255,255,255,.65); font: 28px Inter, sans-serif; box-sizing: border-box; }
+.ow-al-in-fade { animation: ow-fade .6s ease-out both; }
+.ow-al-in-slideDown { animation: ow-al-sd .6s cubic-bezier(.2,.9,.3,1.2) both; }
+.ow-al-in-slideUp { animation: ow-al-su .6s cubic-bezier(.2,.9,.3,1.2) both; }
+.ow-al-in-zoom { animation: ow-al-zoom .6s cubic-bezier(.2,.9,.3,1.3) both; }
+.ow-al-in-bounce { animation: ow-al-bounce .8s ease-out both; }
+.ow-al-out-fade { animation: ow-fade .6s ease-in reverse both; }
+.ow-al-out-slideUp { animation: ow-al-sd .6s ease-in reverse both; }
+.ow-al-out-slideDown { animation: ow-al-su .6s ease-in reverse both; }
+.ow-al-out-zoom { animation: ow-al-zoom .6s ease-in reverse both; }
+@keyframes ow-al-sd { from { opacity: 0; transform: translateY(-120%); } to { opacity: 1; transform: none; } }
+@keyframes ow-al-su { from { opacity: 0; transform: translateY(120%); } to { opacity: 1; transform: none; } }
+@keyframes ow-al-zoom { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes ow-al-bounce { 0% { opacity: 0; transform: scale(.3); } 50% { opacity: 1; transform: scale(1.08); } 70% { transform: scale(.95); } 100% { transform: none; } }
+
+/* meta (Fase 3) */
+.ow-goal { display: flex; flex-direction: column; justify-content: center; gap: 0.2em; overflow: visible; --goal-a: #a970ff; --goal-b: #ff4f9a; }
+.ow-goal-title { font-weight: 700; line-height: 1.1; text-shadow: 0 2px 4px rgba(0,0,0,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ow-goal-track { position: relative; flex: 1; min-height: 1.2em; max-height: 2.2em; border-radius: 0.35em; overflow: hidden; }
+.ow-goal-bar { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--goal-a), var(--goal-b)); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.ow-goal-label { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 0.8em; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+.ow-goal-end { font-size: 0.55em; opacity: .85; text-align: right; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+.ow-goal-thin .ow-goal-track { flex: none; height: 0.4em; min-height: 0; }
+.ow-goal-thin .ow-goal-label { position: absolute; inset: auto 0 100% auto; height: auto; }
+.ow-goal-pill .ow-goal-track { border-radius: 999px; }
+.ow-goal-done .ow-goal-bar { box-shadow: 0 0 18px var(--goal-b); }
+.ow-goal-party .ow-goal-track { animation: ow-goal-party 1s ease-in-out 5; }
+.ow-goal-party .ow-goal-title { animation: ow-goal-pop 1s ease-in-out 5; }
+@keyframes ow-goal-party { 0%, 100% { box-shadow: 0 0 0 rgba(255,209,102,0); } 50% { box-shadow: 0 0 28px 6px rgba(255,209,102,.9); } }
+@keyframes ow-goal-pop { 0%, 100% { transform: none; } 50% { transform: scale(1.08); color: #ffd166; } }
+.ow-goal-empty .ow-goal-title { font: 24px Inter, sans-serif; opacity: .7; }
+
+/* top de pontos (Fase 3) */
+.ow-rank { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.ow-top-title { font-weight: 700; text-shadow: 0 2px 4px rgba(0,0,0,.85); }
+.ow-top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ow-top-row { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.6em; border-radius: 0.35em; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.ow-top-pos { font-weight: 800; min-width: 1.2em; text-align: center; }
+.ow-top-plat { display: inline-flex; }
+.ow-top-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ow-top-pts { font-weight: 800; font-variant-numeric: tabular-nums; }
+.ow-top-empty { opacity: .7; font-size: .8em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ow-anim-slide, .ow-anim-fade { animation: none; }
+}
+
+/* ---- Fase 4: sorteio (DOM) e minigame (canvas) */
+.ow-gw { display: flex; align-items: center; justify-content: center; }
+.ow-gw.ow-gw-off { visibility: hidden; }
+.ow-gw-card { position: relative; width: 100%; max-height: 100%; box-sizing: border-box; padding: .7em 1em; border: 3px solid; border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; gap: .3em; text-align: center; overflow: hidden; text-shadow: 0 2px 4px rgba(0,0,0,.8); }
+.ow-gw-card:empty { display: none; }
+.ow-gw-title { font-size: 1.15em; font-weight: 800; letter-spacing: .02em; }
+.ow-gw-line { font-size: .95em; font-weight: 700; }
+.ow-gw-notes { font-size: .6em; opacity: .85; }
+.ow-gw-count { font-size: 1.5em; font-weight: 800; line-height: 1.1; }
+.ow-gw-timer { font-size: .9em; font-variant-numeric: tabular-nums; opacity: .9; }
+.ow-gw-recent { display: flex; flex-wrap: wrap; justify-content: center; gap: .3em; font-size: .55em; }
+.ow-gw-chip { display: inline-flex; align-items: center; gap: .35em; padding: .2em .6em; border-radius: 999px; background: rgba(255,255,255,.1); white-space: nowrap; animation: ow-fade-in .4s ease; }
+.ow-gw-chip .ow-plat { font-size: .9em; }
+.ow-gw-label { font-size: .7em; text-transform: uppercase; letter-spacing: .15em; opacity: .85; }
+.ow-gw-winner { display: inline-flex; align-items: center; gap: .3em; font-size: 2em; font-weight: 900; animation: ow-gw-pop .6s cubic-bezier(.2,1.6,.4,1); }
+@keyframes ow-gw-pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.ow-gw-reel { position: relative; width: 100%; overflow: hidden; padding: .4em 0; }
+.ow-gw-strip { display: flex; gap: .4em; width: max-content; will-change: transform; }
+.ow-gw-strip .ow-gw-chip { font-size: .8em; min-width: 7em; justify-content: center; padding: .5em .8em; border-radius: 10px; background: rgba(255,255,255,.12); animation: none; }
+.ow-gw-mark { position: absolute; left: calc(50% - 2px); top: 0; bottom: 0; width: 4px; border-radius: 2px; box-shadow: 0 0 12px currentColor; }
+.ow-gw-boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35em; width: 100%; font-size: .65em; }
+.ow-gw-box { display: flex; align-items: center; justify-content: center; min-height: 2.6em; border-radius: 10px; background: rgba(255,255,255,.08); border: 2px solid transparent; transition: transform .1s; overflow: hidden; }
+.ow-gw-box .ow-gw-chip { background: none; animation: none; }
+.ow-gw-box.on { background: rgba(169,112,255,.45); border-color: #ffd166; transform: scale(1.06); }
+.ow-confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ow-game { overflow: hidden; }
+.ow-game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ow-game.ow-game-off .ow-game-canvas { visibility: hidden; }
+.ow-game-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
+  font: 700 34px 'Barlow Condensed', sans-serif; color: rgba(255,255,255,.55); border: 3px dashed rgba(169,112,255,.4); }
+.ow-game-hint[hidden] { display: none; }@keyframes ow-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

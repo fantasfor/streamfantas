@@ -1,0 +1,32 @@
+/* Cores do Fantasfor Overlay: mesma base escura das wikis, com roxo Twitch no lugar do azul/ciano
+   e vermelho YouTube nos detalhes (nome do site, títulos das seções, "em breve", "ao vivo"). */
+:root{
+  --bg:#0c0a10;
+  --panel:#0e0c13;
+  --muted:#b5abc4;
+  --text:#F3EFE8;
+  --accent:#a970ff;        /* roxo Twitch claro: links, hover */
+  --accent-strong:#9146ff; /* roxo Twitch: selecionado, ativo */
+  --accent-bg:#1f1a2b;     /* fundo do selecionado */
+  --yt:#ff0033;            /* vermelho YouTube: fundos de selo */
+  --yt-soft:#ff5c7a;       /* vermelho YouTube para texto em fundo escuro */
+  --btn-bg:#19181c;
+  --btn-line:#3b3842;
+  --line:#5f5a69;
+  --ok:#39d98a;
+  --err:#ff8a93;
+  --radius:0;
+  --transition:200ms;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--text)}
+
+/* tema escuro também nos controles nativos */
+select,select option,select optgroup{background-color:var(--btn-bg);color:var(--text)}
+
+/* barra de rolagem no estilo do site */
+*{scrollbar-width:thin;scrollbar-color:#3d3947 #121015}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#121015}
+::-webkit-scrollbar-thumb{border:2px solid #121015;background:#3d3947}
+::-webkit-scrollbar-thumb:hover{background:#6a6478}

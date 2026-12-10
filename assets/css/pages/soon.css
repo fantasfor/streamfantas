@@ -1,0 +1,40 @@
+/* Páginas das seções futuras ("em breve") e texto corrido (privacidade) */
+.soon-hero {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  margin-bottom: 26px;
+}
+
+.soon-hero .home-nav-box { width: 72px; margin: 12px; }
+.soon-hero h1 { font-size: 36px; line-height: 1.1; margin: 6px 0; }
+.soon-hero p { color: #ddd6e6; font-size: 15px; line-height: 1.6; max-width: 680px; }
+
+.soon-list { display: grid; gap: 8px; padding-left: 18px; list-style: disc; color: #ddd6e6; font-size: 14.5px; line-height: 1.6; }
+.soon-list li::marker { color: var(--accent); }
+.soon-phase { margin-top: 14px; color: var(--muted); font-size: 13px; }
+
+.prose { max-width: 820px; display: grid; gap: 14px; }
+.prose h2 { font-size: 20px; margin-top: 10px; }
+.prose p, .prose li { color: #ddd6e6; font-size: 14.5px; line-height: 1.7; }
+.prose ul { padding-left: 18px; list-style: disc; display: grid; gap: 6px; }
+
+@media (max-width: 900px) {
+  .soon-hero { grid-template-columns: 1fr; gap: 6px; }
+  .soon-hero h1 { font-size: 28px; }
+}
+
+/* ---- Fase 5: ajuda (perguntas que abrem) e link "pular para o conteúdo" */
+.help-page details { border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .02); }
+.help-page details[open] { border-color: rgba(169, 112, 255, .45); }
+.help-page summary { cursor: pointer; padding: 12px 14px; font-weight: 600; color: var(--text); list-style-position: inside; }
+.help-page summary:hover { color: var(--accent); }
+.help-page details > :not(summary) { margin: 0 14px 12px; }
+.help-page ol { padding-left: 20px; list-style: decimal; display: grid; gap: 6px; }
+.help-page ol li { color: #ddd6e6; font-size: 14.5px; line-height: 1.7; }
+.help-page code { background: rgba(255, 255, 255, .08); padding: 1px 5px; border-radius: 4px; }
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 1000; padding: 10px 16px; border-radius: 8px;
+  background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; transition: top .15s; }
+.skip-link:focus { top: 12px; }
+#main-content:focus { outline: none; }

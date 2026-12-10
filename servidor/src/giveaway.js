@@ -1,0 +1,496 @@
+/**
+ * Sorteio e minigames (Fase 4), dentro do Durable Object do canal.
+ *
+ *  - Inscrições pelo chat (palavra-chave), com filtros (seguidores, subs/membros, plataforma), custo em pontos e peso.
+ *  - Semente sorteada pelo servidor ao abrir; o painel e o OBS veem só o SHA-256 dela até o sorteio (compromisso).
+ *  - Sorteio comum: drawClassic(semente, inscritos). Minigame: o servidor roda a simulação (games/logic.js) e decide;
+ *    o OBS roda a mesma simulação só para desenhar. Comandos do chat entram numa rodada futura, iguais para todos.
+ *  - Histórico com semente, lista de inscritos e comandos: dá para refazer e conferir o resultado.
+ *
+ * Storage: gw (sorteio atual), game (jogo atual), gwh:<hora> (histórico, um por sorteio).
+ * Mensagens: gw, game, gameInput, gameEnd.
+ */
+import { randomToken, sha256Hex } from './crypto.js';
+import { viewerKey, messageText } from './points.js';
+import {
+  ALGO, GAME_MODES, COMMANDS, CMD_COOLDOWN, CMD_LEAD, INTRO_MS, ROUND_MS,
+  drawClassic, preselect, reelNames, simulate, roundAt,
+} from '../../assets/js/games/logic.js';
+import { cleanGiveaway, MAX_ENTRIES, HISTORY_MAX } from '../../assets/js/games/giveaway-spec.js';
+
+const PUSH_MS = 800;
+const ANNOUNCE_MS = 7500;   // depois da animação da roleta
+const GAME_KEEP_MS = 60_000; // jogo terminado ainda vai para quem conecta
+const MAX_INPUTS = 3000;
+const CMD_WORDS = { '!atacar': 'atk', '!attack': 'atk', '!defender': 'def', '!defend': 'def', '!turbo': 'turbo' };
+
+const BOT_A = ['Lobo', 'Dragão', 'Pixel', 'Corvo', 'Raio', 'Tigre', 'Fênix', 'Ninja', 'Viking', 'Mago', 'Pirata', 'Robô', 'Cometa', 'Golem', 'Falcão', 'Samurai'];
+const BOT_B = ['Roxo', 'Veloz', 'Feroz', 'Sombrio', 'Dourado', 'Rubro', 'Gelado', 'Brabo', 'Zen', 'Turbo', 'Lunar', 'Solar'];
+
+const fill = (s, vars) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+const lower = (s) => String(s || '').toLowerCase();
+
+export class Giveaways {
+  constructor(core) {
+    this.core = core;
+    this.gw = undefined;
+    this.game = undefined;
+    this.lastPush = 0;
+    this.pushTimer = null;
+    this.follows = new Map();
+  }
+
+  get storage() { return this.core.ctx.storage; }
+  now() { return this.core.now(); }
+
+  async load() {
+    if (this.gw === undefined) this.gw = (await this.storage.get('gw')) || null;
+    if (this.game === undefined) this.game = (await this.storage.get('game')) || null;
+  }
+
+  async saveGw() { await this.storage.put('gw', this.gw); }
+  async saveGame() { await this.storage.put('game', this.game); }
+
+  // -------------------------------------------------------------- o que cada um vê
+  publicGw() {
+    const g = this.gw;
+    if (!g) return null;
+    const last = g.winners[g.winners.length - 1];
+    return {
+      id: g.id, status: g.status, title: g.opts.title, keyword: g.opts.keyword, mode: g.opts.mode, style: g.opts.style,
+      cost: g.opts.cost, onlyFollowers: g.opts.onlyFollowers, onlySubs: g.opts.onlySubs, platforms: g.opts.platforms,
+      chatCommands: g.opts.chatCommands, count: g.entries.length,
+      recent: g.entries.slice(-14).map((e) => ({ n: e.n, p: e.p })),
+      endsAt: g.endsAt || 0, seedHash: g.seedHash, seed: g.revealed ? g.seed : '',
+      winner: last ? { n: last.n, p: last.p, drawNo: last.drawNo } : null,
+      winners: g.winners.length, draw: g.draw || null, test: Boolean(g.test),
+    };
+  }
+
+  ownerGw() {
+    const pub = this.publicGw();
+    if (!pub) return null;
+    return {
+      ...pub, opts: this.gw.opts, warn: this.gw.warn || '',
+      entries: this.gw.entries.map((e) => ({ k: e.k, n: e.n, p: e.p, w: e.w, bot: Boolean(e.bot), paid: e.paid || 0 })),
+      winnersList: this.gw.winners.map((w) => ({ n: w.n, p: w.p, drawNo: w.drawNo, mode: w.mode, at: w.at })),
+    };
+  }
+
+  publicGame() {
+    const g = this.game;
+    if (!g) return null;
+    return {
+      id: g.id, gwId: g.gwId || '', mode: g.mode, seed: g.seed, title: g.title, test: Boolean(g.test),
+      players: g.players.map((p) => ({ n: p.n, p: p.p, w: p.w })), inputs: g.inputs, startAt: g.startAt,
+      status: g.status, result: g.result || null, chatCommands: g.chatCommands !== false,
+    };
+  }
+
+  pushGw(force = false) {
+    const send = () => {
+      this.pushTimer = null;
+      this.lastPush = this.now();
+      this.core.broadcast({ t: 'gw', gw: this.publicGw() });
+    };
+    const wait = PUSH_MS - (this.now() - this.lastPush);
+    if (force || wait <= 0) {
+      if (this.pushTimer) clearTimeout(this.pushTimer);
+      send();
+    } else if (!this.pushTimer) {
+      this.pushTimer = setTimeout(send, wait);
+    }
+  }
+
+  pushGame() {
+    this.core.broadcast({ t: 'game', game: this.publicGame(), now: this.now() });
+  }
+
+  /** O que vai para quem acabou de conectar. */
+  async onConnect(ws) {
+    await this.load();
+    if (this.gw) this.core.send(ws, { t: 'gw', gw: this.publicGw() });
+    const g = this.game;
+    if (g && (g.status === 'running' || this.now() - (g.endedAt || 0) < GAME_KEEP_MS)) {
+      this.core.send(ws, { t: 'game', game: this.publicGame(), now: this.now() });
+    }
+  }
+
+  async announce(text) {
+    if (!text) return;
+    await this.core.reply('twitch', text);
+    await this.core.reply('youtube', text);
+  }
+
+  // -------------------------------------------------------------- abrir, fechar, cancelar
+  async open(raw) {
+    await this.load();
+    if (this.gw && ['open', 'closed', 'game'].includes(this.gw.status)) return { ok: false, error: 'busy' };
+    if (this.game && this.game.status === 'running') return { ok: false, error: 'game_running' };
+    const opts = cleanGiveaway(raw);
+    const seed = randomToken(16);
+    const now = this.now();
+    this.gw = {
+      id: randomToken(6), status: 'open', opts, seed, seedHash: await sha256Hex(seed), revealed: false,
+      createdAt: now, endsAt: opts.duration ? now + opts.duration * 60_000 : 0, entries: [], winners: [], draw: null, test: false, warn: '',
+    };
+    await this.saveGw();
+    if (this.gw.endsAt) await this.core.schedule('gwClose', this.gw.endsAt);
+    this.pushGw(true);
+    if (opts.announce) {
+      const pts = (await this.core.getConfig()).points.name;
+      await this.announce(`${opts.title}: digite ${opts.keyword} no chat para participar!${opts.cost ? ` (custa ${opts.cost} ${pts})` : ''}`);
+    }
+    return { ok: true, gw: this.ownerGw() };
+  }
+
+  async close() {
+    await this.load();
+    if (!this.gw || this.gw.status !== 'open') return { ok: false, error: 'not_open' };
+    this.gw.status = 'closed';
+    this.gw.closedAt = this.now();
+    await this.saveGw();
+    await this.core.unschedule('gwClose');
+    this.pushGw(true);
+    if (this.gw.opts.announce && !this.gw.test) await this.announce(`Inscrições encerradas: ${this.gw.entries.length} participante(s).`);
+    return { ok: true, gw: this.ownerGw() };
+  }
+
+  async refund(entries) {
+    const paid = entries.filter((e) => e.paid > 0 && !e.bot);
+    if (!paid.length) return;
+    await this.core.points.load();
+    for (const e of paid) {
+      const r = this.core.points.resolve(e.k);
+      if (r) {
+        r.pts += e.paid;
+        this.core.points.mark(r);
+      }
+    }
+    await this.core.points.save();
+    await this.core.ensureTick();
+  }
+
+  /** onlyGame: só o jogo de teste (página Minigames), sem mexer no sorteio aberto. */
+  async cancel(onlyGame = false) {
+    await this.load();
+    let changed = false;
+    if (this.game && this.game.status === 'running') {
+      this.game.status = 'cancelled';
+      this.game.endedAt = this.now();
+      await this.saveGame();
+      await this.core.unschedule('game');
+      this.core.broadcast({ t: 'gameEnd', id: this.game.id, cancelled: true });
+      changed = true;
+    }
+    if (!onlyGame && this.gw && ['open', 'closed', 'game'].includes(this.gw.status)) {
+      if (!this.gw.test && !this.gw.winners.length) await this.refund(this.gw.entries);
+      this.gw.status = 'cancelled';
+      await this.saveGw();
+      await this.core.unschedule('gwClose');
+      await this.core.unschedule('gwAnnounce');
+      this.pushGw(true);
+      changed = true;
+    }
+    return changed ? { ok: true, gw: this.ownerGw() } : { ok: false, error: 'nothing_running' };
+  }
+
+  /** Limpa o sorteio terminado (o histórico continua). */
+  async reset() {
+    await this.load();
+    if (this.gw && ['open', 'closed', 'game'].includes(this.gw.status)) return { ok: false, error: 'busy' };
+    this.gw = null;
+    await this.storage.delete('gw');
+    this.core.broadcast({ t: 'gw', gw: null });
+    return { ok: true, gw: null };
+  }
+
+  // -------------------------------------------------------------- inscrições
+  async isFollower(userId) {
+    if (this.follows.has(userId)) return this.follows.get(userId);
+    const uid = await this.core.uid();
+    const r = this.core.deps.twitchFollows && uid ? await this.core.deps.twitchFollows(uid, userId).catch(() => null) : null;
+    if (r !== null) this.follows.set(userId, r);
+    return r;
+  }
+
+  /** Mensagem de chat: entrada no sorteio ou comando do minigame. */
+  async onChat(e, cfg) {
+    await this.load();
+    const text = lower(messageText(e));
+    if (!text) return;
+    const word = text.split(/\s+/)[0];
+    if (this.gw && this.gw.status === 'open' && word === this.gw.opts.keyword) await this.enter(e, cfg);
+    if (this.game && this.game.status === 'running' && CMD_WORDS[word]) await this.chatCommand(e, CMD_WORDS[word]);
+  }
+
+  async enter(e, cfg) {
+    const g = this.gw;
+    const o = g.opts;
+    const k = viewerKey(e);
+    if (!k || e.blocked) return false;
+    if (o.platforms !== 'both' && o.platforms !== e.platform) return false;
+    if (g.entries.length >= MAX_ENTRIES || g.entries.some((x) => x.k === k)) return false;
+    const badges = (e.user && e.user.badges) || [];
+    const isSub = badges.includes('subscriber') || badges.includes('broadcaster');
+    const isMember = badges.includes('member') || (e.platform === 'youtube' && badges.includes('broadcaster'));
+    if (o.onlySubs && !isSub && !isMember) return false;
+    if (o.onlyFollowers && e.platform === 'twitch' && !badges.includes('broadcaster')) {
+      const f = await this.isFollower(e.user.id);
+      if (f === null && !g.warn) {
+        g.warn = 'follow_check_failed';
+        await this.saveGw();
+        this.core.pushStatus();
+      }
+      if (f !== true) return false;
+    }
+    let paid = 0;
+    if (o.cost > 0) {
+      if (!cfg.points.enabled) return false;
+      await this.core.points.load();
+      const r = this.core.points.resolve(k);
+      if (!r || r.pts < o.cost) return false;
+      this.core.points.add(r.k, -o.cost);
+      paid = o.cost;
+      await this.core.ensureTick();
+      this.core.pushTop();
+    }
+    let w = 1;
+    if (badges.includes('subscriber')) w = Math.max(w, o.subWeight);
+    if (badges.includes('member')) w = Math.max(w, o.memberWeight);
+    g.entries.push({ k, n: e.user.name, p: e.platform, w, at: this.now(), paid });
+    await this.saveGw();
+    this.pushGw();
+    return true;
+  }
+
+  /** Painel: tira alguém da lista (devolve os pontos). */
+  async remove(k) {
+    await this.load();
+    if (!this.gw || !['open', 'closed'].includes(this.gw.status)) return { ok: false, error: 'not_open' };
+    const i = this.gw.entries.findIndex((x) => x.k === k);
+    if (i < 0) return { ok: false, error: 'not_found' };
+    const [e] = this.gw.entries.splice(i, 1);
+    await this.refund([e]);
+    await this.saveGw();
+    this.pushGw(true);
+    return { ok: true, gw: this.ownerGw() };
+  }
+
+  /** Bots para testar (o sorteio vira "teste": não anuncia no chat nem cobra pontos). */
+  makeBots(n, startAt = 0, opts = {}) {
+    const out = [];
+    for (let i = 0; i < n; i += 1) {
+      const num = startAt + i + 1;
+      const name = `${BOT_A[num % BOT_A.length]}${BOT_B[Math.floor(num / BOT_A.length) % BOT_B.length]}${num}`;
+      const p = num % 3 === 0 ? 'youtube' : 'twitch';
+      const extra = Math.random() < 0.2 ? (p === 'twitch' ? opts.subWeight || 1 : opts.memberWeight || 1) : 1;
+      out.push({ k: `bot:${num}`, n: name, p, w: extra, at: this.now(), paid: 0, bot: true });
+    }
+    return out;
+  }
+
+  async addBots(n) {
+    await this.load();
+    if (!this.gw || this.gw.status !== 'open') return { ok: false, error: 'not_open' };
+    const count = Math.max(1, Math.min(200, Math.floor(Number(n) || 10)));
+    const already = this.gw.entries.filter((e) => e.bot).length;
+    const room = MAX_ENTRIES - this.gw.entries.length;
+    this.gw.entries.push(...this.makeBots(Math.min(count, room), already, this.gw.opts));
+    this.gw.test = true;
+    await this.saveGw();
+    this.pushGw(true);
+    return { ok: true, gw: this.ownerGw() };
+  }
+
+  // -------------------------------------------------------------- sortear
+  eligible() {
+    const won = new Set(this.gw.winners.map((w) => w.k));
+    return this.gw.entries.filter((e) => !won.has(e.k));
+  }
+
+  async draw() {
+    await this.load();
+    const g = this.gw;
+    if (!g || !['open', 'closed', 'done'].includes(g.status)) return { ok: false, error: 'not_ready' };
+    if (this.game && this.game.status === 'running') return { ok: false, error: 'game_running' };
+    if (g.status === 'open') {
+      g.status = 'closed';
+      await this.core.unschedule('gwClose');
+    }
+    const list = this.eligible();
+    const mode = g.opts.mode;
+    const drawNo = g.winners.length;
+    const seed = `${g.seed}:${drawNo}`;
+    const now = this.now();
+    if (mode === 'classic') {
+      if (!list.length) return { ok: false, error: 'no_entries' };
+      const idx = drawClassic(seed, list);
+      const win = list[idx];
+      g.revealed = true;
+      g.status = 'done';
+      g.winners.push({ k: win.k, n: win.n, p: win.p, at: now, drawNo, mode });
+      g.draw = {
+        at: now, drawNo, style: g.opts.style, winner: { n: win.n, p: win.p },
+        reel: reelNames(seed, list, win).map((e) => ({ n: e.n, p: e.p })),
+      };
+      await this.saveGw();
+      await this.record({ mode, seed, entries: list, winnerIdx: idx, winner: win });
+      this.pushGw(true);
+      if (g.opts.announce && !g.test) {
+        g.pending = fill(g.opts.winnerMsg, { nome: win.n, premio: g.opts.title });
+        await this.saveGw();
+        await this.core.schedule('gwAnnounce', now + ANNOUNCE_MS);
+      }
+      return { ok: true, gw: this.ownerGw() };
+    }
+    if (list.length < 2) return { ok: false, error: 'need_two' };
+    const pick = preselect(seed, list);
+    g.revealed = true;
+    g.status = 'game';
+    g.draw = null;
+    await this.saveGw();
+    await this.startGame({
+      mode, seed, title: g.opts.title, test: g.test, gwId: g.id, drawNo, chatCommands: g.opts.chatCommands,
+      players: pick.map((i) => list[i]), entries: list, picked: pick,
+    });
+    this.pushGw(true);
+    return { ok: true, gw: this.ownerGw() };
+  }
+
+  async sendAnnounce() {
+    await this.load();
+    if (!this.gw || !this.gw.pending) return;
+    const text = this.gw.pending;
+    this.gw.pending = '';
+    await this.saveGw();
+    await this.announce(text);
+  }
+
+  // -------------------------------------------------------------- minigame
+  async startGame({ mode, seed, title, test, gwId = '', drawNo = 0, chatCommands = true, players, entries = null, picked = null }) {
+    const now = this.now();
+    this.game = {
+      id: randomToken(6), gwId, drawNo, mode, seed, title, test: Boolean(test), chatCommands,
+      players: players.map((e) => ({ k: e.k, n: e.n, p: e.p, w: e.w || 1 })),
+      inputs: [], used: {}, startAt: now + INTRO_MS, status: 'running', rounds: 0,
+      audit: entries ? { entries: entries.map((e) => [e.n, e.p, e.w || 1]), picked } : null,
+    };
+    await this.planEnd();
+    this.pushGame();
+  }
+
+  /** Roda a simulação (sem desenho) para saber quando o jogo termina e marca o alarme. */
+  async planEnd() {
+    const res = simulate(this.game, { lite: true });
+    this.game.rounds = res.rounds;
+    this.game.endAt = this.game.startAt + res.rounds * res.roundMs;
+    await this.saveGame();
+    await this.core.schedule('game', this.game.endAt + 300);
+    return res;
+  }
+
+  async chatCommand(e, c) {
+    const g = this.game;
+    if (!g.chatCommands || !COMMANDS[g.mode].includes(c)) return false;
+    const k = viewerKey(e);
+    const i = k ? g.players.findIndex((p) => p.k === k) : -1;
+    if (i < 0) return false;
+    return this.addInput(i, c);
+  }
+
+  async addInput(i, c) {
+    const g = this.game;
+    if (!g || g.status !== 'running' || g.inputs.length >= MAX_INPUTS) return false;
+    const r = Math.max(1, roundAt(g, this.now())) + CMD_LEAD[g.mode];
+    if (r > g.rounds) return false; // o jogo já estará decidido
+    const last = g.used[i];
+    if (last && r - last < CMD_COOLDOWN[g.mode]) return false;
+    g.used[i] = r;
+    const input = { r, i, c };
+    g.inputs.push(input);
+    await this.saveGame();
+    this.core.broadcast({ t: 'gameInput', id: g.id, input });
+    return true;
+  }
+
+  /** Botão de teste: um participante qualquer manda um comando. */
+  async testInput() {
+    await this.load();
+    const g = this.game;
+    if (!g || g.status !== 'running') return { ok: false, error: 'no_game' };
+    const cmds = COMMANDS[g.mode];
+    if (!cmds.length) return { ok: false, error: 'no_commands' };
+    for (let t = 0; t < 20; t += 1) {
+      const ok = await this.addInput(Math.floor(Math.random() * g.players.length), cmds[Math.floor(Math.random() * cmds.length)]);
+      if (ok) return { ok: true };
+    }
+    return { ok: false, error: 'cooldown' };
+  }
+
+  async testGame(mode, bots) {
+    await this.load();
+    if (!GAME_MODES.includes(mode)) return { ok: false, error: 'bad_mode' };
+    if (this.game && this.game.status === 'running') return { ok: false, error: 'game_running' };
+    if (this.gw && this.gw.status === 'game') return { ok: false, error: 'busy' };
+    const n = Math.max(2, Math.min(200, Math.floor(Number(bots) || 10)));
+    await this.startGame({ mode, seed: randomToken(16), title: 'Teste com bots', test: true, players: this.makeBots(n) });
+    return { ok: true, game: this.publicGame() };
+  }
+
+  /** Alarme do fim do jogo: confere (os comandos podem ter mudado o final) e encerra. */
+  async onGameAlarm() {
+    await this.load();
+    const g = this.game;
+    if (!g || g.status !== 'running') return;
+    const res = await this.planEnd();
+    if (this.now() + 50 < g.endAt) return;
+    await this.core.unschedule('game');
+    const win = g.players[res.winner];
+    g.status = 'done';
+    g.endedAt = this.now();
+    g.result = { winner: res.winner, n: win.n, p: win.p, top: res.placements.slice(0, 10) };
+    await this.saveGame();
+    this.core.broadcast({ t: 'gameEnd', id: g.id, result: g.result });
+    const gw = this.gw;
+    if (gw && gw.id === g.gwId && gw.status === 'game') {
+      gw.status = 'done';
+      gw.winners.push({ k: win.k, n: win.n, p: win.p, at: this.now(), drawNo: g.drawNo, mode: g.mode });
+      await this.saveGw();
+      await this.record({ mode: g.mode, seed: g.seed, entries: g.audit ? g.audit.entries : [], picked: g.audit && g.audit.picked, inputs: g.inputs, winnerIdx: res.winner, winner: win, rounds: res.rounds });
+      this.pushGw(true);
+      if (gw.opts.announce && !gw.test) await this.announce(fill(gw.opts.winnerMsg, { nome: win.n, premio: gw.opts.title }));
+    }
+  }
+
+  // -------------------------------------------------------------- histórico (para conferir)
+  async record({ mode, seed, entries, picked = null, inputs = [], winnerIdx, winner, rounds = 0 }) {
+    const g = this.gw;
+    const at = this.now();
+    const rec = {
+      id: `${at}-${g.winners.length}`, at, algo: ALGO, title: g.opts.title, mode, seed, seedHash: g.seedHash,
+      count: entries.length, test: Boolean(g.test), winner: { n: winner.n, p: winner.p }, winnerIdx, rounds,
+      entries: entries.map((e) => (Array.isArray(e) ? e : [e.n, e.p, e.w || 1])), picked, inputs,
+    };
+    await this.storage.put(`gwh:${String(at).padStart(15, '0')}`, rec);
+    const all = await this.storage.list({ prefix: 'gwh:' });
+    const keys = [...all.keys()].sort();
+    for (const key of keys.slice(0, Math.max(0, keys.length - HISTORY_MAX))) await this.storage.delete(key);
+  }
+
+  async history() {
+    const all = await this.storage.list({ prefix: 'gwh:' });
+    return [...all.values()].sort((a, b) => b.at - a.at)
+      .map((r) => ({ id: r.id, at: r.at, title: r.title, mode: r.mode, count: r.count, test: r.test, winner: r.winner, seedHash: r.seedHash }));
+  }
+
+  async historyItem(id) {
+    const all = await this.storage.list({ prefix: 'gwh:' });
+    return [...all.values()].find((r) => r.id === id) || null;
+  }
+
+  async view() {
+    await this.load();
+    return { ok: true, gw: this.ownerGw(), game: this.publicGame(), history: await this.history(), now: this.now(), roundMs: ROUND_MS };
+  }
+}

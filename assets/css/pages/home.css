@@ -1,0 +1,195 @@
+/* Página inicial: mesmo desenho das wikis (título grande, caixa à direita, quadrados girados, notas) */
+.home-top {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 28px;
+  align-items: start;
+}
+
+.home-intro h1 {
+  margin: 0;
+  font-size: 50px;
+  line-height: 1.05;
+  color: #f5f2ea;
+  letter-spacing: 0.8px;
+}
+
+.home-intro .home-intro-accent {
+  font-size: 34px;
+  line-height: 1.15;
+  background: linear-gradient(90deg, #a970ff 0%, #a970ff 55%, #ff3355 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.home-intro-subtitle {
+  margin-top: 14px;
+  max-width: 680px;
+  color: #f2eef7;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.home-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.home-platforms .tag.tw { border-color: rgba(145, 70, 255, 0.6); color: #c9a8ff; }
+.home-platforms .tag.yt { border-color: rgba(255, 0, 51, 0.55); color: var(--yt-soft); }
+
+/* caixa "Comece agora" (no lugar do "Apoie" das wikis) */
+.home-start {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: var(--btn-bg);
+  box-shadow: 0 0 22px rgba(145, 70, 255, 0.12);
+}
+
+.home-start h2 { font-size: 17px; margin: 0; }
+.home-start p { margin: 0; color: #ddd6e6; font-size: 13.5px; line-height: 1.5; }
+
+/* quadrados girados (atalhos para as seções) */
+.home-quick-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 30px 12px;
+  justify-items: center;
+  margin-top: 64px;
+}
+
+.home-nav-square {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  align-content: start;
+  width: 112px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.home-nav-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 70px;
+  aspect-ratio: 1 / 1;
+  padding: 14px;
+  background: var(--btn-bg);
+  border: 2px solid var(--line);
+  transform: rotate(45deg);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.home-nav-box::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transform: scale(0.9);
+  pointer-events: none;
+}
+
+.home-nav-icon {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-45deg);
+  fill: none;
+  stroke: #d8ccef;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-nav-square:hover .home-nav-box,
+.home-nav-square:focus-visible .home-nav-box {
+  background: #221f28;
+  border-color: var(--accent);
+}
+
+.home-nav-square:focus-visible { outline: none; }
+.home-nav-square:hover .home-nav-icon { stroke: #fff; }
+
+.home-nav-text {
+  font-family: Spectral, serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.home-nav-square .soon-badge { margin-top: -10px; }
+
+/* como funciona */
+.home-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 56px;
+}
+
+.home-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 10px;
+  border: 1px solid var(--accent-strong);
+  color: var(--accent);
+  font-family: Cinzel, serif;
+  font-weight: 700;
+  transform: rotate(45deg);
+}
+
+.home-step-num span { transform: rotate(-45deg); }
+.home-steps h3 { font-size: 16px; margin-bottom: 6px; }
+
+/* notas de atualização (mesmo formato das wikis) */
+.home-updates { margin-top: 40px; display: grid; gap: 16px; }
+.home-updates > h2 { font-size: 20px; }
+
+.home-update-card { display: grid; gap: 14px; }
+.home-update-card h3 { font-size: 16px; }
+.home-update-version { display: grid; gap: 8px; }
+.home-update-head { font-size: 19px; font-weight: 700; color: #f5f2ea; }
+.home-update-kind { margin-top: 6px; color: #f5f2ea; font-size: 15px; font-weight: 700; font-family: Inter, sans-serif; }
+
+.home-update-card ul {
+  padding-left: 18px;
+  list-style: disc;
+  color: #ddd6e6;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.home-update-card li { margin-bottom: 6px; }
+.home-update-card li::marker { color: var(--accent); }
+
+.home-update-more > summary {
+  display: inline-block;
+  padding: 6px 12px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+}
+
+.home-update-more > summary::-webkit-details-marker { display: none; }
+.home-update-more[open] .more-on, .home-update-more:not([open]) .more-off { display: none; }
+.home-update-more > div { margin-top: 14px; display: grid; gap: 18px; }
+
+@media (max-width: 900px) {
+  .home-top { grid-template-columns: 1fr; }
+  .home-intro h1 { font-size: 36px; }
+  .home-intro .home-intro-accent { font-size: 28px; }
+  .home-quick-nav { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); margin-top: 40px; gap: 26px 6px; }
+  .home-nav-square { width: 96px; }
+  .home-nav-box { width: 58px; padding: 11px; }
+  .home-steps { grid-template-columns: 1fr; margin-top: 40px; }
+}

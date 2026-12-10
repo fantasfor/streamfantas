@@ -1,0 +1,274 @@
+// Configurações do canal (Fase 3): alertas, metas, pontos e moderação.
+// UMA fonte para as páginas do painel (formulários), para o OBS (alertas) e para o servidor
+// (servidor/src/realtime.js valida tudo com sanitizeSettings antes de gravar).
+// Não use nada do navegador aqui.
+import { cleanProp } from './schema.js';
+
+export const ALERT_TYPES = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
+// de onde vem cada alerta (para o painel mostrar o ícone certo)
+export const ALERT_PLATFORM = {
+  follow: 'twitch', sub: 'twitch', gift: 'both', bits: 'twitch', raid: 'twitch',
+  superchat: 'youtube', supersticker: 'youtube', member: 'youtube', milestone: 'youtube', redeem: 'both',
+};
+// tipos que têm mensagem do espectador (podem ter leitura em voz)
+export const ALERT_HAS_MESSAGE = ['sub', 'bits', 'superchat', 'supersticker', 'milestone'];
+
+export const GOAL_TYPES = ['follow', 'sub', 'bits', 'superchat', 'member', 'manual'];
+export const MAX_GOALS = 20;
+export const MAX_STORE = 30;
+export const MAX_VARIATIONS = 5;
+
+const ID_RE = /^[A-Za-z0-9_-]{4,24}$/;
+
+const DEFAULT_TEXT = {
+  follow: '{nome} começou a seguir!',
+  sub: '{nome} se inscreveu! ({meses} meses, tier {tier})',
+  gift: '{nome} deu {quantidade} sub(s) de presente!',
+  bits: '{nome} mandou {valor}!',
+  raid: '{nome} chegou com uma raid de {quantidade}!',
+  superchat: '{nome} mandou um Super Chat de {valor}!',
+  supersticker: '{nome} mandou um Super Sticker de {valor}!',
+  member: '{nome} virou membro!',
+  milestone: '{nome} é membro há {meses} meses!',
+  redeem: '{nome} resgatou {item}!',
+};
+
+// palavrões comuns (o streamer edita a lista na página Moderação); comparação por palavra inteira
+export const DEFAULT_BANNED = [
+  'porra', 'caralho', 'merda', 'puta', 'puto', 'fdp', 'buceta', 'cacete', 'arrombado', 'viado', 'vsf', 'vtnc', 'pqp',
+  'fuck', 'fucking', 'shit', 'bitch', 'cunt', 'nigger', 'faggot',
+];
+
+const num = (def, min, max, step = 1) => ({ type: 'number', def, min, max, step });
+const bool = (def) => ({ type: 'bool', def });
+
+export const ALERT_SPEC = {
+  enabled: bool(true),
+  text: { type: 'text', max: 200, def: '' },
+  showMessage: bool(true),
+  image: { type: 'url', max: 600, def: '' },
+  sound: { type: 'url', max: 600, def: '' },
+  volume: num(70, 0, 100, 5),
+  duration: num(6, 2, 30),
+  animIn: { type: 'select', options: ['fade', 'slideDown', 'slideUp', 'zoom', 'bounce', 'none'], def: 'zoom' },
+  animOut: { type: 'select', options: ['fade', 'slideUp', 'slideDown', 'zoom', 'none'], def: 'fade' },
+  font: { type: 'font', def: 'Lilita One' },
+  fontSize: num(48, 16, 120),
+  textColor: { type: 'color', def: '#ffffff' },
+  accentColor: { type: 'color', def: '#a970ff' },
+  tts: bool(false),
+};
+
+// variação por valor: vale a partir de "min" (bits, valor do Super Chat, quantidade de presentes, viewers da raid, meses)
+// campos vazios usam os do alerta normal
+export const VARIATION_SPEC = {
+  min: num(1000, 1, 100000000),
+  text: { type: 'text', max: 200, def: '' },
+  image: { type: 'url', max: 600, def: '' },
+  sound: { type: 'url', max: 600, def: '' },
+  accentColor: { type: 'color', def: '#ffd166' },
+};
+
+export const ALERTS_GLOBAL_SPEC = {
+  gap: num(2, 0, 30),
+  ttsEnabled: bool(false),
+  ttsLang: { type: 'select', options: ['pt-BR', 'en-US', 'es-ES'], def: 'pt-BR' },
+  ttsVolume: num(80, 0, 100, 5),
+  ttsMaxChars: num(150, 20, 300),
+  ttsMinValue: num(0, 0, 100000000),
+};
+
+export const GOAL_SPEC = {
+  title: { type: 'text', max: 60, def: 'Meta' },
+  type: { type: 'select', options: GOAL_TYPES, def: 'follow' },
+  target: num(100, 1, 1000000000),
+  start: num(0, 0, 1000000000),
+  endsAt: { type: 'datetime', def: '' },
+  endsAtTs: num(0, 0, 4102444800000), // a mesma data em milissegundos (o navegador calcula com o fuso do streamer)
+  sound: { type: 'url', max: 600, def: '' },
+};
+
+export const POINTS_SPEC = {
+  enabled: bool(true),
+  name: { type: 'text', max: 24, def: 'pontos' },
+  perMinute: num(2, 0, 1000),
+  perMessage: num(1, 0, 1000),
+  messageCooldown: num(60, 0, 3600),
+  follow: num(50, 0, 1000000),
+  sub: num(300, 0, 1000000),
+  member: num(300, 0, 1000000),
+  bitsPer100: num(10, 0, 100000),
+  superchatPerUnit: num(10, 0, 100000),
+  cmdPontos: bool(true),
+  cmdTop: bool(true),
+  cmdDar: bool(false),
+  cmdLoja: bool(true),
+  allowUnite: bool(true),
+  replyYouTube: bool(false),
+};
+
+export const STORE_ITEM_SPEC = {
+  enabled: bool(true),
+  name: { type: 'text', max: 40, def: 'Recompensa' },
+  cost: num(100, 1, 1000000000),
+  action: { type: 'select', options: ['sound', 'alert', 'message'], def: 'alert' },
+  sound: { type: 'url', max: 600, def: '' },
+  text: { type: 'text', max: 200, def: '' },
+  cooldown: num(30, 0, 3600),
+};
+
+export const MOD_SPEC = {
+  bannedWords: { type: 'list', max: 300, def: DEFAULT_BANNED },
+  blockedUsers: { type: 'list', max: 500, def: [] },
+  hideBlockedChat: bool(true),
+  censorChat: bool(false),
+};
+
+// ------------------------------------------------------------------ limpeza
+function cleanList(v, max) {
+  const arr = Array.isArray(v) ? v : String(v || '').split(/[\n,]/);
+  const out = [];
+  for (const raw of arr) {
+    const s = String(raw || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().toLowerCase().replace(/^@/, '').slice(0, 40);
+    if (s && !out.includes(s)) out.push(s);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function cleanBySpec(spec, raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  for (const [k, s] of Object.entries(spec)) {
+    out[k] = s.type === 'list' ? cleanList(src[k] === undefined ? s.def : src[k], s.max) : cleanProp(s, src[k]);
+  }
+  return out;
+}
+
+const cleanId = (v, fallback) => (ID_RE.test(String(v)) ? String(v) : fallback);
+
+export function defaultAlert(type) {
+  return { ...cleanBySpec(ALERT_SPEC, {}), text: DEFAULT_TEXT[type], tts: false, variations: [] };
+}
+
+function cleanAlerts(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const types = {};
+  for (const type of ALERT_TYPES) {
+    const r = src.types && src.types[type];
+    const base = cleanBySpec(ALERT_SPEC, { ...defaultAlert(type), ...(r || {}) });
+    if (!base.text) base.text = DEFAULT_TEXT[type];
+    const vars = Array.isArray(r && r.variations) ? r.variations.slice(0, MAX_VARIATIONS) : [];
+    base.variations = vars.map((v) => cleanBySpec(VARIATION_SPEC, v)).sort((a, b) => a.min - b.min);
+    types[type] = base;
+  }
+  return { global: cleanBySpec(ALERTS_GLOBAL_SPEC, src.global), types };
+}
+
+function cleanGoals(raw) {
+  const seen = new Set();
+  const out = [];
+  for (const [i, g] of (Array.isArray(raw) ? raw.slice(0, MAX_GOALS) : []).entries()) {
+    const id = cleanId(g && g.id, `goal${i + 1}`);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, ...cleanBySpec(GOAL_SPEC, g) });
+  }
+  return out;
+}
+
+function cleanPoints(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const seen = new Set();
+  const store = [];
+  for (const [i, it] of (Array.isArray(src.store) ? src.store.slice(0, MAX_STORE) : []).entries()) {
+    const id = cleanId(it && it.id, `item${i + 1}`);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    store.push({ id, ...cleanBySpec(STORE_ITEM_SPEC, it) });
+  }
+  const out = cleanBySpec(POINTS_SPEC, src);
+  out.name = out.name.trim() || 'pontos';
+  return { ...out, store };
+}
+
+export const SETTINGS_PARTS = ['alerts', 'goals', 'points', 'moderation'];
+
+export function sanitizePart(part, raw) {
+  switch (part) {
+    case 'alerts': return cleanAlerts(raw);
+    case 'goals': return cleanGoals(raw);
+    case 'points': return cleanPoints(raw);
+    case 'moderation': return cleanBySpec(MOD_SPEC, raw);
+    default: return null;
+  }
+}
+
+export function sanitizeSettings(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return Object.fromEntries(SETTINGS_PARTS.map((p) => [p, sanitizePart(p, src[p])]));
+}
+
+// ------------------------------------------------------------------ uso comum (servidor e OBS)
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const reCache = new Map();
+
+/** Troca palavras proibidas (palavra inteira, sem diferença de maiúsculas) por ***. */
+export function censor(text, words) {
+  if (!text || !words || !words.length) return text || '';
+  const key = words.join('\n');
+  let re = reCache.get(key);
+  if (!re) {
+    re = new RegExp(`(^|[^\\p{L}\\p{N}])(${words.map(escapeRe).join('|')})(?=$|[^\\p{L}\\p{N}])`, 'giu');
+    if (reCache.size > 20) reCache.clear();
+    reCache.set(key, re);
+  }
+  return String(text).replace(re, (_, pre) => `${pre}***`);
+}
+
+export function hasBanned(text, words) {
+  return censor(text, words) !== String(text || '');
+}
+
+/** Alerta a usar para um valor: a maior variação com min <= valor, por cima do alerta normal. */
+export function pickVariation(cfg, value) {
+  let chosen = null;
+  for (const v of cfg.variations || []) if (Number(value) >= v.min) chosen = v;
+  if (!chosen) return cfg;
+  return {
+    ...cfg,
+    text: chosen.text || cfg.text,
+    image: chosen.image || cfg.image,
+    sound: chosen.sound || cfg.sound,
+    accentColor: chosen.accentColor || cfg.accentColor,
+    variation: chosen.min,
+  };
+}
+
+/** Variáveis do texto do alerta a partir do evento. */
+export function alertVars(e) {
+  return {
+    nome: (e.user && e.user.name) || '?',
+    valor: e.amount || (e.value != null ? String(e.value) : ''),
+    mensagem: e.text || '',
+    meses: e.months != null ? String(e.months) : '1',
+    tier: e.tier || '1',
+    quantidade: e.count != null ? String(e.count) : (e.value != null ? String(e.value) : '1'),
+    item: e.item || '',
+  };
+}
+
+/** Texto em pedaços: [{ t: 'text'|'var', k, v }] (o OBS destaca as variáveis com a cor de destaque). */
+export function fillTemplate(template, vars) {
+  const parts = [];
+  const re = /\{(nome|valor|mensagem|meses|tier|quantidade|item)\}/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(template))) {
+    if (m.index > last) parts.push({ t: 'text', v: template.slice(last, m.index) });
+    parts.push({ t: 'var', k: m[1], v: vars[m[1]] ?? '' });
+    last = m.index + m[0].length;
+  }
+  if (last < template.length) parts.push({ t: 'text', v: template.slice(last) });
+  return parts;
+}

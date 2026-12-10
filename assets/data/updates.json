@@ -1,0 +1,182 @@
+[
+  {
+    "version": "0.5.0",
+    "date": "2026-12-10",
+    "pt": {
+      "added": [
+        "Página Ajuda com as dúvidas mais comuns (começar, OBS, chat, alertas, pontos, sorteios e conta)",
+        "Link \"Pular para o conteúdo\" e foco no título ao trocar de página, para quem usa teclado ou leitor de tela",
+        "Limite de pedidos repetidos no servidor, para proteger contra abuso",
+        "Publicação do site pelo GitHub Actions com o endereço do servidor configurável"
+      ],
+      "changed": [
+        "\"Mais recursos (em breve)\" deu lugar à página Ajuda",
+        "A tecla Esc fecha o menu no celular e o item da página atual é anunciado para leitores de tela",
+        "Passo a passo de publicação reescrito em linguagem simples"
+      ],
+      "fixed": []
+    },
+    "en": {
+      "added": [
+        "Help page with the most common questions (getting started, OBS, chat, alerts, points, giveaways and account)",
+        "\"Skip to content\" link and focus on the title when changing pages, for keyboard and screen reader users",
+        "Server limit on repeated requests, to protect against abuse",
+        "Site publishing through GitHub Actions with a configurable server address"
+      ],
+      "changed": [
+        "\"More features (coming soon)\" was replaced by the Help page",
+        "Esc closes the menu on phones and the current page item is announced to screen readers",
+        "Publishing guide rewritten in plain language"
+      ],
+      "fixed": []
+    }
+  },
+  {
+    "version": "0.4.0",
+    "date": "2026-12-10",
+    "pt": {
+      "added": [
+        "Sorteio por palavra-chave no chat (ex.: !entrar), pela Twitch e pelo YouTube ao mesmo tempo",
+        "Filtros do sorteio: só seguidores (Twitch), só subs e membros, custo em pontos e peso extra para sub e membro",
+        "Tempo limite das inscrições, lista de participantes ao vivo com busca e botão para tirar alguém",
+        "Animação do sorteio no OBS (roleta ou caixas), anúncio do ganhador no chat, histórico e botão Sortear de novo",
+        "Sorteio com minigame: Arena medieval (espada, escudo e arco; chat com !atacar e !defender), Arena de tiro (coberturas, zona que encolhe e lista de abates) e Corrida de carrinhos (turbo, óleo, batidas; chat com !turbo)",
+        "Minigames em tela cheia 1920x1080, de 2 a 200 participantes, com narração, placar e confete no vencedor",
+        "Resultado justo e auditável: o servidor sorteia a semente (mostra o código de garantia antes) e calcula o vencedor; o botão Conferir refaz o sorteio no navegador",
+        "Páginas Sorteio e Sorteio com minigame no painel, com teste por bots (10, 50, 100 ou 200)",
+        "Widgets novos no editor: Sorteio e Minigame; modelo de overlay Sorteio + minigame e botões para testar cada jogo"
+      ],
+      "changed": [
+        "Sorteio e Sorteio com minigame saíram do \"em breve\""
+      ],
+      "fixed": []
+    },
+    "en": {
+      "added": [
+        "Giveaway by chat keyword (e.g. !entrar), on Twitch and YouTube at the same time",
+        "Giveaway filters: followers only (Twitch), subs and members only, cost in points and extra weight for subs and members",
+        "Entry time limit, live player list with search and a button to remove someone",
+        "Draw animation in OBS (reel or boxes), winner announced in chat, history and a Draw again button",
+        "Minigame giveaway: Medieval arena (sword, shield and bow; chat with !attack and !defend), Shooting arena (cover, shrinking zone and kill feed) and Kart race (turbo, oil, crashes; chat with !turbo)",
+        "Full-screen 1920x1080 minigames, from 2 to 200 players, with narration, scoreboard and confetti for the winner",
+        "Fair and auditable result: the server draws the seed (showing a guarantee code first) and computes the winner; the Verify button replays the draw in the browser",
+        "Giveaway and Minigame giveaway pages in the dashboard, with bot tests (10, 50, 100 or 200)",
+        "New editor widgets: Giveaway and Minigame; a Giveaway + minigame overlay template and buttons to test each game"
+      ],
+      "changed": [
+        "Giveaway and Minigame giveaway are no longer \"coming soon\""
+      ],
+      "fixed": []
+    }
+  },
+  {
+    "version": "0.3.0",
+    "date": "2026-12-09",
+    "pt": {
+      "added": [
+        "Alertas: seguidor, sub (com meses e tier), sub de presente, bits, raid, Super Chat, Super Sticker, membro novo, marco de membro e resgate da loja, cada um com imagem ou GIF, som, texto com variáveis ({nome}, {valor}, {mensagem}...), duração, animação de entrada e saída, cor e fonte",
+        "Variações por valor: outro texto, GIF, som ou cor a partir de um valor (ex.: bits acima de 1000)",
+        "Fila de alertas (um de cada vez), botões Pausar, Continuar e Pular, e leitura em voz opcional da mensagem, com filtro de palavrões",
+        "Metas de seguidores, subs, bits, Super Chat, membros ou manual, com valor inicial, data final, zerar e comemoração ao bater a meta",
+        "Sistema de pontos: por tempo assistindo (com a live ativa), por mensagem (com limite contra flood), por seguir, sub, membro, bits e Super Chat; gravados em lote para não gastar a cota grátis",
+        "Comandos no chat !pontos, !top, !dar, !loja, !resgatar e !unir (juntar a conta da Twitch com a do YouTube)",
+        "Loja de resgates: itens que tocam um som, mostram um alerta ou mandam uma mensagem no chat",
+        "Ranking no painel, com busca, ajuste de pontos e unir ou separar contas",
+        "Moderação: lista de palavras proibidas (viram ***) e de espectadores bloqueados",
+        "Widgets novos no editor: Alertas, Meta e Top de pontos; botões Testar para cada tipo de alerta"
+      ],
+      "changed": [
+        "Alertas, Metas e Pontos saíram do \"em breve\"; nova página Moderação na barra lateral",
+        "Super Sticker e marco de membro do YouTube agora são eventos separados do Super Chat e do membro novo"
+      ],
+      "fixed": []
+    },
+    "en": {
+      "added": [
+        "Alerts: follow, sub (with months and tier), gift sub, bits, raid, Super Chat, Super Sticker, new member, member milestone and store redemption, each with image or GIF, sound, text with variables ({nome}, {valor}, {mensagem}...), duration, enter and exit animation, color and font",
+        "Variations by value: a different text, GIF, sound or color from a given value (e.g. bits over 1000)",
+        "Alert queue (one at a time), Pause, Resume and Skip buttons, and optional text-to-speech of the message, with a swear-word filter",
+        "Goals for followers, subs, bits, Super Chat, members or manual, with starting value, end date, reset and a celebration when reached",
+        "Points system: for watch time (while live), messages (with flood limit), follow, sub, member, bits and Super Chat; saved in batches to stay within the free quota",
+        "Chat commands !pontos, !top, !dar, !loja, !resgatar and !unir (join the Twitch and YouTube accounts)",
+        "Redemption store: items that play a sound, show an alert or post a chat message",
+        "Ranking in the dashboard, with search, point adjustment and merging or splitting accounts",
+        "Moderation: list of banned words (become ***) and blocked viewers",
+        "New editor widgets: Alerts, Goal and Points top; Test buttons for each alert type"
+      ],
+      "changed": [
+        "Alerts, Goals and Points left \"soon\"; new Moderation page in the sidebar",
+        "YouTube Super Sticker and member milestone are now separate from Super Chat and new member"
+      ],
+      "fixed": []
+    }
+  },
+  {
+    "version": "0.2.0",
+    "date": "2026-12-09",
+    "pt": {
+      "added": [
+        "Multichat: o chat da Twitch e do YouTube juntos em tempo real, com ícone da plataforma, cores dos nomes, emotes e selos (sub, membro, moderador, VIP), e destaque para Super Chat, bits, subs, raids e membros",
+        "Enviar mensagens pelo painel: na Twitch depois de \"Autorizar chat da Twitch\"; no YouTube é opcional (cada mensagem gasta bastante cota)",
+        "Leitura do chat do YouTube com controle de cota: teto diário, espera maior com chat calmo e parada automática quando a live acaba ou ninguém está olhando",
+        "Editor de overlays: vários overlays, widgets que você arrasta e redimensiona numa tela 1920x1080, propriedades (fonte, cores, tamanho, animação), camadas e salvamento automático com prévia ao vivo no OBS",
+        "Widgets: chat, texto, imagem, relógio / contagem regressiva e últimos eventos; alertas, metas, pontos, sorteio e minigame aparecem como \"em breve\"",
+        "URL secreta de cada overlay para a fonte de navegador do OBS, com \"Copiar URL\" e \"Gerar nova chave\" (a URL antiga para na hora)",
+        "Botões \"Testar\" que mandam mensagens e eventos falsos para o painel e os overlays, para ver tudo funcionando antes da live",
+        "Botão \"Entrar como teste\" só no teste local do PC"
+      ],
+      "changed": [
+        "Multichat e Editor de overlays saíram do \"em breve\" na barra lateral, na página inicial e no Painel"
+      ],
+      "fixed": []
+    },
+    "en": {
+      "added": [
+        "Multichat: Twitch and YouTube chat together in real time, with platform icon, name colors, emotes and badges (sub, member, moderator, VIP), and highlights for Super Chats, bits, subs, raids and members",
+        "Send messages from the dashboard: on Twitch after \"Authorize Twitch chat\"; on YouTube it is optional (each message uses a lot of quota)",
+        "YouTube chat reading with quota control: daily cap, longer waits when chat is calm and automatic stop when the live ends or nobody is watching",
+        "Overlay editor: multiple overlays, widgets you drag and resize on a 1920x1080 screen, properties (font, colors, size, animation), layers and auto-save with a live preview in OBS",
+        "Widgets: chat, text, image, clock / countdown and latest events; alerts, goals, points, giveaway and minigame show as \"soon\"",
+        "Secret URL for each overlay for the OBS browser source, with \"Copy URL\" and \"Generate new key\" (the old URL stops right away)",
+        "\"Test\" buttons that send fake messages and events to the dashboard and overlays, to see everything working before going live",
+        "\"Sign in as test user\" button only on the local PC test"
+      ],
+      "changed": [
+        "Multichat and Overlay editor are no longer \"soon\" in the sidebar, home page and Dashboard"
+      ],
+      "fixed": []
+    }
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-12-09",
+    "pt": {
+      "added": [
+        "Primeira versão do Fantasfor Overlay: plataforma de overlays para lives da Twitch e do YouTube, com o mesmo visual das wikis em roxo Twitch e detalhes em vermelho YouTube",
+        "Página inicial com atalhos para todas as seções, \"Comece agora\" e notas de atualização",
+        "Entrar com a Twitch ou com o YouTube (Google), sem senha: o login é feito na própria plataforma e os tokens ficam só no servidor, cifrados",
+        "Painel: perfil, contas vinculadas (vincular e desvincular a Twitch e o YouTube no mesmo perfil), sair e excluir a conta",
+        "Barra lateral com as seções futuras marcadas \"em breve\" (multichat, editor de overlays, alertas, metas, pontos, sorteio e sorteio com minigame) e página de cada uma explicando o que vai ter",
+        "Página de Privacidade (o que o site guarda, para quê e como apagar)",
+        "Português e inglês (botões PT/EN na barra lateral ou ?lang=en no link)",
+        "Menu recolhível no celular"
+      ],
+      "changed": [],
+      "fixed": []
+    },
+    "en": {
+      "added": [
+        "First version of Fantasfor Overlay: an overlay platform for Twitch and YouTube streams, with the same look as the wikis in Twitch purple and YouTube red details",
+        "Home page with shortcuts to every section, \"Get started\" and update notes",
+        "Sign in with Twitch or YouTube (Google), no password: you sign in on the platform itself and the tokens stay on the server only, encrypted",
+        "Dashboard: profile, linked accounts (link and unlink Twitch and YouTube to the same profile), sign out and delete the account",
+        "Sidebar with the upcoming sections marked \"soon\" (multichat, overlay editor, alerts, goals, points, giveaway and minigame giveaway) and a page for each one explaining what it will have",
+        "Privacy page (what the site stores, why and how to delete it)",
+        "Portuguese and English (PT/EN buttons in the sidebar or ?lang=en in the link)",
+        "Collapsible menu on phones"
+      ],
+      "changed": [],
+      "fixed": []
+    }
+  }
+]

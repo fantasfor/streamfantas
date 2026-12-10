@@ -1,0 +1,523 @@
+// Regras do sorteio e dos minigames (Fase 4). UM arquivo para o servidor e para o OBS:
+//  - o servidor (Durable Object) sorteia a semente, roda a simulação e decide o vencedor;
+//  - o OBS roda a MESMA simulação com a mesma semente e os mesmos comandos do chat, só para desenhar;
+//  - qualquer pessoa com a semente, a lista de participantes e os comandos refaz o resultado (auditoria).
+// Sem nada do navegador aqui e sem Math.random / Math.sin / Math.cos (ver games/rng.js).
+//
+// O jogo anda em "rodadas" de tempo fixo (ROUND_MS). frames[0] é o começo; a rodada r leva frames[r-1] a frames[r].
+// Comando do chat = { r: rodada, i: índice do participante, c: 'atk' | 'def' | 'turbo' }.
+import { makeRng, shuffle, DIRS } from './rng.js';
+
+export const ALGO = 'fo-games-1';
+export const GAME_MODES = ['arena', 'shooter', 'race'];
+export const DRAW_MODES = ['classic', ...GAME_MODES];
+export const MAX_GAME_PLAYERS = 200;
+export const ROUND_MS = { arena: 1400, shooter: 1000, race: 500 };
+export const COMMANDS = { arena: ['atk', 'def'], shooter: [], race: ['turbo'] };
+export const CMD_COOLDOWN = { arena: 6, shooter: 0, race: 16 }; // em rodadas, por participante
+export const CMD_LEAD = { arena: 1, shooter: 1, race: 2 };      // o comando vale daqui a N rodadas
+export const INTRO_MS = 7000;
+export const RACE = { laps: 3, lap: 1000 };
+export const ARENA = { w: 1600, h: 800 };
+export const SHOOTER = { w: 1700, h: 860 };
+
+const MAX_ROUNDS = { arena: 260, shooter: 400, race: 500 };
+export const CLASSES = ['sword', 'shield', 'bow'];
+const SWORD = 0;
+const SHIELD = 1;
+const BOW = 2;
+
+/** Bônus de quem tem peso extra (sub/membro): 0 a 3. */
+export const bonusOf = (w) => Math.min(3, Math.max(0, Math.round(Number(w) || 1) - 1));
+const weightOf = (w) => Math.min(10, Math.max(1, Math.round(Number(w) || 1)));
+
+// ------------------------------------------------------------------ sorteio comum
+/** Índice sorteado com peso (pesos inteiros: a soma é exata). */
+export function weightedIndex(rng, weights) {
+  let total = 0;
+  for (const w of weights) total += w;
+  let r = rng.next() * total;
+  for (let i = 0; i < weights.length; i += 1) {
+    r -= weights[i];
+    if (r < 0) return i;
+  }
+  return weights.length - 1;
+}
+
+/** Sorteio comum: entries = [{ w }] na ordem gravada. */
+export function drawClassic(seed, entries) {
+  if (!entries.length) return -1;
+  return weightedIndex(makeRng(`${seed}|classic`), entries.map((e) => weightOf(e.w)));
+}
+
+/** Mais inscritos que o minigame aguenta: escolhe max deles (com peso), mantendo a ordem de inscrição. */
+export function preselect(seed, entries, max = MAX_GAME_PLAYERS) {
+  const idx = entries.map((_, i) => i);
+  if (entries.length <= max) return idx;
+  const rng = makeRng(`${seed}|pre`);
+  const left = idx.slice();
+  const out = [];
+  while (out.length < max) {
+    const j = weightedIndex(rng, left.map((i) => weightOf(entries[i].w)));
+    out.push(left[j]);
+    left.splice(j, 1);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/** Pequena amostra de nomes para a roleta do sorteio comum, com o vencedor na posição "at". */
+export function reelNames(seed, entries, winner, size = 40, at = 32) {
+  const rng = makeRng(`${seed}|reel`);
+  const out = [];
+  for (let i = 0; i < size; i += 1) {
+    if (i === at) out.push(winner);
+    else out.push(entries.length ? entries[rng.int(entries.length)] : winner);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ utilidades da simulação
+function inputsByRound(inputs) {
+  const m = new Map();
+  for (const inp of inputs || []) {
+    if (!inp || !Number.isInteger(inp.r) || !Number.isInteger(inp.i)) continue;
+    if (!m.has(inp.r)) m.set(inp.r, []);
+    m.get(inp.r).push(inp);
+  }
+  return m;
+}
+
+function aliveList(hp) {
+  const out = [];
+  for (let i = 0; i < hp.length; i += 1) if (hp[i] > 0) out.push(i);
+  return out;
+}
+
+function finish(order, hp, extraKey) {
+  // order = eliminados do primeiro ao último; quem sobrou vem antes (mais vida primeiro)
+  const alive = aliveList(hp).sort((a, b) => (hp[b] - hp[a]) || ((extraKey ? extraKey(b) - extraKey(a) : 0)) || (a - b));
+  const placements = [...alive, ...order.slice().reverse()];
+  return { winner: placements[0], placements };
+}
+
+// ------------------------------------------------------------------ arena medieval (todos contra todos)
+function simArena(rng, players, inputs, lite) {
+  const n = players.length;
+  const { w: W, h: H } = ARENA;
+  const cx = W / 2;
+  const cy = H / 2;
+  const rx = W / 2 - 70;
+  const ry = H / 2 - 50;
+  const x = new Float64Array(n);
+  const y = new Float64Array(n);
+  const hp = new Int32Array(n);
+  const maxHp = new Int32Array(n);
+  const cls = new Uint8Array(n);
+  const kills = new Int32Array(n);
+  const atkB = new Int32Array(n);
+  const defB = new Int32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    cls[i] = rng.int(3);
+    maxHp[i] = 100 + bonusOf(players[i].w) * 10;
+    hp[i] = maxHp[i];
+    for (let t = 0; t < 40; t += 1) {
+      const px = Math.round(rng.range(cx - rx, cx + rx));
+      const py = Math.round(rng.range(cy - ry, cy + ry));
+      const ex = (px - cx) / rx;
+      const ey = (py - cy) / ry;
+      x[i] = px;
+      y[i] = py;
+      if (ex * ex + ey * ey <= 1) break;
+    }
+  }
+  const frames = [];
+  const events = [[]];
+  const snap = () => { if (!lite) frames.push({ x: Float32Array.from(x), y: Float32Array.from(y), hp: Int16Array.from(hp) }); };
+  snap();
+  const order = [];
+  const byRound = inputsByRound(inputs);
+  let r = 0;
+  let aliveCount = n;
+
+  function attack(a, b, dist, s, ev, sudden) {
+    if (hp[a] <= 0 || hp[b] <= 0) return;
+    const reach = cls[a] === BOW ? 430 : 72;
+    if (dist > reach) return;
+    if (rng.next() > 0.8) { ev.push({ t: 'miss', a, b, s }); return; }
+    let block = cls[b] === SHIELD ? 0.28 : 0.08;
+    if (defB[b] > 0) block += 0.3;
+    if (rng.next() < block) {
+      ev.push({ t: 'block', a: b, b: a, s });
+      if (cls[b] === SHIELD && dist <= 72 && rng.next() < 0.4) {
+        const d = 8 + rng.int(7);
+        hp[a] = Math.max(0, hp[a] - d);
+        ev.push({ t: 'counter', a: b, b: a, d, s: s + 1 });
+        if (hp[a] === 0) {
+          kills[b] += 1;
+          order.push(a);
+          aliveCount -= 1;
+          ev.push({ t: 'kill', a: b, b: a, s: s + 1 });
+        }
+      }
+      return;
+    }
+    const range = cls[a] === SWORD ? [20, 32] : (cls[a] === SHIELD ? [12, 20] : [14, 24]);
+    let d = range[0] + rng.int(range[1] - range[0] + 1);
+    const crit = rng.next() < (cls[a] === BOW ? 0.2 : 0.12);
+    if (crit) d = Math.floor(d * 1.8);
+    if (cls[a] === SWORD && hp[a] < 35) d = Math.floor(d * 1.25); // fúria
+    if (atkB[a] > 0) d = Math.floor(d * 1.4);
+    if (sudden) d *= 2;
+    hp[b] = Math.max(0, hp[b] - d);
+    ev.push({ t: 'hit', a, b, d, crit: crit ? 1 : 0, s });
+    if (hp[b] === 0) {
+      kills[a] += 1;
+      order.push(b);
+      aliveCount -= 1;
+      ev.push({ t: 'kill', a, b, s });
+    }
+  }
+
+  while (aliveCount > 1 && r < MAX_ROUNDS.arena) {
+    r += 1;
+    const ev = [];
+    for (const inp of byRound.get(r) || []) {
+      if (inp.i >= n || hp[inp.i] <= 0) continue;
+      if (inp.c === 'atk') atkB[inp.i] = 2;
+      else if (inp.c === 'def') defB[inp.i] = 2;
+      else continue;
+      ev.push({ t: 'cmd', a: inp.i, c: inp.c });
+    }
+    const alive = shuffle(aliveList(hp), rng);
+    const paired = new Uint8Array(n);
+    const pairs = [];
+    for (const a of alive) {
+      if (paired[a]) continue;
+      let best = -1;
+      let bestD = Infinity;
+      for (const b of alive) {
+        if (b === a || paired[b]) continue;
+        const dx = x[b] - x[a];
+        const dy = y[b] - y[a];
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD) { bestD = d2; best = b; }
+      }
+      paired[a] = 1;
+      if (best < 0) {
+        hp[a] = Math.min(maxHp[a], hp[a] + 6); // sem adversário: respira
+        continue;
+      }
+      paired[best] = 1;
+      pairs.push([a, best]);
+    }
+    const sudden = r > 60;
+    for (const [a, b] of pairs) {
+      const dx = x[b] - x[a];
+      const dy = y[b] - y[a];
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const ux = dx / d;
+      const uy = dy / d;
+      let sa = cls[a] === BOW ? 30 : 160;
+      let sb = cls[b] === BOW ? 30 : 160;
+      const need = Math.max(0, d - 56);
+      if (sa + sb > need) {
+        const k = need / (sa + sb);
+        sa *= k;
+        sb *= k;
+      }
+      x[a] = Math.round(x[a] + ux * sa);
+      y[a] = Math.round(y[a] + uy * sa);
+      x[b] = Math.round(x[b] - ux * sb);
+      y[b] = Math.round(y[b] - uy * sb);
+      const dist = Math.max(56, d - sa - sb);
+      ev.push({ t: 'duel', a, b });
+      // arco atira primeiro quando o outro ainda está longe; senão, a sorte decide quem ataca antes
+      const aFirst = cls[a] === BOW && cls[b] !== BOW ? true : (cls[b] === BOW && cls[a] !== BOW ? false : rng.next() < 0.5);
+      if (aFirst) { attack(a, b, dist, 0, ev, sudden); attack(b, a, dist, 1, ev, sudden); } else { attack(b, a, dist, 0, ev, sudden); attack(a, b, dist, 1, ev, sudden); }
+    }
+    for (let i = 0; i < n; i += 1) {
+      if (atkB[i] > 0) atkB[i] -= 1;
+      if (defB[i] > 0) defB[i] -= 1;
+    }
+    events.push(lite ? [] : ev);
+    snap();
+  }
+  return { ...finish(order, hp, (i) => kills[i]), rounds: r, frames, events, cls: Array.from(cls), kills: Array.from(kills), maxHp: Array.from(maxHp) };
+}
+
+// ------------------------------------------------------------------ arena de tiro (zona que encolhe)
+function simShooter(rng, players, inputs, lite) {
+  const n = players.length;
+  const { w: W, h: H } = SHOOTER;
+  const covers = [];
+  const nc = 10 + Math.min(10, Math.floor(n / 10));
+  for (let i = 0; i < nc; i += 1) covers.push({ x: Math.round(rng.range(120, W - 120)), y: Math.round(rng.range(100, H - 100)), r: 34 + rng.int(31) });
+  const x = new Float64Array(n);
+  const y = new Float64Array(n);
+  const hp = new Int32Array(n);
+  const maxHp = new Int32Array(n);
+  const kills = new Int32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    maxHp[i] = 100 + bonusOf(players[i].w) * 10;
+    hp[i] = maxHp[i];
+    for (let t = 0; t < 30; t += 1) {
+      x[i] = Math.round(rng.range(40, W - 40));
+      y[i] = Math.round(rng.range(40, H - 40));
+      let ok = true;
+      for (const c of covers) {
+        const dx = x[i] - c.x;
+        const dy = y[i] - c.y;
+        if (dx * dx + dy * dy < (c.r + 20) * (c.r + 20)) { ok = false; break; }
+      }
+      if (ok) break;
+    }
+  }
+  // zona: começa cobrindo tudo e encolhe até um ponto sorteado
+  const zone = { x: W / 2, y: H / 2, r: 1000 };
+  const fx = Math.round(rng.range(W * 0.3, W * 0.7));
+  const fy = Math.round(rng.range(H * 0.3, H * 0.7));
+  const shrinkStart = 5;
+  const shrinkRounds = 22 + Math.floor(n / 5);
+  const startR = 1000;
+  const endR = 60;
+  const frames = [];
+  const events = [[]];
+  const snap = () => {
+    if (!lite) frames.push({ x: Float32Array.from(x), y: Float32Array.from(y), hp: Int16Array.from(hp), zone: { x: zone.x, y: zone.y, r: zone.r } });
+  };
+  snap();
+  const order = [];
+  let aliveCount = n;
+  let r = 0;
+
+  function blocked(ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy || 1;
+    for (const c of covers) {
+      let t = ((c.x - ax) * dx + (c.y - ay) * dy) / len2;
+      if (t <= 0 || t >= 1) continue;
+      t = Math.max(0, Math.min(1, t));
+      const px = ax + dx * t - c.x;
+      const py = ay + dy * t - c.y;
+      const rr = c.r * 0.8;
+      if (px * px + py * py < rr * rr) return true;
+    }
+    return false;
+  }
+
+  function damage(b, d, a, ev, extra) {
+    if (hp[b] <= 0) return;
+    if (hp[b] - d <= 0 && aliveCount === 1) d = hp[b] - 1; // o último vivo não morre
+    hp[b] = Math.max(0, hp[b] - d);
+    if (hp[b] === 0) {
+      aliveCount -= 1;
+      order.push(b);
+      if (a >= 0) kills[a] += 1;
+      ev.push({ t: 'kill', a, b, ...extra });
+    }
+  }
+
+  while (aliveCount > 1 && r < MAX_ROUNDS.shooter) {
+    r += 1;
+    const ev = [];
+    if (r > shrinkStart) {
+      const k = Math.min(1, (r - shrinkStart) / shrinkRounds);
+      zone.r = startR + (endR - startR) * k;
+      zone.x = W / 2 + (fx - W / 2) * k;
+      zone.y = H / 2 + (fy - H / 2) * k;
+      if (k === 1) zone.r = Math.max(20, endR - (r - shrinkStart - shrinkRounds) * 4);
+    }
+    const alive = shuffle(aliveList(hp), rng);
+    const target = new Int32Array(n).fill(-1);
+    for (const a of alive) {
+      let best = -1;
+      let bestD = Infinity;
+      for (const b of alive) {
+        if (b === a) continue;
+        const dx = x[b] - x[a];
+        const dy = y[b] - y[a];
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD) { bestD = d2; best = b; }
+      }
+      target[a] = best;
+    }
+    // movimento
+    for (const a of alive) {
+      const zx = zone.x - x[a];
+      const zy = zone.y - y[a];
+      const zd = Math.sqrt(zx * zx + zy * zy) || 1;
+      let mx = 0;
+      let my = 0;
+      if (zd > zone.r - 20) {
+        const s = Math.min(85, zd);
+        mx = (zx / zd) * s;
+        my = (zy / zd) * s;
+      } else if (target[a] >= 0) {
+        const b = target[a];
+        const dx = x[b] - x[a];
+        const dy = y[b] - y[a];
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (d > 330) { mx = (dx / d) * 60; my = (dy / d) * 60; } else if (d < 150) { mx = (-dx / d) * 40; my = (-dy / d) * 40; } else {
+          const dir = DIRS[rng.int(16)];
+          mx = dir[0] * 35;
+          my = dir[1] * 35;
+        }
+      }
+      let nx = x[a] + mx;
+      let ny = y[a] + my;
+      for (const c of covers) {
+        const dx = nx - c.x;
+        const dy = ny - c.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        const min = c.r + 14;
+        if (d < min) {
+          if (d < 0.001) { nx = c.x + min; } else { nx = c.x + (dx / d) * min; ny = c.y + (dy / d) * min; }
+        }
+      }
+      x[a] = Math.round(Math.max(20, Math.min(W - 20, nx)));
+      y[a] = Math.round(Math.max(20, Math.min(H - 20, ny)));
+    }
+    // tiros
+    for (const a of alive) {
+      const b = target[a];
+      if (hp[a] <= 0 || b < 0 || hp[b] <= 0) continue;
+      const dx = x[b] - x[a];
+      const dy = y[b] - y[a];
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 560 || blocked(x[a], y[a], x[b], y[b])) continue;
+      const chance = Math.max(0.2, 0.62 - d / 1600);
+      if (rng.next() >= chance) { ev.push({ t: 'shot', a, b, hit: 0 }); continue; }
+      const hs = rng.next() < 0.1;
+      let dmg = 16 + rng.int(11);
+      if (hs) dmg *= 2;
+      ev.push({ t: 'shot', a, b, hit: 1, d: dmg, hs: hs ? 1 : 0 });
+      damage(b, dmg, a, ev, { hs: hs ? 1 : 0 });
+    }
+    // fora da zona perde vida
+    for (const a of alive) {
+      if (hp[a] <= 0) continue;
+      const zx = zone.x - x[a];
+      const zy = zone.y - y[a];
+      if (zx * zx + zy * zy > zone.r * zone.r) {
+        const dmg = 6 + Math.floor(r / 5);
+        ev.push({ t: 'zone', b: a, d: dmg });
+        damage(a, dmg, -1, ev, { zone: 1 });
+      }
+    }
+    events.push(lite ? [] : ev);
+    snap();
+  }
+  return { ...finish(order, hp, (i) => kills[i]), rounds: r, frames, events, covers, kills: Array.from(kills), maxHp: Array.from(maxHp) };
+}
+
+// ------------------------------------------------------------------ corrida de carrinhos
+export const RACE_STATE = { normal: 0, boost: 1, slow: 2, crash: 3, chat: 4, done: 5 };
+
+function simRace(rng, players, inputs, lite) {
+  const n = players.length;
+  const FIN = RACE.laps * RACE.lap;
+  const lanes = Math.max(1, Math.min(n, 12));
+  const spd = new Float64Array(n);
+  const prog = new Float64Array(n);
+  const lane = new Int32Array(n);
+  const boost = new Int32Array(n);
+  const slow = new Int32Array(n);
+  const stun = new Int32Array(n);
+  const chat = new Int32Array(n);
+  const doneAt = new Int32Array(n);
+  const over = new Float64Array(n);
+  const grid = shuffle(players.map((_, i) => i), rng);
+  grid.forEach((i, pos) => {
+    lane[i] = pos % lanes;
+    prog[i] = -Math.floor(pos / lanes) * 14; // largada em fila
+  });
+  for (let i = 0; i < n; i += 1) spd[i] = 30 + rng.range(0, 5) + bonusOf(players[i].w) * 0.4;
+  const frames = [];
+  const events = [[]];
+  const state = new Uint8Array(n);
+  const snap = () => { if (!lite) frames.push({ p: Float32Array.from(prog), s: Uint8Array.from(state) }); };
+  snap();
+  const byRound = inputsByRound(inputs);
+  const finishers = [];
+  let firstAt = 0;
+  let r = 0;
+  while (r < MAX_ROUNDS.race) {
+    r += 1;
+    const ev = [];
+    for (const inp of byRound.get(r) || []) {
+      if (inp.i >= n || inp.c !== 'turbo' || doneAt[inp.i]) continue;
+      chat[inp.i] = 4;
+      ev.push({ t: 'cmd', a: inp.i, c: 'turbo' });
+    }
+    for (let i = 0; i < n; i += 1) {
+      if (doneAt[i]) { state[i] = RACE_STATE.done; continue; }
+      let v = 0;
+      if (stun[i] > 0) {
+        stun[i] -= 1;
+        state[i] = RACE_STATE.crash;
+      } else {
+        v = spd[i] + rng.range(-3, 3);
+        const roll = rng.next();
+        if (roll < 0.012) { boost[i] = 5; ev.push({ t: 'boost', a: i }); } else if (roll < 0.024) { slow[i] = 4; ev.push({ t: 'oil', a: i }); } else if (roll < 0.031) {
+          stun[i] = 3;
+          v = 0;
+          ev.push({ t: 'crash', a: i });
+        }
+        state[i] = RACE_STATE.normal;
+        if (v > 0) {
+          if (boost[i] > 0) { v *= 1.6; state[i] = RACE_STATE.boost; }
+          if (chat[i] > 0) { v *= 1.5; state[i] = RACE_STATE.chat; }
+          if (slow[i] > 0) { v *= 0.5; state[i] = RACE_STATE.slow; }
+        } else state[i] = RACE_STATE.crash;
+      }
+      if (boost[i] > 0) boost[i] -= 1;
+      if (slow[i] > 0) slow[i] -= 1;
+      if (chat[i] > 0) chat[i] -= 1;
+      prog[i] += v;
+      if (prog[i] >= FIN) {
+        doneAt[i] = r;
+        over[i] = prog[i] - FIN;
+        finishers.push(i);
+        state[i] = RACE_STATE.done;
+      }
+    }
+    // quem cruzou na mesma rodada: quem passou mais da linha chegou antes
+    const thisRound = finishers.filter((i) => doneAt[i] === r).sort((a, b) => (over[b] - over[a]) || (a - b));
+    if (thisRound.length) {
+      finishers.splice(finishers.length - thisRound.length, thisRound.length, ...thisRound);
+      for (const i of thisRound) ev.push({ t: 'finish', a: i, pos: finishers.indexOf(i) + 1 });
+      if (!firstAt) firstAt = r;
+    }
+    events.push(lite ? [] : ev);
+    snap();
+    if (finishers.length === n || (firstAt && r >= firstAt + 8)) break;
+  }
+  const rest = players.map((_, i) => i).filter((i) => !doneAt[i]).sort((a, b) => (prog[b] - prog[a]) || (a - b));
+  const placements = [...finishers, ...rest];
+  return { winner: placements[0], placements, rounds: r, decidedAt: firstAt || r, frames, events, lanes, lane: Array.from(lane) };
+}
+
+/**
+ * Simulação completa. game = { mode, seed, players: [{ n, w }], inputs }.
+ * lite = true: sem frames (o servidor só precisa do vencedor e do número de rodadas).
+ */
+export function simulate(game, { lite = false } = {}) {
+  const players = game.players || [];
+  const rng = makeRng(`${game.seed}|${game.mode}|${players.length}`);
+  let out;
+  if (game.mode === 'arena') out = simArena(rng, players, game.inputs, lite);
+  else if (game.mode === 'shooter') out = simShooter(rng, players, game.inputs, lite);
+  else out = simRace(rng, players, game.inputs, lite);
+  return { mode: game.mode, roundMs: ROUND_MS[game.mode], decidedAt: out.rounds, ...out };
+}
+
+/** Quando o jogo acaba de verdade (ms desde a largada). */
+export function gameDuration(result) {
+  return result.rounds * result.roundMs;
+}
+
+/** Rodada em andamento num instante (1 = primeira). */
+export function roundAt(game, t) {
+  return Math.floor((t - game.startAt) / ROUND_MS[game.mode]) + 1;
+}
