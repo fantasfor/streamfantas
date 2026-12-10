@@ -16,6 +16,7 @@ const PAGE_INIT = {
   alertas: lazy('alertas', 'initAlertsPage'),
   metas: lazy('metas', 'initGoalsPage'),
   pontos: lazy('pontos', 'initPointsPage'),
+  comandos: lazy('comandos', 'initCommandsPage'),
   moderacao: lazy('moderacao', 'initModerationPage'),
   sorteio: lazy('sorteio', 'initGiveawayPage'),
   minigames: lazy('minigames', 'initMinigamesPage'),

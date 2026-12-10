@@ -4,6 +4,7 @@
 // Não use nada do navegador aqui.
 import { cleanProp } from './schema.js';
 import { cleanGiveaway } from '../games/giveaway-spec.js';
+import { cleanCommands } from '../commands-spec.js';
 
 export const ALERT_TYPES = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 // de onde vem cada alerta (para o painel mostrar o ícone certo)
@@ -243,7 +244,7 @@ function cleanPoints(raw) {
   return { ...out, store };
 }
 
-export const SETTINGS_PARTS = ['alerts', 'goals', 'points', 'moderation', 'presets'];
+export const SETTINGS_PARTS = ['alerts', 'goals', 'points', 'moderation', 'presets', 'commands'];
 
 export function sanitizePart(part, raw) {
   switch (part) {
@@ -252,6 +253,7 @@ export function sanitizePart(part, raw) {
     case 'points': return cleanPoints(raw);
     case 'moderation': return cleanBySpec(MOD_SPEC, raw);
     case 'presets': return cleanPresets(raw);
+    case 'commands': return cleanCommands(raw); // 0.7.0: aba Comandos
     default: return null;
   }
 }

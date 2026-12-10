@@ -357,6 +357,38 @@ conta, os arquivos são apagados juntos.
 Observação: o sorteio com minigame agora usa a versão `fo-games-2` das regras (por causa da cobertura na arena
 de tiro). Os sorteios antigos do histórico continuam conferindo com as regras antigas.
 
+## 13. Versão 0.7.0: minigames, jeitos de mostrar o vencedor e aba Comandos
+
+O que você precisa fazer: **só publicar o servidor de novo**. Não tem segredo novo e **não precisa de
+permissão nova da Twitch** (os comandos prontos usam o que já foi autorizado).
+
+1. Abra o terminal na pasta `servidor` e rode:
+
+   ```powershell
+   npx.cmd wrangler deploy
+   ```
+
+2. Abra `https://streamfantas-api.gdmbot-loja.workers.dev/api/health` e confira se aparece `"fase": 7`.
+3. Espere o site novo ser publicado (o gestor faz isso) e teste:
+   - **Sorteio**: em "Como mostrar o vencedor", escolha "Roda girando" e "Duração da animação" 10. Abra o
+     sorteio, clique em "+10 bots" e em "Sortear". A roda gira 10 segundos e para no ganhador.
+   - **Comandos** (menu Espectadores): clique no exemplo `!discord`, troque o texto da resposta e use
+     "Testar um comando". Depois digite `!discord` no chat da Twitch.
+   - **Temporizadores**: crie um, com "A cada" 5 minutos e "Mínimo de mensagens" 0, marque "Estou ao vivo" na
+     página Pontos e espere a mensagem aparecer no chat.
+
+O que cada comando pronto precisa:
+
+| Comando | Precisa |
+|---|---|
+| Responder qualquer comando na Twitch | Chat da Twitch ativado no Multichat (permissão de enviar mensagem) |
+| `!followage` | Alertas da Twitch autorizados na página Alertas (a mesma permissão de "seguidores") |
+| `!uptime`, `!game`, `!title`, `!so`, `!accountage` | Nada a mais: o servidor lê os dados públicos da Twitch |
+| Responder no YouTube | Ligar "Responder comandos também no YouTube" e a permissão de enviar mensagem no YouTube. Cada resposta gasta 50 de cota: deixe desligado se não precisar |
+
+Mudar o título e a categoria pelo chat (`!title novo título`) ainda não existe: pediria uma permissão nova da
+Twitch (`channel:manage:broadcast`). Por enquanto `!title` e `!game` só mostram o que está na live.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

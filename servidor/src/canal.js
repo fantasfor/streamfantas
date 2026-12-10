@@ -20,6 +20,7 @@ import { fromYouTube } from './events.js';
 import { quotaDay, nextDelay, findLiveChat, listMessages, sendMessage, COST, YouTubeError } from './youtube.js';
 import { Points, viewerKey } from './points.js';
 import { Giveaways } from './giveaway.js';
+import { Commands } from './commands.js';
 import { Media } from './media.js';
 import { sanitizeSettings, censor } from '../../assets/js/widgets/settings.js';
 
@@ -78,6 +79,7 @@ export class CanalCore {
     this.replies = [];
     this.chatters = { at: 0, list: [] };
     this.gw = new Giveaways(this);
+    this.commands = new Commands(this);
     this.media = new Media(ctx.storage, () => this.now());
   }
 
@@ -127,6 +129,8 @@ export class CanalCore {
   async setConfig(raw) {
     this.config = sanitizeSettings(raw);
     await this.ctx.storage.put('config', this.config);
+    this.commands.armed = false;
+    await this.commands.ensureTimers();
     this.broadcast({ t: 'config', config: await this.publicConfig() });
     this.broadcast({ t: 'goals', goals: await this.goalsView() });
     this.broadcast({ t: 'top', top: await this.topList() });
@@ -170,6 +174,7 @@ export class CanalCore {
         if (k === 'gwClose') await this.gw.close();
         if (k === 'gwAnnounce') await this.gw.sendAnnounce();
         if (k === 'game') await this.gw.onGameAlarm();
+        if (k === 'timers') await this.commands.runTimers();
       } catch (e) {
         console.error('OVL_ALARM', k, e && e.message);
       }
@@ -188,9 +193,19 @@ export class CanalCore {
   }
 
   async setLive(patch) {
+    const was = await this.isLive();
     const l = { ...(await this.liveState()), ...patch };
     await this.ctx.storage.put('live', l);
-    if (await this.isLive()) await this.ensureTick();
+    const on = await this.isLive();
+    // 0.7.0: hora em que a live começou (para o !uptime quando a API da Twitch não responde)
+    if (on !== was || (on && !l.since)) {
+      l.since = on ? this.now() : 0;
+      await this.ctx.storage.put('live', l);
+    }
+    if (on) {
+      await this.ensureTick();
+      await this.commands.ensureTimers();
+    }
     await this.pushStatus();
     return l;
   }
@@ -345,7 +360,8 @@ export class CanalCore {
     this.broadcast({ t: 'top', top: await this.topList() });
   }
 
-  async reply(platform, text) {
+  /** ytAllowed: null = segue a opção dos pontos; true/false = decide quem chamou (comandos, temporizadores). */
+  async reply(platform, text, ytAllowed = null) {
     if (!text) return false;
     const now = this.now();
     this.replies = this.replies.filter((t) => now - t < REPLY_WINDOW_MS);
@@ -353,7 +369,8 @@ export class CanalCore {
     this.replies.push(now);
     const uid = await this.uid();
     if (platform === 'twitch' && this.deps.twitchSend && uid) return this.deps.twitchSend(uid, text.slice(0, 450)).catch(() => false);
-    if (platform === 'youtube' && (await this.getConfig()).points.replyYouTube) return (await this.ytSend(text.slice(0, 190))).ok;
+    const yt = ytAllowed === null ? (await this.getConfig()).points.replyYouTube : ytAllowed;
+    if (platform === 'youtube' && yt) return (await this.ytSend(text.slice(0, 190))).ok;
     return false;
   }
 
@@ -401,6 +418,7 @@ export class CanalCore {
     // pontos e comandos (eventos reais; teste não mexe em pontos nem metas)
     const real = out.filter((e) => !e.test);
     const extra = [];
+    const pointsCmd = new Set();
     if (real.length && cfg.points.enabled) {
       await this.points.load();
       let gave = false;
@@ -409,6 +427,7 @@ export class CanalCore {
         if (this.points.onEvent(e, cfg.points) > 0) gave = true;
         if (e.kind === 'chat') {
           const r = this.points.command(e, cfg.points, cfg.moderation.blockedUsers);
+          if (r) pointsCmd.add(e.id);
           if (r && r.reply) await this.reply(e.platform, r.reply);
           if (r && r.redeem) {
             extra.push({ id: `redeem-${e.id}`, at: this.now(), platform: e.platform, kind: 'redeem', user: e.user, ...r.redeem });
@@ -425,9 +444,17 @@ export class CanalCore {
     if (real.length) await this.applyGoals(real);
 
     // sorteio: palavra-chave e comandos do minigame (só chat de verdade, sem bloqueados)
+    // 0.7.0: comandos personalizados e prontos (depois dos de pontos) e contagem para os temporizadores
     for (const e of real) {
-      if (e.kind === 'chat' && !e.blocked && !e.old) await this.gw.onChat(e, cfg);
+      if (e.kind !== 'chat' || e.blocked || e.old) continue;
+      this.commands.countLine();
+      if (!pointsCmd.has(e.id)) {
+        const r = await this.commands.handle(e, cfg).catch((err) => { console.error('OVL_CMD', err && err.message); return null; });
+        if (r && r.reply) await this.reply(e.platform, r.reply, cfg.commands.replyYouTube);
+      }
+      await this.gw.onChat(e, cfg);
     }
+    if (real.some((e) => e.kind === 'chat')) await this.commands.ensureTimers();
 
     const all = [...out, ...extra];
     const others = [];
@@ -522,9 +549,10 @@ export class CanalCore {
       await this.pushStatus();
       return { ok: false, error: 'no_live' };
     }
-    await this.ctx.storage.put('yt', { running: true, liveChatId: live.liveChatId, title: live.title, pageToken: '', first: true, errors: 0, lastViewerAt: this.now() });
+    await this.ctx.storage.put('yt', { running: true, liveChatId: live.liveChatId, title: live.title, startedAt: live.startedAt || this.now(), pageToken: '', first: true, errors: 0, lastViewerAt: this.now() });
     await this.schedule('yt', this.now() + 500);
     await this.ensureTick();
+    await this.commands.ensureTimers();
     await this.pushStatus();
     return { ok: true, title: live.title };
   }
@@ -682,8 +710,10 @@ export class CanalCore {
       case '/gw/reset': return json(await this.gw.reset());
       case '/gw/bots': return json(await this.gw.addBots(body.n));
       case '/gw/remove': return json(await this.gw.remove(String(body.k || '')));
-      case '/gw/test-game': return json(await this.gw.testGame(String(body.mode || ''), body.bots, String(body.bonus || 'normal')));
+      case '/gw/test-game': return json(await this.gw.testGame(String(body.mode || ''), body.bots, String(body.bonus || 'normal'), String(body.win || 'survivor'), Number(body.time) || 0));
       case '/gw/test-input': return json(await this.gw.testInput());
+      // ---- 0.7.0: aba Comandos (testar sem mandar no chat)
+      case '/cmd/test': return json(await this.testCommand(body));
       case '/gw/history': {
         const item = await this.gw.historyItem(String(url.searchParams.get('id') || ''));
         return json(item ? { ok: true, item } : { ok: false, error: 'not_found' }, item ? 200 : 404);
@@ -706,9 +736,23 @@ export class CanalCore {
         await this.points.clearAll();
         this.points.v = null;
         this.gw = new Giveaways(this);
+        this.commands = new Commands(this);
         return json({ ok: true });
       default: return json({ error: 'not_found' }, 404);
     }
+  }
+
+  /** Painel: o que o bot responderia (como dono do canal), sem mandar nada. */
+  async testCommand(body) {
+    const text = String(body.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
+    const platform = body.platform === 'youtube' ? 'youtube' : 'twitch';
+    const level = ['all', 'sub', 'mod'].indexOf(body.as);
+    const badges = [[], ['subscriber', 'member'], ['broadcaster']][level < 0 ? 2 : level];
+    const e = { id: 'panel-test', at: this.now(), platform, kind: 'chat', user: { id: 'panel', name: String(body.name || 'Teste').slice(0, 40), badges }, parts: [{ t: 'text', v: text }] };
+    const cfg = await this.getConfig();
+    const r = await this.commands.handle(e, cfg, { dry: true });
+    if (!r) return { ok: true, found: false, reply: '' };
+    return { ok: true, found: true, denied: Boolean(r.denied), reply: r.reply || '' };
   }
 
   async webSocketMessage(ws, message) {

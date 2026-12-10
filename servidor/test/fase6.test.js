@@ -132,8 +132,9 @@ test('perfis de alerta: limpos, com nome, no máximo 8; o widget escolhe o perfi
 // ------------------------------------------------------------------ minigames
 test('bônus de sub/membro: opcional; quem tem bônus começa com mais vida; registro confere', () => {
   const players = Array.from({ length: 12 }, (_, i) => ({ n: `p${i}`, w: 1, s: i < 3 ? 1 : 0 }));
-  const off = simulate({ mode: 'arena', seed: 's1', players, inputs: [], bonus: 0 });
-  const big = simulate({ mode: 'arena', seed: 's1', players, inputs: [], bonus: 3 });
+  // vida base 100 = arena da Fase 6 (fo-games-2); na 0.7.0 a vida depende da classe (fase7.test.js)
+  const off = simulate({ mode: 'arena', seed: 's1', players, inputs: [], bonus: 0, algo: 'fo-games-2' });
+  const big = simulate({ mode: 'arena', seed: 's1', players, inputs: [], bonus: 3, algo: 'fo-games-2' });
   assert.equal(off.maxHp[0], 100);
   assert.equal(big.maxHp[0], 135);
   assert.equal(big.maxHp[5], 100);

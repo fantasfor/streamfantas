@@ -5,6 +5,7 @@ export const SECTIONS = [
   { page: 'alertas', nav: 'nav.alerts', phase: 3, ready: true },
   { page: 'metas', nav: 'nav.goals', phase: 3, ready: true },
   { page: 'pontos', nav: 'nav.points', phase: 3, ready: true },
+  { page: 'comandos', nav: 'nav.commands', phase: 7, ready: true },
   { page: 'moderacao', nav: 'nav.moderation', phase: 3, ready: true },
   { page: 'sorteio', nav: 'nav.giveaway', phase: 4, ready: true },
   { page: 'minigames', nav: 'nav.minigames', phase: 4, ready: true },

@@ -148,6 +148,46 @@ export async function sendChat({ env, fetchFn, token, broadcasterId, text }) {
   return { ok: true };
 }
 
+// ------------------------------------------------------------------ 0.7.0: comandos prontos (aba Comandos)
+// Leituras públicas da Helix com o token de app (sem permissão nova do streamer).
+async function helixGet({ env, fetchFn, token, path }) {
+  const res = await fetchFn(`${HELIX}/${path}`, { headers: { Authorization: `Bearer ${token || await appToken(env, fetchFn)}`, 'Client-Id': cfg(env, 'TWITCH_CLIENT_ID') } });
+  if (!res.ok) return null;
+  return res.json().catch(() => null);
+}
+
+/** Live no ar agora: hora de início (ISO) ou '' se está offline. null = não deu para saber. */
+export async function streamStartedAt({ env, fetchFn, broadcasterId }) {
+  const data = await helixGet({ env, fetchFn, path: `streams?${new URLSearchParams({ user_id: broadcasterId })}` });
+  if (!data) return null;
+  const s = (data.data || [])[0];
+  return s ? String(s.started_at || '') : '';
+}
+
+/** Título e categoria de um canal. */
+export async function channelInfo({ env, fetchFn, broadcasterId }) {
+  const data = await helixGet({ env, fetchFn, path: `channels?${new URLSearchParams({ broadcaster_id: broadcasterId })}` });
+  const c = data && (data.data || [])[0];
+  return c ? { title: String(c.title || ''), game: String(c.game_name || ''), name: String(c.broadcaster_name || ''), login: String(c.broadcaster_login || '') } : null;
+}
+
+/** Usuário pelo login ("fantasfor"): id, nome e data de criação da conta. */
+export async function userByLogin({ env, fetchFn, login }) {
+  const clean = String(login || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_]/g, '').slice(0, 25);
+  if (!clean) return null;
+  const data = await helixGet({ env, fetchFn, path: `users?${new URLSearchParams({ login: clean })}` });
+  const u = data && (data.data || [])[0];
+  return u ? { id: String(u.id), login: String(u.login || clean), name: String(u.display_name || u.login || clean), createdAt: String(u.created_at || '') } : null;
+}
+
+/** Desde quando segue o canal (ISO), '' se não segue, null se não deu para conferir. Escopo moderator:read:followers. */
+export async function followedAt({ env, fetchFn, token, broadcasterId, userId }) {
+  const data = await helixGet({ env, fetchFn, token, path: `channels/followers?${new URLSearchParams({ broadcaster_id: broadcasterId, user_id: userId })}` });
+  if (!data) return null;
+  const f = (data.data || [])[0];
+  return f ? String(f.followed_at || '') : '';
+}
+
 /** Fase 4 (sorteio "só seguidores"): true/false, ou null se não deu para conferir. Escopo moderator:read:followers. */
 export async function isFollower({ env, fetchFn, token, broadcasterId, userId }) {
   const q = new URLSearchParams({ broadcaster_id: broadcasterId, user_id: userId });

@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.7.0",
+    "date": "2026-12-10",
+    "pt": {
+      "added": [
+        "Sons nos minigames (golpes, flechas, tiros, motor, batidas e vitória), gerados no próprio OBS, com volume e opção de desligar nas configurações do minigame",
+        "Arena medieval com duas classes: guerreiro (capacete, luta de perto) e arqueiro (chapéu, atira de longe). Quem entra escolhe no chat, ex.: \"!sorteio guerreiro\" ou \"!sorteio arqueiro\"; sem escolha, a classe é sorteada",
+        "Arena de tiro com dois modos de vitória: \"último sobrevivente\" ou \"mais abates\" em um tempo escolhido (quem cai volta ao jogo)",
+        "Som na prévia da página Minigames, com volume",
+        "Sorteio: novos jeitos de mostrar o vencedor no OBS: roda girando, nomes desaparecendo ou mostrar de uma vez, com a duração da animação escolhida (o vencedor continua sendo sorteado no servidor antes)",
+        "Nova aba Comandos: comandos seus (ex.: !discord) com resposta, variáveis, tempo de espera e quem pode usar; botão para testar sem mandar no chat",
+        "Comandos prontos para ligar e desligar: !uptime, !followage, !accountage, !so, !game, !title e !comandos (os de pontos, como !pontos e !top, também aparecem na aba)",
+        "Temporizadores: mensagem automática a cada X minutos, só com a live no ar e com um mínimo de mensagens no chat; no YouTube ficam desligados por padrão por causa da cota"
+      ],
+      "changed": [
+        "Soldados da arena medieval desenhados como bonecos cilíndricos, com espada e escudo ou arco",
+        "Arena de tiro: ninguém atravessa muros, caixotes e pedras, e o cenário não tem mais objetos encavalados",
+        "Corrida: os carros seguem a pista sempre de frente, não giram nem capotam, e batem uns nos outros, se empurrando",
+        "Sorteios antigos continuam podendo ser conferidos no histórico (o minigame novo usa a regra fo-games-3)"
+      ],
+      "fixed": []
+    },
+    "en": {
+      "added": [
+        "Minigame sound effects (hits, arrows, shots, engines, bumps and victory), generated inside OBS, with volume and mute in the minigame settings",
+        "Medieval arena with two classes: warrior (helmet, close combat) and archer (hat, shoots from afar). Entrants pick in chat, e.g. \"!giveaway warrior\" or \"!giveaway archer\"; with no choice the class is random",
+        "Shooting arena with two win modes: \"last one standing\" or \"most kills\" within a chosen time (fallen players come back)",
+        "Sound in the Minigames page preview, with volume",
+        "Giveaway: new ways to show the winner in OBS: spinning wheel, names disappearing or show at once, with a chosen animation length (the server still draws the winner first)",
+        "New Commands tab: your own commands (e.g. !discord) with reply, variables, cooldown and who can use them; a button to test without sending to chat",
+        "Ready-made commands to turn on and off: !uptime, !followage, !accountage, !so, !game, !title and !comandos (points commands like !pontos and !top also show in the tab)",
+        "Timers: automatic message every X minutes, only while live and with a minimum of chat messages; off on YouTube by default because of the quota"
+      ],
+      "changed": [
+        "Medieval arena soldiers drawn as cylinder figures, with sword and shield or bow",
+        "Shooting arena: nobody walks through walls, crates or rocks, and the scenery no longer has overlapping objects",
+        "Race: cars always face along the track, never spin or flip, and bump into each other, pushing each other",
+        "Older giveaways can still be verified in the history (the new minigames use the fo-games-3 rules)"
+      ],
+      "fixed": []
+    }
+  },
+  {
     "version": "0.6.0",
     "date": "2026-12-10",
     "pt": {

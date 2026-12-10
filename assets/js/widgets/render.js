@@ -7,6 +7,19 @@ import { LOGO } from '../icons.js';
 import { STAGE, safeImageUrl, safeFrameUrl } from './schema.js';
 import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor } from './settings.js';
 import { createGameView } from '../games/view.js';
+import { revealMs } from '../games/giveaway-spec.js';
+
+/** Clareia (k > 0) ou escurece (k < 0) uma cor #rrggbb. */
+function shadeHex(hex, k) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return '#555555';
+  const v = parseInt(m[1], 16);
+  const ch = (s) => {
+    const x = (v >> s) & 255;
+    return Math.round(k < 0 ? x * (1 + k) : x + (255 - x) * k);
+  };
+  return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, '0')).join('')}`;
+}
 
 const EMOTE_HOSTS = ['static-cdn.jtvnw.net', 'yt3.ggpht.com', 'yt4.ggpht.com', 'www.gstatic.com'];
 const NAME_COLORS = ['#ff7a90', '#c39bff', '#5fe0a0', '#ffd166', '#6fd3f5', '#ffa552', '#9be564', '#f58fd0'];
@@ -791,7 +804,7 @@ function mountGiveaway(root, ctx) {
     if (animate && p.confetti) confettiBurst(root, [p.accentColor, p.accent2Color, '#ffd166', '#ffffff']);
   }
 
-  function roulette(g) {
+  function roulette(g, ms) {
     card.textContent = '';
     card.appendChild(el('div', 'ow-gw-title', g.title));
     const win = el('div', 'ow-gw-reel');
@@ -805,13 +818,119 @@ function mountGiveaway(root, ctx) {
       const item = strip.children[32];
       if (!item) return;
       const target = item.offsetLeft + item.offsetWidth / 2 - win.clientWidth / 2;
-      strip.style.transition = 'transform 6s cubic-bezier(.12,.8,.2,1)';
+      strip.style.transition = `transform ${ms}ms cubic-bezier(.12,.8,.2,1)`;
       strip.style.transform = `translateX(${-target}px)`;
     });
-    timer = setTimeout(() => winnerCard(g, true), 6400);
+    timer = setTimeout(() => winnerCard(g, true), ms + 400);
   }
 
-  function boxes(g) {
+  // 0.7.0: roda com os nomes, gira e desacelera até parar no vencedor (ponteiro em cima)
+  function wheel(g, ms) {
+    card.textContent = '';
+    card.appendChild(el('div', 'ow-gw-title', g.title));
+    const names = g.draw.names && g.draw.names.length ? g.draw.names : [{ ...g.draw.winner, win: 1 }];
+    const wrap = el('div', 'ow-gw-wheel');
+    const cv = document.createElement('canvas');
+    wrap.appendChild(cv);
+    card.appendChild(wrap);
+    const size = Math.max(160, Math.floor(Math.min(root.clientWidth * 0.9, (root.clientHeight || 520) - (p.fontSize || 34) * 2.6)));
+    cv.width = size;
+    cv.height = size;
+    cv.style.width = `${size}px`;
+    cv.style.height = `${size}px`;
+    const c = cv.getContext('2d');
+    const n = names.length;
+    const seg = (Math.PI * 2) / n;
+    const winAt = Math.max(0, names.findIndex((x) => x.win));
+    const colors = [p.accentColor, p.accent2Color, shadeHex(p.accentColor, -0.35), shadeHex(p.accent2Color, -0.35)];
+    // ângulo final: o meio da fatia do vencedor embaixo do ponteiro (topo = -90°), depois de várias voltas
+    const turns = Math.max(3, Math.round(ms / 1600));
+    const end = -Math.PI / 2 - (winAt + 0.5) * seg + turns * Math.PI * 2;
+    const r = size / 2 - 6;
+    const font = Math.max(11, Math.min(size / 14, (r * seg) / 1.6));
+    function paint(rot) {
+      c.clearRect(0, 0, size, size);
+      c.save();
+      c.translate(size / 2, size / 2);
+      for (let i = 0; i < n; i += 1) {
+        const a0 = rot + i * seg;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.arc(0, 0, r, a0, a0 + seg);
+        c.closePath();
+        // A B A' B' ...; com número ímpar a última fatia ganha outra cor para não encostar na primeira igual
+        c.fillStyle = n % 2 && i === n - 1 && n > 1 ? '#3b3155' : colors[(i % 2) + (Math.floor(i / 2) % 2) * 2];
+        c.fill();
+        c.strokeStyle = 'rgba(0,0,0,.35)';
+        c.lineWidth = 2;
+        c.stroke();
+        c.save();
+        c.rotate(a0 + seg / 2);
+        c.fillStyle = '#fff';
+        c.font = `700 ${font}px '${p.font}', sans-serif`;
+        c.textAlign = 'right';
+        c.textBaseline = 'middle';
+        c.shadowColor = 'rgba(0,0,0,.8)';
+        c.shadowBlur = 4;
+        let label = names[i].n;
+        while (label.length > 3 && c.measureText(label).width > r * 0.78) label = label.slice(0, -1);
+        if (label !== names[i].n) label += '…';
+        c.fillText(label, r - 12, 0);
+        c.restore();
+      }
+      c.beginPath();
+      c.arc(0, 0, size * 0.07, 0, Math.PI * 2);
+      c.fillStyle = '#fff';
+      c.fill();
+      c.restore();
+      // ponteiro
+      c.beginPath();
+      c.moveTo(size / 2 - size * 0.045, 2);
+      c.lineTo(size / 2 + size * 0.045, 2);
+      c.lineTo(size / 2, size * 0.1);
+      c.closePath();
+      c.fillStyle = '#ffffff';
+      c.strokeStyle = 'rgba(0,0,0,.6)';
+      c.lineWidth = 3;
+      c.stroke();
+      c.fill();
+    }
+    const start = performance.now();
+    const step = (now) => {
+      if (!cv.isConnected) return;
+      const k = Math.min(1, (now - start) / ms);
+      paint(end * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    paint(0);
+    requestAnimationFrame(step);
+    timer = setTimeout(() => winnerCard(g, true), ms + 700);
+  }
+
+  // 0.7.0: os nomes somem um a um até sobrar o vencedor
+  function fade(g, ms) {
+    card.textContent = '';
+    card.appendChild(el('div', 'ow-gw-title', g.title));
+    const names = g.draw.names && g.draw.names.length ? g.draw.names : [{ ...g.draw.winner, win: 1 }];
+    const grid = el('div', 'ow-gw-fade');
+    if (names.length > 12) grid.classList.add('many');
+    const cells = names.map((e) => { const b = el('div', 'ow-gw-box'); b.appendChild(chip(e)); grid.appendChild(b); return b; });
+    card.appendChild(grid);
+    const order = cells.filter((_, i) => !names[i].win);
+    const last = cells[names.findIndex((x) => x.win)] || cells[0];
+    // começa rápido e fica mais lento perto do fim (suspense nos últimos)
+    const total = order.length;
+    order.forEach((cell, i) => {
+      const at = ms * (1 - ((total - i) / (total + 1)) ** 1.6);
+      setTimeout(() => { if (cell.isConnected) cell.classList.add('out'); }, at);
+    });
+    timer = setTimeout(() => {
+      last.classList.add('on');
+      timer = setTimeout(() => winnerCard(g, true), 900);
+    }, ms);
+  }
+
+  function boxes(g, ms) {
     card.textContent = '';
     card.appendChild(el('div', 'ow-gw-title', g.title));
     const grid = el('div', 'ow-gw-boxes');
@@ -825,10 +944,10 @@ function mountGiveaway(root, ctx) {
     let elapsed = 0;
     const hop = () => {
       cells.forEach((c) => c.classList.remove('on'));
-      const done = elapsed > 4800 && k % 12 === winAt;
+      const done = elapsed > ms * 0.8 && k % 12 === winAt;
       cells[k % 12].classList.add('on');
       if (done) { timer = setTimeout(() => winnerCard(g, true), 900); return; }
-      k += 1 + (elapsed < 3000 ? Math.floor(Math.random() * 3) : 0);
+      k += 1 + (elapsed < ms * 0.5 ? Math.floor(Math.random() * 3) : 0);
       elapsed += delay;
       delay = Math.min(360, delay * 1.06);
       timer = setTimeout(hop, delay);
@@ -850,9 +969,16 @@ function mountGiveaway(root, ctx) {
     card.style.background = rgba(p.bgColor, p.bgOpacity);
     card.style.borderColor = p.accentColor;
     if (g.status === 'done' && g.draw) {
-      const fresh = Date.now() - (g.draw.at || 0) < 6500 + 1500 && drawn !== `${g.id}:${g.draw.drawNo}`;
+      const ms = g.draw.secs === undefined ? 6000 : revealMs(g.draw); // sorteio antigo (sem secs): 6 s como antes
+      const style = g.draw.style || g.style;
+      const fresh = Date.now() - (g.draw.at || 0) < ms + 2000 && drawn !== `${g.id}:${g.draw.drawNo}`;
       drawn = `${g.id}:${g.draw.drawNo}`;
-      if (fresh) { if (g.style === 'boxes') boxes(g); else roulette(g); } else winnerCard(g, false);
+      if (!fresh) winnerCard(g, false);
+      else if (style === 'instant' || !ms) winnerCard(g, true);
+      else if (style === 'boxes') boxes(g, ms);
+      else if (style === 'wheel') wheel(g, ms);
+      else if (style === 'fade') fade(g, ms);
+      else roulette(g, ms);
       return;
     }
     card.textContent = '';
@@ -907,7 +1033,8 @@ function mountMinigame(root, ctx) {
   cv.className = 'ow-game-canvas';
   const hint = el('div', 'ow-game-hint', ctx.lang === 'en' ? 'The minigame shows up here during a giveaway (use "Test minigame")' : 'O minigame aparece aqui durante o sorteio (use "Testar minigame")');
   root.append(cv, hint);
-  const view = createGameView(cv, { lang: ctx.lang });
+  // som só no OBS (e na prévia da página Minigames, que pede); o editor e o sorteio ficam mudos para não somar com o OBS
+  const view = createGameView(cv, { lang: ctx.lang, sound: !ctx.preview || Boolean(ctx.previewSound) });
   const setShown = (on) => {
     root.classList.toggle('ow-game-off', !on);
     hint.hidden = on || !ctx.preview;
@@ -1084,7 +1211,7 @@ const MOUNT = {
 
 // ------------------------------------------------------------------ overlay inteiro
 // renderer.channel(msg) recebe do WebSocket: config, goals, top, alertctl, celebrate
-export function renderOverlay(stage, overlay, { preview = false, lang = 'pt' } = {}) {
+export function renderOverlay(stage, overlay, { preview = false, lang = 'pt', previewSound = false } = {}) {
   stage.classList.add('ow-stage');
   stage.style.width = `${STAGE.w}px`;
   stage.style.height = `${STAGE.h}px`;
@@ -1117,7 +1244,7 @@ export function renderOverlay(stage, overlay, { preview = false, lang = 'pt' } =
         const node = el('div', 'ow-widget');
         node.dataset.wid = w.id;
         stage.appendChild(node);
-        const h = mount(node, { preview, lang, shared });
+        const h = mount(node, { preview, lang, shared, previewSound });
         h.update(w);
         h.history(recent);
         cur = { type: w.type, node, h };

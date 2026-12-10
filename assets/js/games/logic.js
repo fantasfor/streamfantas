@@ -7,11 +7,17 @@
 // O jogo anda em "rodadas" de tempo fixo (ROUND_MS). frames[0] é o começo; a rodada r leva frames[r-1] a frames[r].
 // Comando do chat = { r: rodada, i: índice do participante, c: 'atk' | 'def' | 'turbo' }.
 import { makeRng, shuffle, DIRS } from './rng.js';
+import { inputsByRound, aliveList, finish } from './sim-util.js';
+import { simArena3, simShooter3, simRace3, CLASSES3, SHOOTER_WIN, SHOOTER_TIME } from './sim3.js';
+
+export { CLASSES3, SHOOTER_WIN, SHOOTER_TIME };
 
 // fo-games-1: Fase 4 (bônus = peso do sorteio). fo-games-2: Fase 6 (bônus configurável para sub/membro e
-// arena de tiro com cobertura). Os registros antigos guardam o algo e continuam conferindo igual.
-export const ALGO = 'fo-games-2';
-export const ALGOS = ['fo-games-1', 'fo-games-2'];
+// arena de tiro com cobertura). fo-games-3: 0.7.0 (arena com guerreiro/arqueiro escolhidos no chat, tiro com
+// colisão e modo "mais abates", corrida com batidas entre carros; ver sim3.js).
+// Os registros antigos guardam o algo e continuam conferindo igual.
+export const ALGO = 'fo-games-3';
+export const ALGOS = ['fo-games-1', 'fo-games-2', 'fo-games-3'];
 // bônus de sub da Twitch / membro do YouTube nos minigames (nível escolhido no sorteio)
 export const GAME_BONUS = ['off', 'small', 'normal', 'big'];
 export const BONUS_HP = [0, 10, 20, 35];
@@ -97,28 +103,23 @@ export function reelNames(seed, entries, winner, size = 40, at = 32) {
   return out;
 }
 
-// ------------------------------------------------------------------ utilidades da simulação
-function inputsByRound(inputs) {
-  const m = new Map();
-  for (const inp of inputs || []) {
-    if (!inp || !Number.isInteger(inp.r) || !Number.isInteger(inp.i)) continue;
-    if (!m.has(inp.r)) m.set(inp.r, []);
-    m.get(inp.r).push(inp);
-  }
-  return m;
-}
-
-function aliveList(hp) {
+/**
+ * 0.7.0: nomes da roda e do "nomes desaparecendo" (sem repetir), com o vencedor numa posição sorteada.
+ * Só para desenhar: o vencedor já foi decidido por drawClassic.
+ */
+export function pickNames(seed, entries, winner, size = 16) {
+  const rng = makeRng(`${seed}|names`);
+  const others = entries.filter((e) => e !== winner && e.k !== winner.k);
+  const want = Math.min(size - 1, others.length);
+  const pool = others.slice();
   const out = [];
-  for (let i = 0; i < hp.length; i += 1) if (hp[i] > 0) out.push(i);
+  for (let i = 0; i < want; i += 1) {
+    const j = i + rng.int(pool.length - i);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+    out.push(pool[i]);
+  }
+  out.splice(rng.int(out.length + 1), 0, winner);
   return out;
-}
-
-function finish(order, hp, extraKey) {
-  // order = eliminados do primeiro ao último; quem sobrou vem antes (mais vida primeiro)
-  const alive = aliveList(hp).sort((a, b) => (hp[b] - hp[a]) || ((extraKey ? extraKey(b) - extraKey(a) : 0)) || (a - b));
-  const placements = [...alive, ...order.slice().reverse()];
-  return { winner: placements[0], placements };
 }
 
 // ------------------------------------------------------------------ arena medieval (todos contra todos)
@@ -769,8 +770,10 @@ function simRace(rng, players, inputs, lite, ex) {
 }
 
 /**
- * Simulação completa. game = { mode, seed, players: [{ n, w, s }], inputs, algo, bonus }.
+ * Simulação completa. game = { mode, seed, players: [{ n, w, s, c }], inputs, algo, bonus, win, time }.
  * s = 1 para sub/membro; bonus = nível do bônus (0 a 3); algo ausente = o atual.
+ * c = classe escolhida no chat (arena, fo-games-3): 0 = sorteada, 1 = guerreiro, 2 = arqueiro.
+ * win/time (arena de tiro, fo-games-3): 'survivor' (último vivo) ou 'kills' (mais abates em time segundos).
  * lite = true: sem frames (o servidor só precisa do vencedor e do número de rodadas).
  */
 export function simulate(game, { lite = false } = {}) {
@@ -778,10 +781,13 @@ export function simulate(game, { lite = false } = {}) {
   const rng = makeRng(`${game.seed}|${game.mode}|${players.length}`);
   const g = { ...game, algo: ALGOS.includes(game.algo) ? game.algo : ALGO };
   const ex = extras(g);
+  const v3 = g.algo === 'fo-games-3';
   let out;
-  if (g.mode === 'arena') out = simArena(rng, players, g.inputs, lite, ex);
-  else if (g.mode === 'shooter') out = g.algo === 'fo-games-1' ? simShooterV1(rng, players, g.inputs, lite, ex) : simShooterV2(rng, players, g.inputs, lite, ex);
-  else out = simRace(rng, players, g.inputs, lite, ex);
+  if (g.mode === 'arena') out = v3 ? simArena3(rng, players, g.inputs, lite, ex) : simArena(rng, players, g.inputs, lite, ex);
+  else if (g.mode === 'shooter') {
+    if (v3) out = simShooter3(rng, players, g.inputs, lite, ex, { win: g.win, time: g.time });
+    else out = g.algo === 'fo-games-1' ? simShooterV1(rng, players, g.inputs, lite, ex) : simShooterV2(rng, players, g.inputs, lite, ex);
+  } else out = v3 ? simRace3(rng, players, g.inputs, lite, ex) : simRace(rng, players, g.inputs, lite, ex);
   return { mode: game.mode, roundMs: ROUND_MS[game.mode], decidedAt: out.rounds, ...out };
 }
 

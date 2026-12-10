@@ -13,13 +13,13 @@
 import { randomToken, sha256Hex } from './crypto.js';
 import { viewerKey, messageText } from './points.js';
 import {
-  ALGO, ALGOS, GAME_MODES, GAME_BONUS, COMMANDS, CMD_COOLDOWN, CMD_LEAD, INTRO_MS, ROUND_MS,
-  drawClassic, preselect, reelNames, simulate, roundAt,
+  ALGO, ALGOS, GAME_MODES, GAME_BONUS, SHOOTER_WIN, SHOOTER_TIME, COMMANDS, CMD_COOLDOWN, CMD_LEAD, INTRO_MS, ROUND_MS,
+  drawClassic, preselect, reelNames, pickNames, simulate, roundAt,
 } from '../../assets/js/games/logic.js';
-import { cleanGiveaway, MAX_ENTRIES, HISTORY_MAX } from '../../assets/js/games/giveaway-spec.js';
+import { cleanGiveaway, classFromText, MAX_ENTRIES, HISTORY_MAX, REVEAL_NAMES, revealMs } from '../../assets/js/games/giveaway-spec.js';
 
 const PUSH_MS = 800;
-const ANNOUNCE_MS = 7500;   // depois da animação da roleta
+const ANNOUNCE_EXTRA_MS = 1500; // anúncio no chat: logo depois que a animação mostra o vencedor
 const GAME_KEEP_MS = 60_000; // jogo terminado ainda vai para quem conecta
 const MAX_INPUTS = 3000;
 const CMD_WORDS = { '!atacar': 'atk', '!attack': 'atk', '!defender': 'def', '!defend': 'def', '!turbo': 'turbo' };
@@ -72,7 +72,7 @@ export class Giveaways {
     if (!pub) return null;
     return {
       ...pub, opts: this.gw.opts, warn: this.gw.warn || '',
-      entries: this.gw.entries.map((e) => ({ k: e.k, n: e.n, p: e.p, w: e.w, s: e.s ? 1 : 0, bot: Boolean(e.bot), paid: e.paid || 0 })),
+      entries: this.gw.entries.map((e) => ({ k: e.k, n: e.n, p: e.p, w: e.w, s: e.s ? 1 : 0, c: e.c || 0, bot: Boolean(e.bot), paid: e.paid || 0 })),
       winnersList: this.gw.winners.map((w) => ({ n: w.n, p: w.p, drawNo: w.drawNo, mode: w.mode, at: w.at })),
     };
   }
@@ -82,8 +82,8 @@ export class Giveaways {
     if (!g) return null;
     return {
       id: g.id, gwId: g.gwId || '', mode: g.mode, seed: g.seed, title: g.title, test: Boolean(g.test),
-      players: g.players.map((p) => ({ n: p.n, p: p.p, w: p.w, s: p.s ? 1 : 0 })), inputs: g.inputs, startAt: g.startAt,
-      algo: g.algo || ALGO, bonus: g.bonus || 0,
+      players: g.players.map((p) => ({ n: p.n, p: p.p, w: p.w, s: p.s ? 1 : 0, c: p.c || 0 })), inputs: g.inputs, startAt: g.startAt,
+      algo: g.algo || ALGO, bonus: g.bonus || 0, win: g.win || 'survivor', time: g.time || 0,
       status: g.status, result: g.result || null, chatCommands: g.chatCommands !== false,
     };
   }
@@ -140,7 +140,8 @@ export class Giveaways {
     this.pushGw(true);
     if (opts.announce) {
       const pts = (await this.core.getConfig()).points.name;
-      await this.announce(`${opts.title}: digite ${opts.keyword} no chat para participar!${opts.cost ? ` (custa ${opts.cost} ${pts})` : ''}`);
+      const cls = opts.mode === 'arena' ? ` Escolha a classe: ${opts.keyword} guerreiro ou ${opts.keyword} arqueiro.` : '';
+      await this.announce(`${opts.title}: digite ${opts.keyword} no chat para participar!${opts.cost ? ` (custa ${opts.cost} ${pts})` : ''}${cls}`);
     }
     return { ok: true, gw: this.ownerGw() };
   }
@@ -221,17 +222,26 @@ export class Giveaways {
     const text = lower(messageText(e));
     if (!text) return;
     const word = text.split(/\s+/)[0];
-    if (this.gw && this.gw.status === 'open' && word === this.gw.opts.keyword) await this.enter(e, cfg);
+    if (this.gw && this.gw.status === 'open' && word === this.gw.opts.keyword) await this.enter(e, cfg, classFromText(text));
     if (this.game && this.game.status === 'running' && CMD_WORDS[word]) await this.chatCommand(e, CMD_WORDS[word]);
   }
 
-  async enter(e, cfg) {
+  /** c = classe da arena escolhida na mensagem (0 = sorteada). Quem já entrou pode trocar a classe sem pagar de novo. */
+  async enter(e, cfg, c = 0) {
     const g = this.gw;
     const o = g.opts;
     const k = viewerKey(e);
     if (!k || e.blocked) return false;
     if (o.platforms !== 'both' && o.platforms !== e.platform) return false;
-    if (g.entries.length >= MAX_ENTRIES || g.entries.some((x) => x.k === k)) return false;
+    const already = g.entries.find((x) => x.k === k);
+    if (already) {
+      if (!c || already.c === c) return false;
+      already.c = c;
+      await this.saveGw();
+      this.pushGw();
+      return true;
+    }
+    if (g.entries.length >= MAX_ENTRIES) return false;
     const badges = (e.user && e.user.badges) || [];
     const isSub = badges.includes('subscriber') || badges.includes('broadcaster');
     const isMember = badges.includes('member') || (e.platform === 'youtube' && badges.includes('broadcaster'));
@@ -261,7 +271,7 @@ export class Giveaways {
     const member = badges.includes('member');
     if (sub) w = Math.max(w, o.subWeight);
     if (member) w = Math.max(w, o.memberWeight);
-    g.entries.push({ k, n: e.user.name, p: e.platform, w, s: sub || member ? 1 : 0, at: this.now(), paid });
+    g.entries.push({ k, n: e.user.name, p: e.platform, w, s: sub || member ? 1 : 0, c, at: this.now(), paid });
     await this.saveGw();
     this.pushGw();
     return true;
@@ -289,7 +299,7 @@ export class Giveaways {
       const p = num % 3 === 0 ? 'youtube' : 'twitch';
       const s = Math.random() < 0.2;
       const extra = s ? (p === 'twitch' ? opts.subWeight || 1 : opts.memberWeight || 1) : 1;
-      out.push({ k: `bot:${num}`, n: name, p, w: extra, s: s ? 1 : 0, at: this.now(), paid: 0, bot: true });
+      out.push({ k: `bot:${num}`, n: name, p, w: extra, s: s ? 1 : 0, c: num % 3, at: this.now(), paid: 0, bot: true });
     }
     return out;
   }
@@ -334,17 +344,20 @@ export class Giveaways {
       g.revealed = true;
       g.status = 'done';
       g.winners.push({ k: win.k, n: win.n, p: win.p, at: now, drawNo, mode });
+      // 0.7.0: a animação (roleta, caixas, roda, nomes sumindo ou direto) só mostra o vencedor já sorteado acima
+      const style = g.opts.style;
       g.draw = {
-        at: now, drawNo, style: g.opts.style, winner: { n: win.n, p: win.p },
-        reel: reelNames(seed, list, win).map((e) => ({ n: e.n, p: e.p })),
+        at: now, drawNo, style, secs: style === 'instant' ? 0 : g.opts.revealTime, winner: { n: win.n, p: win.p },
+        reel: style === 'roulette' || style === 'boxes' ? reelNames(seed, list, win).map((e) => ({ n: e.n, p: e.p })) : [],
       };
+      if (REVEAL_NAMES[style]) g.draw.names = pickNames(seed, list, win, REVEAL_NAMES[style]).map((e) => ({ n: e.n, p: e.p, win: e === win ? 1 : 0 }));
       await this.saveGw();
       await this.record({ mode, seed, entries: list, winnerIdx: idx, winner: win });
       this.pushGw(true);
       if (g.opts.announce && !g.test) {
         g.pending = fill(g.opts.winnerMsg, { nome: win.n, premio: g.opts.title });
         await this.saveGw();
-        await this.core.schedule('gwAnnounce', now + ANNOUNCE_MS);
+        await this.core.schedule('gwAnnounce', now + revealMs(g.draw) + ANNOUNCE_EXTRA_MS);
       }
       return { ok: true, gw: this.ownerGw() };
     }
@@ -356,7 +369,7 @@ export class Giveaways {
     await this.saveGw();
     await this.startGame({
       mode, seed, title: g.opts.title, test: g.test, gwId: g.id, drawNo, chatCommands: g.opts.chatCommands,
-      bonus: Math.max(0, GAME_BONUS.indexOf(g.opts.gameBonus)),
+      bonus: Math.max(0, GAME_BONUS.indexOf(g.opts.gameBonus)), win: g.opts.shooterWin, time: g.opts.shooterTime,
       players: pick.map((i) => list[i]), entries: list, picked: pick,
     });
     this.pushGw(true);
@@ -373,13 +386,16 @@ export class Giveaways {
   }
 
   // -------------------------------------------------------------- minigame
-  async startGame({ mode, seed, title, test, gwId = '', drawNo = 0, chatCommands = true, bonus = 0, players, entries = null, picked = null }) {
+  async startGame({ mode, seed, title, test, gwId = '', drawNo = 0, chatCommands = true, bonus = 0, win = 'survivor', time = 0, players, entries = null, picked = null }) {
     const now = this.now();
+    const kills = mode === 'shooter' && SHOOTER_WIN.includes(win) && win === 'kills';
     this.game = {
       id: randomToken(6), gwId, drawNo, mode, seed, title, test: Boolean(test), chatCommands, algo: ALGO, bonus,
-      players: players.map((e) => ({ k: e.k, n: e.n, p: e.p, w: e.w || 1, s: e.s ? 1 : 0 })),
+      win: kills ? 'kills' : 'survivor',
+      time: kills ? Math.max(SHOOTER_TIME.min, Math.min(SHOOTER_TIME.max, Math.round(Number(time) || SHOOTER_TIME.def))) : 0,
+      players: players.map((e) => ({ k: e.k, n: e.n, p: e.p, w: e.w || 1, s: e.s ? 1 : 0, c: e.c || 0 })),
       inputs: [], used: {}, startAt: now + INTRO_MS, status: 'running', rounds: 0,
-      audit: entries ? { entries: entries.map((e) => [e.n, e.p, e.w || 1, e.s ? 1 : 0]), picked } : null,
+      audit: entries ? { entries: entries.map((e) => [e.n, e.p, e.w || 1, e.s ? 1 : 0, e.c || 0]), picked } : null,
     };
     await this.planEnd();
     this.pushGame();
@@ -433,14 +449,14 @@ export class Giveaways {
     return { ok: false, error: 'cooldown' };
   }
 
-  async testGame(mode, bots, bonus = 'normal') {
+  async testGame(mode, bots, bonus = 'normal', win = 'survivor', time = 0) {
     await this.load();
     if (!GAME_MODES.includes(mode)) return { ok: false, error: 'bad_mode' };
     if (this.game && this.game.status === 'running') return { ok: false, error: 'game_running' };
     if (this.gw && this.gw.status === 'game') return { ok: false, error: 'busy' };
     const n = Math.max(2, Math.min(200, Math.floor(Number(bots) || 10)));
     const lv = Math.max(0, GAME_BONUS.indexOf(bonus));
-    await this.startGame({ mode, seed: randomToken(16), title: 'Teste com bots', test: true, bonus: lv, players: this.makeBots(n, 0, { subWeight: 2, memberWeight: 2 }) });
+    await this.startGame({ mode, seed: randomToken(16), title: 'Teste com bots', test: true, bonus: lv, win, time, players: this.makeBots(n, 0, { subWeight: 2, memberWeight: 2 }) });
     return { ok: true, game: this.publicGame() };
   }
 
@@ -463,20 +479,21 @@ export class Giveaways {
       gw.status = 'done';
       gw.winners.push({ k: win.k, n: win.n, p: win.p, at: this.now(), drawNo: g.drawNo, mode: g.mode });
       await this.saveGw();
-      await this.record({ mode: g.mode, seed: g.seed, entries: g.audit ? g.audit.entries : [], picked: g.audit && g.audit.picked, inputs: g.inputs, winnerIdx: res.winner, winner: win, rounds: res.rounds, algo: g.algo, bonus: g.bonus || 0 });
+      await this.record({ mode: g.mode, seed: g.seed, entries: g.audit ? g.audit.entries : [], picked: g.audit && g.audit.picked, inputs: g.inputs, winnerIdx: res.winner, winner: win, rounds: res.rounds, algo: g.algo, bonus: g.bonus || 0, win: g.win, time: g.time });
       this.pushGw(true);
       if (gw.opts.announce && !gw.test) await this.announce(fill(gw.opts.winnerMsg, { nome: win.n, premio: gw.opts.title }));
     }
   }
 
   // -------------------------------------------------------------- histórico (para conferir)
-  async record({ mode, seed, entries, picked = null, inputs = [], winnerIdx, winner, rounds = 0, algo = ALGO, bonus = 0 }) {
+  async record({ mode, seed, entries, picked = null, inputs = [], winnerIdx, winner, rounds = 0, algo = ALGO, bonus = 0, win = 'survivor', time = 0 }) {
     const g = this.gw;
     const at = this.now();
     const rec = {
       id: `${at}-${g.winners.length}`, at, algo: ALGOS.includes(algo) ? algo : ALGO, bonus, title: g.opts.title, mode, seed, seedHash: g.seedHash,
       count: entries.length, test: Boolean(g.test), winner: { n: winner.n, p: winner.p }, winnerIdx, rounds,
-      entries: entries.map((e) => (Array.isArray(e) ? e : [e.n, e.p, e.w || 1, e.s ? 1 : 0])), picked, inputs,
+      entries: entries.map((e) => (Array.isArray(e) ? e : [e.n, e.p, e.w || 1, e.s ? 1 : 0, e.c || 0])), picked, inputs,
+      win: win || 'survivor', time: time || 0,
     };
     await this.storage.put(`gwh:${String(at).padStart(15, '0')}`, rec);
     const all = await this.storage.list({ prefix: 'gwh:' });

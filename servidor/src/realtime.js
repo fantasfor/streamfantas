@@ -30,6 +30,7 @@
  *   GET  /api/giveaway                 (sessão)  sorteio atual, jogo, histórico
  *   GET  /api/giveaway/history?id=     (sessão)  registro completo (semente, inscritos, comandos) para conferir
  *   POST /api/giveaway/action          (sessão)  { action: open|close|draw|cancel|reset|bots|remove|test-game|test-input, ... }
+ * 0.7.0: POST /api/settings/commands (comandos e temporizadores) e POST /api/commands/test { text, platform, as }
  */
 import { AppError } from './accounts.js';
 import { makeOverlays } from './overlays.js';
@@ -458,9 +459,16 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
           mode: String(body.mode || '').slice(0, 20),
           bots: Number(body.bots) || 0,
           onlyGame: body.onlyGame === true,
+          win: body.win === 'kills' ? 'kills' : 'survivor', // 0.7.0: arena de tiro no teste com bots
+          time: Number(body.time) || 0,
         });
         if (!r.ok) throw new AppError(r.error || 'giveaway_error', 400);
         return json(r);
+      },
+      // ---- 0.7.0: aba Comandos (o que o bot responderia, sem mandar no chat)
+      'POST /api/commands/test': async (uid) => {
+        const body = await readBody(request);
+        return json(await callCanal(uid, '/cmd/test', { text: String(body.text || '').slice(0, 300), platform: body.platform === 'youtube' ? 'youtube' : 'twitch', as: ['all', 'sub', 'mod'].includes(body.as) ? body.as : 'mod', name: String(body.name || '').slice(0, 40) }));
       },
       'POST /api/points/merge': async (uid) => {
         const body = await readBody(request);
@@ -475,7 +483,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
         return json(r);
       },
     };
-    const sp = /^\/api\/settings\/(alerts|goals|points|moderation|presets)$/.exec(path);
+    const sp = /^\/api\/settings\/(alerts|goals|points|moderation|presets|commands)$/.exec(path);
     if (sp && m === 'POST') {
       const uid = await sessionUid(request);
       return json(await saveSettings(uid, sp[1], await readBody(request, 300_000))); // perfis de alerta deixam maior

@@ -228,6 +228,9 @@ export const WIDGETS = {
       colorA: P.color('#a970ff'),
       colorB: P.color('#ff4f5e'),
       confetti: P.bool(true),
+      // 0.7.0: efeitos sonoros gerados no próprio OBS (golpes, tiros, motor, vitória)
+      sound: P.bool(true),
+      volume: { type: 'number', def: 50, min: 0, max: 100, step: 5 },
     },
   },
   // ---------------------------------------------------------------- Fase 6

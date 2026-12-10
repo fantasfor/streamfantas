@@ -1,9 +1,12 @@
 // Desenho dos minigames (Fase 4; cenários e movimentos novos na Fase 6) num canvas 1920x1080. Só DESENHA: o resultado vem de games/logic.js
 // (a mesma simulação que o servidor roda). Aqui pode usar Math.random/sin/cos à vontade (confete, enfeites).
 //
-// createGameView(canvas, { lang }) -> { setGame(game, serverNow), addInput(id, input), end(id, result, cancelled),
+// createGameView(canvas, { lang, sound }) -> { setGame(game, serverNow), addInput(id, input), end(id, result, cancelled),
 //                                        setProps(p), onShow(fn), destroy() }
+// sound = false: nunca toca som (prévias do editor e do sorteio, para não somar com o OBS).
 import { simulate, ARENA, SHOOTER, RACE, RACE_STATE, CLASSES } from './logic.js';
+import { RACE3 } from './sim3.js';
+import { createGameSound } from './sound.js';
 
 const W = 1920;
 const H = 1080;
@@ -20,6 +23,7 @@ const TEXT = {
     zone: 'A zona está fechando!', outZone: '{b} ficou fora da zona', hs: '{a} eliminou {b} com tiro na cabeça',
     boost: '{a} pegou um turbo!', oil: '{a} derrapou no óleo!', crash: '{a} bateu!', lastLap: 'Última volta!', finish: '{a} cruzou a linha em {p}º!',
     place: '{p}º lugar', winKills: '{k} abate(s)', test: 'TESTE',
+    time: 'Tempo: {t}', killsGoal: 'Quem tiver mais abates em {t} vence!', classes: 'Guerreiros: {w}  ·  Arqueiros: {a}',
   },
   en: {
     arena: 'Medieval Arena', shooter: 'Shooting Arena', race: 'Kart Race',
@@ -30,6 +34,7 @@ const TEXT = {
     zone: 'The zone is closing!', outZone: '{b} got caught outside the zone', hs: '{a} took out {b} with a headshot',
     boost: '{a} grabbed a turbo!', oil: '{a} slipped on oil!', crash: '{a} crashed!', lastLap: 'Final lap!', finish: '{a} crossed the line in {p}!',
     place: '{p} place', winKills: '{k} kill(s)', test: 'TEST',
+    time: 'Time: {t}', killsGoal: 'Most kills in {t} wins!', classes: 'Warriors: {w}  ·  Archers: {a}',
   },
 };
 
@@ -64,6 +69,18 @@ function colorOf(name) {
   for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length];
 }
+
+/** Cor mais clara (k > 0) ou mais escura (k < 0). */
+function shade(hex, k) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  const c = m ? [1, 2, 3].map((j) => parseInt(m[j], 16)) : [169, 112, 255];
+  const to = k > 0 ? 255 : 0;
+  const a = Math.abs(k);
+  return `rgb(${c.map((v) => Math.round(v + (to - v) * a)).join(',')})`;
+}
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.floor(s % 60))).padStart(2, '0')}`;
+// classes antigas (fo-games-1/2) desenhadas com o visual novo
+const OLD_CLS = { sword: 'warrior', shield: 'warrior', bow: 'archer' };
 
 function hexA(hex, a) {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
@@ -118,12 +135,15 @@ function stadiumSub(ctx, grow = 0) {
 }
 
 // ------------------------------------------------------------------ a vista
-export function createGameView(canvas, { lang = 'pt' } = {}) {
+export function createGameView(canvas, { lang = 'pt', sound = true } = {}) {
   const ctx = canvas.getContext('2d');
   canvas.width = W;
   canvas.height = H;
   const L = TEXT[lang] || TEXT.pt;
-  let props = { names: 'auto', nameSize: 18, showFeed: true, showBoard: true, sceneOpacity: 100, colorA: '#a970ff', colorB: '#ff4f5e', confetti: true };
+  let props = { names: 'auto', nameSize: 18, showFeed: true, showBoard: true, sceneOpacity: 100, colorA: '#a970ff', colorB: '#ff4f5e', confetti: true, sound: true, volume: 50 };
+  const snd = sound ? createGameSound() : null;
+  const applySound = () => { if (snd) snd.set({ on: props.sound !== false, volume: props.volume ?? 50 }); };
+  applySound();
   let game = null;
   let sim = null;
   let offset = 0;
@@ -139,8 +159,47 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
       done: 0, feed: [], narr: [], narrNow: null, kills: new Int32Array(game.players.length),
       atkUntil: new Int32Array(game.players.length), defUntil: new Int32Array(game.players.length), boostUntil: new Int32Array(game.players.length),
       firstBlood: false, zoneSaid: false, lastLapSaid: false, duelSaid: false, leftSaid: new Set(), confetti: [], confettiOn: false,
-      colors: game.players.map((p) => colorOf(p.n)),
+      colors: game.players.map((p) => colorOf(p.n)), sndDone: 0, beep: 99, goSaid: false, winSaid: false,
     };
+  }
+
+  // ---------------------------------------------------------------- som (0.7.0)
+  const kills3 = () => sim && sim.win === 'kills';
+  const clsName = (i) => (sim.classes ? sim.classes[sim.cls[i]] : OLD_CLS[CLASSES[sim.cls[i]]] || 'warrior');
+  /** Toca os sons dos eventos da rodada r, cada um no instante em que aparece no desenho. */
+  function soundRound(r, frac) {
+    if (!snd) return;
+    const ev = sim.events[r] || [];
+    const ms = sim.roundMs / 1000;
+    const at = (f) => (f - frac) * ms;
+    const mode = game.mode;
+    const many = game.players.length > 60 ? 0.6 : 1;
+    for (const e of ev) {
+      const jit = ((e.a * 13 + (e.b || 0) * 7) % 10) * 0.006; // espalha os sons que cairiam juntos
+      if (e.t === 'cmd') snd.play('cmd', { at: at(0.05) });
+      if (mode === 'arena') {
+        const f = 0.5 + (e.s || 0) * 0.2 + jit;
+        const ranged = e.rg !== undefined ? e.rg : (e.t === 'hit' || e.t === 'miss') && clsName(e.a) === 'archer';
+        if ((e.t === 'hit' || e.t === 'miss') && ranged) snd.play('arrow', { at: at(f - 0.1), gain: 0.8 * many });
+        if (e.t === 'hit') snd.play(ranged ? 'thud' : 'hit', { at: at(f), gain: (e.crit ? 1 : 0.75) * many, pitch: e.crit ? 0.85 : 0.9 + jit * 3 });
+        if (e.t === 'block' && !e.rg) snd.play('clash', { at: at(f), gain: 0.8 * many, pitch: 0.9 + jit * 3 });
+        if (e.t === 'counter') snd.play('hit', { at: at(f), gain: 0.7 * many });
+        if (e.t === 'kill') snd.play('kill', { at: at(f + 0.05), gain: 0.8 });
+      } else if (mode === 'shooter') {
+        if (e.t === 'shot') {
+          const f = 0.42 + ((e.a * 7) % 10) * 0.035;
+          snd.play('shot', { at: at(f), gain: 0.55 * many, pitch: 0.85 + ((e.a * 3) % 7) * 0.05 });
+          if (e.blk) snd.play('ricochet', { at: at(f + 0.08), gain: 0.6 * many });
+        }
+        if (e.t === 'kill') snd.play('kill', { at: at(0.7), gain: 0.7 });
+        if (e.t === 'spawn') snd.play('spawn', { at: at(0.1), gain: 0.5 });
+      } else {
+        if (e.t === 'boost') snd.play('boost', { at: at(0.1) });
+        if (e.t === 'crash') snd.play('crash', { at: at(0.1), gain: 0.8 });
+        if (e.t === 'bump') snd.play('bump', { at: at(0.2 + jit * 8), gain: 0.7 });
+        if (e.t === 'finish' && e.pos <= 3) snd.play('finish', { at: at(0.5) });
+      }
+    }
   }
 
   function show(on) {
@@ -196,7 +255,9 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
       }
     }
     if (quiet) return;
-    if (mode !== 'race') {
+    if (kills3()) {
+      if (r === 1) say(fill(L.killsGoal, { t: mmss(sim.time) }));
+    } else if (mode !== 'race') {
       const n = aliveAt(r);
       for (const k of [10, 5, 3]) if (n <= k && n > 2 && game.players.length > k && !st.leftSaid.has(k)) { st.leftSaid.add(k); say(fill(L.left, { n })); }
       if (n === 2 && !st.duelSaid && game.players.length > 2) {
@@ -324,12 +385,26 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     }
     const alive = aliveAt(r);
     const top = st.kills.length ? [...st.kills.keys()].filter((i) => st.kills[i] > 0).sort((a, b) => st.kills[b] - st.kills[a] || a - b).slice(0, 5) : [];
-    roundRect(ctx, x, y, 330, 70 + top.length * 34, 12);
+    // arena com classes: quantos de cada ainda estão de pé
+    let extra = '';
+    if (game.mode === 'arena' && sim.classes) {
+      const f = sim.frames[Math.min(r, sim.frames.length - 1)];
+      let w = 0;
+      let a = 0;
+      for (let i = 0; i < f.hp.length; i += 1) if (f.hp[i] > 0) { if (sim.cls[i] === 0) w += 1; else a += 1; }
+      extra = fill(L.classes, { w, a });
+    }
+    const head = extra ? 34 : 0;
+    roundRect(ctx, x, y, 330, 70 + head + top.length * 34, 12);
     ctx.fill();
-    text(`${L.alive}: ${alive}/${game.players.length}`, x + 20, y + 34, { size: 32, align: 'left', color: props.colorA });
+    if (kills3()) {
+      const left = Math.max(0, sim.time - (now() - game.startAt) / 1000);
+      text(fill(L.time, { t: mmss(Math.ceil(left)) }), x + 20, y + 34, { size: 32, align: 'left', color: left < 10 ? '#ffd166' : props.colorA });
+    } else text(`${L.alive}: ${alive}/${game.players.length}`, x + 20, y + 34, { size: 32, align: 'left', color: props.colorA });
+    if (extra) text(extra, x + 20, y + 72, { size: 20, align: 'left', stroke: false, weight: '600', color: '#ddd' });
     top.forEach((i, k) => {
-      text(name(i).slice(0, 18), x + 20, y + 84 + k * 34, { size: 24, align: 'left', stroke: false, weight: '600', color: st.colors[i] });
-      text(`${st.kills[i]} ${L.kills}`, x + 310, y + 84 + k * 34, { size: 22, align: 'right', stroke: false, color: '#ccc' });
+      text(name(i).slice(0, 18), x + 20, y + 84 + head + k * 34, { size: 24, align: 'left', stroke: false, weight: '600', color: st.colors[i] });
+      text(`${st.kills[i]} ${L.kills}`, x + 310, y + 84 + head + k * 34, { size: 22, align: 'right', stroke: false, color: '#ccc' });
     });
   }
 
@@ -387,10 +462,17 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
   /** Posição suave (Catmull-Rom entre as rodadas vizinhas): sem paradas bruscas entre uma rodada e outra. */
   const fr = (k) => sim.frames[Math.max(0, Math.min(sim.frames.length - 1, k))];
   function smooth(i, r, frac) {
-    const a = fr(r - 2);
-    const b = fr(r - 1);
+    let a = fr(r - 2);
+    let b = fr(r - 1);
     const c = fr(r);
-    const d = fr(r + 1);
+    let d = fr(r + 1);
+    if (c.lf) {
+      // modo "mais abates": quem voltou ao jogo aparece no lugar novo, sem deslizar do lugar onde caiu
+      const life = c.lf[i];
+      if (b.lf[i] !== life) b = c;
+      if (a.lf[i] !== life) a = b;
+      if (d.lf[i] !== life) d = c;
+    }
     return [catmull(a.x[i], b.x[i], c.x[i], d.x[i], frac), catmull(a.y[i], b.y[i], c.y[i], d.y[i], frac)];
   }
 
@@ -549,8 +631,170 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     }
   }
 
+  // Soldado = cilindro estilizado (0.7.0). Corpo, rosto e chapéu/capacete ficam numa imagem guardada por
+  // cor, classe, tamanho e lado; a cada quadro só a arma (que balança) e a vida são desenhadas.
+  const sprites = new Map();
+  function fighterSprite(color, cls, rad, face) {
+    const key = `${color}|${cls}|${rad}|${face}|${props.colorA}|${props.colorB}`;
+    let s = sprites.get(key);
+    if (s) return s;
+    if (sprites.size > 400) sprites.clear();
+    const cw = Math.ceil(rad * 4.4);
+    const ch = Math.ceil(rad * 4.6);
+    const ox = cw / 2;
+    const oy = Math.round(rad * 2.9);
+    const cv = document.createElement('canvas');
+    cv.width = cw;
+    cv.height = ch;
+    const c = cv.getContext('2d');
+    c.translate(ox, oy);
+    c.scale(face, 1);
+    const hw = rad * 0.78;
+    const top = -rad * 0.85;
+    const bot = rad * 0.8;
+    const cr = rad * 0.3;
+    const line = '#140a1e';
+    if (cls === 'archer') {
+      // aljava nas costas
+      c.save();
+      c.rotate(-0.35);
+      c.fillStyle = '#6b4424';
+      roundRect(c, -hw - rad * 0.15, top - rad * 0.35, rad * 0.38, rad * 1.2, rad * 0.12);
+      c.fill();
+      c.strokeStyle = line;
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.strokeStyle = '#f3e3c3';
+      c.lineWidth = 1.5;
+      for (let k = 0; k < 3; k += 1) { c.beginPath(); c.moveTo(-hw + k * rad * 0.1, top - rad * 0.35); c.lineTo(-hw - rad * 0.05 + k * rad * 0.1, top - rad * 0.65); c.stroke(); }
+      c.restore();
+    }
+    // corpo: lado do cilindro com luz vindo da frente-esquerda
+    const g = c.createLinearGradient(-hw, 0, hw, 0);
+    g.addColorStop(0, shade(color, -0.4));
+    g.addColorStop(0.38, shade(color, 0.18));
+    g.addColorStop(0.7, color);
+    g.addColorStop(1, shade(color, -0.5));
+    c.beginPath();
+    c.moveTo(-hw, top);
+    c.lineTo(-hw, bot);
+    c.ellipse(0, bot, hw, cr, 0, Math.PI, 0, true);
+    c.lineTo(hw, top);
+    c.closePath();
+    c.fillStyle = g;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = line;
+    c.stroke();
+    // cinto (guerreiro) ou alça da aljava (arqueiro)
+    if (cls === 'warrior') {
+      c.fillStyle = '#3b2a1c';
+      c.beginPath();
+      c.moveTo(-hw, rad * 0.18);
+      c.ellipse(0, rad * 0.18, hw, cr, 0, Math.PI, 0, true);
+      c.lineTo(hw, rad * 0.36);
+      c.ellipse(0, rad * 0.36, hw, cr, 0, 0, Math.PI, false);
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#ffd166';
+      c.fillRect(hw * 0.25, rad * 0.32, rad * 0.22, rad * 0.22);
+    } else {
+      c.strokeStyle = '#6b4424';
+      c.lineWidth = Math.max(2, rad * 0.16);
+      c.beginPath();
+      c.moveTo(-hw * 0.8, top + rad * 0.3);
+      c.lineTo(hw * 0.75, bot - rad * 0.1);
+      c.stroke();
+    }
+    // tampa de cima
+    c.beginPath();
+    c.ellipse(0, top, hw, cr, 0, 0, Math.PI * 2);
+    c.fillStyle = shade(color, 0.32);
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = line;
+    c.stroke();
+    // olhos virados para a frente
+    const ey = top + rad * 0.48;
+    for (const ex of [hw * 0.18, hw * 0.62]) {
+      c.fillStyle = '#fff';
+      c.beginPath(); c.ellipse(ex, ey, rad * 0.13, rad * 0.17, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#140a1e';
+      c.beginPath(); c.arc(ex + rad * 0.05, ey + rad * 0.02, rad * 0.075, 0, Math.PI * 2); c.fill();
+    }
+    if (cls === 'warrior') {
+      // capacete de aço com aba, protetor de nariz e penacho
+      const hg = c.createLinearGradient(-hw, 0, hw, 0);
+      hg.addColorStop(0, '#7d8492');
+      hg.addColorStop(0.4, '#eef1f6');
+      hg.addColorStop(1, '#5c6370');
+      c.beginPath();
+      c.ellipse(0, top + rad * 0.02, hw * 1.08, rad * 0.95, 0, Math.PI, 0);
+      c.closePath();
+      c.fillStyle = hg;
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = '#3b404a';
+      c.stroke();
+      c.fillStyle = '#9aa1ad';
+      roundRect(c, -hw * 1.14, top - rad * 0.06, hw * 2.28, rad * 0.2, rad * 0.08);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#9aa1ad';
+      c.fillRect(hw * 0.36, top + rad * 0.1, rad * 0.12, rad * 0.42);
+      c.fillStyle = props.colorB;
+      c.beginPath();
+      c.moveTo(-rad * 0.1, top - rad * 0.9);
+      c.quadraticCurveTo(-rad * 0.9, top - rad * 1.45, -rad * 1.05, top - rad * 0.45);
+      c.quadraticCurveTo(-rad * 0.55, top - rad * 0.95, rad * 0.12, top - rad * 0.78);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = line;
+      c.lineWidth = 1.5;
+      c.stroke();
+      // escudo redondo na lateral
+      c.beginPath();
+      c.ellipse(-hw * 0.95, rad * 0.15, rad * 0.32, rad * 0.5, 0, 0, Math.PI * 2);
+      c.fillStyle = props.colorA;
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = '#ffd166';
+      c.stroke();
+    } else {
+      // chapéu pontudo com aba e pena
+      c.fillStyle = '#3f7a3a';
+      c.beginPath();
+      c.moveTo(hw * 1.2, top + rad * 0.02);
+      c.quadraticCurveTo(hw * 0.4, top - rad * 0.95, -hw * 1.45, top - rad * 0.75);
+      c.quadraticCurveTo(-hw * 0.6, top - rad * 0.2, -hw * 1.1, top + rad * 0.08);
+      c.closePath();
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = '#1f3d1c';
+      c.stroke();
+      c.fillStyle = '#6b4424';
+      c.beginPath();
+      c.moveTo(-hw * 1.05, top + rad * 0.02);
+      c.lineTo(hw * 1.15, top - rad * 0.04);
+      c.lineTo(hw * 1.1, top + rad * 0.14);
+      c.lineTo(-hw * 1.0, top + rad * 0.18);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = props.colorA;
+      c.lineWidth = Math.max(2, rad * 0.14);
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-hw * 0.2, top - rad * 0.2);
+      c.quadraticCurveTo(-hw * 0.7, top - rad * 1.0, -hw * 1.5, top - rad * 1.25);
+      c.stroke();
+    }
+    s = { cv, ox, oy };
+    sprites.set(key, s);
+    return s;
+  }
+
   function drawFighter(i, x, y, hp, maxHp, rad, alpha, r, face, swing, bob) {
-    const cls = CLASSES[sim.cls[i]];
+    const cls = clsName(i);
     ctx.save();
     ctx.globalAlpha = alpha;
     // sombra no chão (não pula junto)
@@ -560,12 +804,14 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     ctx.fill();
     if (st.atkUntil[i] >= r) { ctx.beginPath(); ctx.arc(x, y - bob, rad + 9, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,79,94,0.3)'; ctx.fill(); }
     if (st.defUntil[i] >= r) { ctx.beginPath(); ctx.arc(x, y - bob, rad + 9, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(76,201,240,0.9)'; ctx.lineWidth = 4; ctx.stroke(); }
+    const sp = fighterSprite(st.colors[i], cls, rad, face);
+    ctx.drawImage(sp.cv, Math.round(x - sp.ox), Math.round(y - bob - sp.oy));
     ctx.translate(x, y - bob);
     ctx.scale(face, 1);
-    // arma atrás do corpo (escudo/arco ficam na frente)
-    if (cls === 'sword') {
+    if (cls === 'warrior') {
+      // espada na mão da frente
       ctx.save();
-      ctx.translate(rad * 0.7, rad * 0.15);
+      ctx.translate(rad * 0.85, rad * 0.2);
       ctx.rotate(-0.5 + swing * 2.1);
       ctx.strokeStyle = '#3b2a1c';
       ctx.lineWidth = 4;
@@ -582,56 +828,22 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
         ctx.beginPath(); ctx.arc(0, 0, rad * 1.2, -2.1, -2.1 + swing * 2.1); ctx.stroke();
       }
       ctx.restore();
-    }
-    // corpo com luz de cima
-    ctx.beginPath();
-    ctx.arc(0, 0, rad, 0, Math.PI * 2);
-    ctx.fillStyle = st.colors[i];
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#140a1e';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(-rad * 0.25, -rad * 0.3, rad * 0.55, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fill();
-    // capacete com viseira
-    ctx.beginPath();
-    ctx.arc(0, -rad * 0.2, rad * 0.58, Math.PI, 0);
-    ctx.fillStyle = '#cfd3dc';
-    ctx.fill();
-    ctx.strokeStyle = '#596070';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#1b1d24';
-    ctx.fillRect(rad * 0.05, -rad * 0.42, rad * 0.45, rad * 0.12);
-    if (cls === 'shield') {
-      const push = swing * rad * 0.35;
-      ctx.fillStyle = props.colorB;
-      roundRect(ctx, rad * 0.5 + push, -rad * 0.65, rad * 0.85, rad * 1.3, 5);
-      ctx.fill();
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(rad * 0.92 + push, 0, rad * 0.16, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffd166';
-      ctx.fill();
-    } else if (cls === 'bow') {
+    } else {
+      // arco na frente, corda puxada no disparo
       const pull = swing * rad * 0.45;
       ctx.strokeStyle = '#c98b4a';
       ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(rad * 0.55, 0, rad * 0.95, -Math.PI / 2.4, Math.PI / 2.4); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.arc(rad * 0.6, 0, rad * 0.95, -Math.PI / 2.4, Math.PI / 2.4); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(rad * 0.82, -rad * 0.88); ctx.lineTo(rad * 0.82 - pull, 0); ctx.lineTo(rad * 0.82, rad * 0.88); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rad * 0.87, -rad * 0.88); ctx.lineTo(rad * 0.87 - pull, 0); ctx.lineTo(rad * 0.87, rad * 0.88); ctx.stroke();
     }
     ctx.restore();
     // vida
     ctx.save();
     ctx.globalAlpha = alpha;
     const bw = rad * 2.4;
-    const by = y - bob - rad - 14;
+    const by = y - bob - rad * 2.45;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(x - bw / 2, by, bw, 6);
     const k = Math.max(0, hp / maxHp);
@@ -698,7 +910,7 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
         const dx = tx - x;
         const dy = ty - y;
         const d = Math.hypot(dx, dy) || 1;
-        const reach = CLASSES[sim.cls[i]] === 'bow' ? 6 : Math.min(26, d * 0.4);
+        const reach = clsName(i) === 'archer' ? 6 : Math.min(26, d * 0.4);
         const push = Math.sin(l.k * Math.PI);
         x += (dx / d) * reach * push;
         y += (dy / d) * reach * push;
@@ -718,7 +930,7 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
       if (e.t === 'hit' || e.t === 'miss') {
         const [ax, ay] = pos(e.a);
         const [bx, by] = pos(e.b);
-        if (CLASSES[sim.cls[e.a]] === 'bow') {
+        if (e.rg !== undefined ? e.rg : clsName(e.a) === 'archer') {
           const fk = (frac - (at - 0.1)) / 0.14;
           if (fk > 0 && fk < 1) {
             const x = lerp(ax, bx, fk);
@@ -763,6 +975,79 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
   const SX = (W - SHOOTER.w) / 2;
   const SY = 190;
   const coverKind = (c, k) => (c.kind === undefined ? (k % 2 ? 1 : 0) : c.kind);
+
+  /**
+   * Obstáculos do fo-games-3: desenhados exatamente do tamanho da colisão (muro e caixote = retângulo sem girar,
+   * pedra = círculo), para ninguém parecer atravessar nada.
+   */
+  function paintCovers3(f, covers, rnd) {
+    f.fillStyle = 'rgba(0,0,0,0.35)';
+    for (const c of covers) {
+      if (c.kind === 0) { f.beginPath(); f.ellipse(SX + c.x + 8, SY + c.y + 10, c.r, c.r * 0.92, 0, 0, Math.PI * 2); f.fill(); } else f.fillRect(SX + c.x - c.w / 2 + 8, SY + c.y - c.h / 2 + 10, c.w, c.h);
+    }
+    for (const c of covers) {
+      const x0 = SX + c.x - c.w / 2;
+      const y0 = SY + c.y - c.h / 2;
+      if (c.kind === 2) {
+        // muro de tijolos
+        f.save();
+        f.fillStyle = '#6f7178';
+        f.fillRect(x0, y0, c.w, c.h);
+        f.beginPath(); f.rect(x0, y0, c.w, c.h); f.clip();
+        f.fillStyle = '#878994';
+        if (c.w > c.h) f.fillRect(x0, y0, c.w, c.h * 0.35); else f.fillRect(x0, y0, c.w * 0.35, c.h);
+        f.strokeStyle = 'rgba(30,30,36,0.45)';
+        f.lineWidth = 1.5;
+        const bw = 26;
+        const bh = 13;
+        for (let yy = 0; yy < c.h; yy += bh) {
+          f.beginPath(); f.moveTo(x0, y0 + yy); f.lineTo(x0 + c.w, y0 + yy); f.stroke();
+          for (let xx = ((yy / bh) % 2) * (bw / 2); xx < c.w; xx += bw) { f.beginPath(); f.moveTo(x0 + xx, y0 + yy); f.lineTo(x0 + xx, y0 + yy + bh); f.stroke(); }
+        }
+        f.restore();
+        f.strokeStyle = '#3d3f46';
+        f.lineWidth = 2;
+        f.strokeRect(x0, y0, c.w, c.h);
+      } else if (c.kind === 1) {
+        // caixote de madeira
+        const s = c.w;
+        f.fillStyle = '#8a5f36';
+        f.fillRect(x0, y0, s, s);
+        f.fillStyle = 'rgba(255,220,160,0.18)';
+        f.fillRect(x0, y0, s, s * 0.22);
+        f.strokeStyle = 'rgba(50,30,15,0.6)';
+        f.lineWidth = 1.5;
+        for (let p = 1; p < 4; p += 1) { f.beginPath(); f.moveTo(x0, y0 + (s * p) / 4); f.lineTo(x0 + s, y0 + (s * p) / 4); f.stroke(); }
+        f.strokeStyle = '#5a3b1e';
+        f.lineWidth = 5;
+        f.strokeRect(x0 + 2.5, y0 + 2.5, s - 5, s - 5);
+        f.beginPath(); f.moveTo(x0 + 4, y0 + 4); f.lineTo(x0 + s - 4, y0 + s - 4); f.stroke();
+      } else {
+        // pedra (contorno quase redondo, do tamanho da colisão)
+        const x = SX + c.x;
+        const y = SY + c.y;
+        f.beginPath();
+        const pts = 11;
+        for (let p = 0; p <= pts; p += 1) {
+          const a = (p / pts) * Math.PI * 2;
+          const rr = c.r * (0.94 + rnd() * 0.08);
+          if (p === 0) f.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else f.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        }
+        f.closePath();
+        const rg = f.createRadialGradient(x - c.r * 0.35, y - c.r * 0.4, 3, x, y, c.r);
+        rg.addColorStop(0, '#a5a2a0');
+        rg.addColorStop(0.6, '#6e6a68');
+        rg.addColorStop(1, '#45413f');
+        f.fillStyle = rg;
+        f.fill();
+        f.strokeStyle = 'rgba(25,22,20,0.7)';
+        f.lineWidth = 2;
+        f.stroke();
+        f.fillStyle = 'rgba(90,120,60,0.45)'; // musgo
+        f.beginPath(); f.ellipse(x + c.r * 0.2, y + c.r * 0.45, c.r * 0.4, c.r * 0.18, 0, 0, Math.PI * 2); f.fill();
+      }
+    }
+  }
 
   function paintShooter(b, f, rnd) {
     // em volta: mato escuro
@@ -824,6 +1109,7 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     f.setLineDash([]);
     // coberturas
     const covers = sim.covers || [];
+    if (covers.length && covers[0].w) { paintCovers3(f, covers, rnd); return; }
     const walls = new Map();
     covers.forEach((c, k) => {
       if (coverKind(c, k) === 2) { if (!walls.has(c.g)) walls.set(c.g, []); walls.get(c.g).push(c); }
@@ -914,7 +1200,8 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     const cur = sim.frames[r];
     const n = game.players.length;
     ctx.save();
-    // zona
+    // zona (não existe no modo "mais abates")
+    if (kills3()) ctx.globalAlpha = 0;
     const zx = SX + lerp(prev.zone.x, cur.zone.x, frac);
     const zy = SY + lerp(prev.zone.y, cur.zone.y, frac);
     const zr = lerp(prev.zone.r, cur.zone.r, frac);
@@ -952,9 +1239,11 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     }
     const names = showNames(aliveAt(r - 1));
     for (let i = 0; i < n; i += 1) {
-      if (prev.hp[i] <= 0) continue;
+      // voltou ao jogo nesta rodada (modo "mais abates"): aparece aos poucos no lugar novo
+      const born = cur.lf && cur.lf[i] !== prev.lf[i] && cur.hp[i] > 0;
+      if (prev.hp[i] <= 0 && !born) continue;
       const [x, y] = pos(i);
-      const dying = cur.hp[i] <= 0 ? clamp01((frac - 0.6) / 0.3) : 0;
+      const dying = born ? 1 - clamp01(frac / 0.3) : cur.hp[i] <= 0 ? clamp01((frac - 0.6) / 0.3) : 0;
       // agachado atrás da cobertura (vem do servidor: frame.c)
       const covered = cur.c ? (frac < 0.5 ? (prev.c ? prev.c[i] : 0) : cur.c[i]) : 0;
       const rr = covered ? rad * 0.86 : rad;
@@ -1007,8 +1296,17 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
         const cx = SX + c.x;
         const cy = SY + c.y;
         const d = Math.hypot(ax - cx, ay - cy) || 1;
-        bx = cx + ((ax - cx) / d) * c.r * 0.9;
-        by = cy + ((ay - cy) / d) * c.r * 0.9;
+        if (c.w && c.kind !== 0) {
+          // retângulo: ponto da borda virado para quem atirou
+          const ux = (ax - cx) / d;
+          const uy = (ay - cy) / d;
+          const k = Math.min(Math.abs(ux) > 1e-6 ? c.w / 2 / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-6 ? c.h / 2 / Math.abs(uy) : 1e9);
+          bx = cx + ux * k;
+          by = cy + uy * k;
+        } else {
+          bx = cx + ((ax - cx) / d) * c.r * 0.9;
+          by = cy + ((ay - cy) / d) * c.r * 0.9;
+        }
       } else if (!e.hit) { bx += ((e.a % 5) - 2) * 14; by += ((e.b % 5) - 2) * 14; }
       const kk = Math.min(1, k);
       if (k < 0.5) { ctx.fillStyle = 'rgba(255,220,120,0.9)'; ctx.beginPath(); ctx.arc(ax, ay, 5, 0, Math.PI * 2); ctx.fill(); }
@@ -1171,19 +1469,33 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     const order = raceOrder(cur);
     const rank = new Map(order.map((i, k) => [i, k]));
     const names = props.names === 'all' || (props.names === 'auto' && n <= 24);
-    const scale = n > 100 ? 0.75 : n > 40 ? 0.9 : 1.1;
+    const v3 = Boolean(sim.lat3);
+    // fo-games-3: o carro é desenhado do tamanho da colisão da simulação (comprimento e largura)
+    const unitPx = TRACK.P / RACE.lap;
+    const latPx = TRACK.width * 0.42;
+    const scale = v3 ? (RACE3.carLen * unitPx) / 34 : n > 100 ? 0.75 : n > 40 ? 0.9 : 1.1;
+    const tnow = performance.now();
     const list = order.slice().reverse(); // os da frente por cima
+    const spot = new Map();
     for (const i of list) {
       const p = lerp(prev.p[i], cur.p[i], frac);
       const u = p / RACE.lap;
       const pt = trackPoint(u);
-      const off = (sim.lane[i] - (lanes - 1) / 2) * laneW;
-      const x = pt.x - pt.ty * off;
-      const y = pt.y + pt.tx * off;
+      const off = v3 ? lerp(prev.l[i], cur.l[i], frac) * latPx : (sim.lane[i] - (lanes - 1) / 2) * laneW;
+      let x = pt.x - pt.ty * off;
+      let y = pt.y + pt.tx * off;
       let ang = Math.atan2(pt.ty, pt.tx);
       const s = cur.s[i];
-      if (s === RACE_STATE.crash) ang += performance.now() / 90;
+      if (v3) {
+        // sempre de frente para a pista; só inclina um pouco quando troca de faixa
+        const dl = (cur.l[i] - prev.l[i]) * latPx;
+        const dp = Math.max(8, (cur.p[i] - prev.p[i]) * unitPx);
+        ang += Math.max(-0.28, Math.min(0.28, dl / dp));
+        if (s === RACE_STATE.crash) { x += Math.sin(tnow / 23 + i) * 1.5; y += Math.cos(tnow / 29 + i) * 1.5; }
+      } else if (s === RACE_STATE.crash) ang += tnow / 90;
+      spot.set(i, [x, y]);
       ctx.save();
+      if (v3 && s === RACE_STATE.done) ctx.globalAlpha = 0.45; // já cruzou a chegada: volta de desaceleração
       ctx.translate(x, y);
       ctx.rotate(ang);
       ctx.scale(scale, scale);
@@ -1212,8 +1524,43 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
       ctx.fillStyle = '#ffd166';
       ctx.fillRect(14, -6, 3, 3); ctx.fillRect(14, 3, 3, 3);
       ctx.restore();
-      if (s === RACE_STATE.crash) { ctx.fillStyle = '#ffd166'; for (let k = 0; k < 3; k += 1) { ctx.beginPath(); ctx.arc(x + Math.cos(performance.now() / 100 + k * 2) * 18, y + Math.sin(performance.now() / 100 + k * 2) * 18, 3, 0, Math.PI * 2); ctx.fill(); } }
+      if (s === RACE_STATE.crash) {
+        if (v3) {
+          // fumaça subindo do motor (o carro não gira nem capota)
+          for (let k = 0; k < 3; k += 1) {
+            const ph = ((tnow / 700 + k / 3 + i * 0.13) % 1);
+            ctx.fillStyle = `rgba(90,90,96,${0.5 * (1 - ph)})`;
+            ctx.beginPath(); ctx.arc(x + (k - 1) * 5, y - 8 - ph * 26, 5 + ph * 9, 0, Math.PI * 2); ctx.fill();
+          }
+        } else { ctx.fillStyle = '#ffd166'; for (let k = 0; k < 3; k += 1) { ctx.beginPath(); ctx.arc(x + Math.cos(tnow / 100 + k * 2) * 18, y + Math.sin(tnow / 100 + k * 2) * 18, 3, 0, Math.PI * 2); ctx.fill(); } }
+      }
       if (names || rank.get(i) < 8 || st.boostUntil[i] >= r) text(name(i).slice(0, 14), x, y - 20 * scale, { size: props.nameSize - 2, weight: '600', color: rank.get(i) === 0 ? '#ffd166' : '#fff' });
+    }
+    // batidas entre carros: faíscas no ponto de contato
+    if (v3) {
+      for (const e of sim.events[r] || []) {
+        if (e.t !== 'bump') continue;
+        const at = 0.2 + ((e.a * 13 + e.b * 7) % 10) * 0.048;
+        const k = (frac - at) / 0.18;
+        if (k <= 0 || k >= 1) continue;
+        const a = spot.get(e.a);
+        const b = spot.get(e.b);
+        if (!a || !b) continue;
+        const mx = (a[0] + b[0]) / 2;
+        const my = (a[1] + b[1]) / 2;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 2;
+        for (let q = 0; q < 5; q += 1) {
+          const ang = q * 1.26 + e.a;
+          ctx.beginPath();
+          ctx.moveTo(mx + Math.cos(ang) * 3, my + Math.sin(ang) * 3);
+          ctx.lineTo(mx + Math.cos(ang) * (6 + k * 16), my + Math.sin(ang) * (6 + k * 16));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
   }
 
@@ -1225,6 +1572,11 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     text(fill(L.players, { n }), W / 2, 230, { size: 44, color: props.colorA });
     const cmd = game.chatCommands ? L.cmds[game.mode] : '';
     if (cmd) text(cmd, W / 2, 290, { size: 30, color: '#ddd' });
+    if (game.mode === 'arena' && sim.classes) {
+      let w = 0;
+      for (const c of sim.cls) if (c === 0) w += 1;
+      text(fill(L.classes, { w, a: sim.cls.length - w }), W / 2, cmd ? 328 : 290, { size: 26, color: '#ffd166' });
+    } else if (kills3()) text(fill(L.killsGoal, { t: mmss(sim.time) }), W / 2, cmd ? 328 : 290, { size: 26, color: '#ffd166' });
     // nomes
     const shownN = Math.min(n, 120);
     const cols = shownN > 60 ? 8 : shownN > 24 ? 6 : 4;
@@ -1235,7 +1587,7 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
       ctx.save();
       ctx.globalAlpha = appear;
       const x = 210 + (k % cols) * cw + cw / 2;
-      const y = 360 + Math.floor(k / cols) * 36;
+      const y = 372 + Math.floor(k / cols) * 36;
       if (y > 900) { ctx.restore(); break; }
       text(name(k).slice(0, 18), x, y, { size: 26, weight: '600', color: st.colors[k] });
       ctx.restore();
@@ -1312,16 +1664,25 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     const t = now() - game.startAt;
     const total = sim.rounds * sim.roundMs;
     const pnow = performance.now();
-    if (t > total + WIN_MS) { show(false); return; }
+    if (t > total + WIN_MS) { show(false); if (snd) snd.engine(0); return; }
     show(true);
     ctx.clearRect(0, 0, W, H);
     if (t < 0) {
       intro(t);
+      const left = Math.ceil(-t / 1000);
+      if (snd && left <= 3 && left < st.beep) { st.beep = left; snd.play('beep'); }
     } else {
       const r = Math.min(sim.rounds, Math.floor(t / sim.roundMs) + 1);
       const frac = t >= total ? 1 : (t - (r - 1) * sim.roundMs) / sim.roundMs;
       if (r - st.done > 4) { for (let k = st.done + 1; k < r - 1; k += 1) processRound(k, true); st.done = r - 2; }
       while (st.done < r && (st.done + 1 < r || frac > 0.55)) { st.done += 1; processRound(st.done, false); }
+      if (snd && t < total) {
+        if (!st.goSaid) { st.goSaid = true; if (t < 1500) snd.play('go'); }
+        if (r - st.sndDone > 2) st.sndDone = r - 1; // atrasado (aba escondida): não toca tudo de uma vez
+        while (st.sndDone < r) { st.sndDone += 1; soundRound(st.sndDone, st.sndDone === r ? frac : 1); }
+        if (game.mode === 'race') snd.engine(0.35 + 0.65 * clamp01(t / 5000));
+      }
+      if (snd && t >= total && !st.winSaid) { st.winSaid = true; snd.engine(0); if (t - total < 3000) snd.play('win'); }
       if (game.mode === 'arena') drawArena(r, frac);
       else if (game.mode === 'shooter') drawShooter(r, frac);
       else drawRace(r, frac);
@@ -1339,7 +1700,7 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
 
   return {
     setGame(g, serverNow) {
-      if (!g || g.status === 'cancelled') { game = null; sim = null; show(false); return; }
+      if (!g || g.status === 'cancelled') { game = null; sim = null; show(false); if (snd) snd.engine(0); return; }
       const same = game && game.id === g.id;
       game = { ...g, inputs: (g.inputs || []).slice() };
       if (serverNow) offset = serverNow - Date.now();
@@ -1356,14 +1717,14 @@ export function createGameView(canvas, { lang = 'pt' } = {}) {
     },
     end(id, result, cancelled) {
       if (!game || game.id !== id) return;
-      if (cancelled) { game = null; sim = null; show(false); return; }
+      if (cancelled) { game = null; sim = null; show(false); if (snd) snd.engine(0); return; }
       game.result = result;
       game.status = 'done';
       kick();
     },
-    setProps(p) { props = { ...props, ...p }; kick(); },
+    setProps(p) { props = { ...props, ...p }; applySound(); kick(); },
     onShow(fn) { showCb = fn; },
     active() { return Boolean(game) && shown; },
-    destroy() { if (raf) cancelAnimationFrame(raf); raf = 0; game = null; },
+    destroy() { if (raf) cancelAnimationFrame(raf); raf = 0; game = null; if (snd) snd.destroy(); },
   };
 }

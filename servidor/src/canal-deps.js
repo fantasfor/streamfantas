@@ -2,7 +2,7 @@
  * O que o Durable Object do canal precisa de fora (tokens, Twitch, Firestore). Separado para os testes
  * montarem o mesmo conjunto com fakes.
  */
-import { sendChat, getChatters, isFollower } from './twitch.js';
+import { sendChat, getChatters, isFollower, streamStartedAt, channelInfo, userByLogin, followedAt } from './twitch.js';
 import { makeViewersStore } from './viewers-store.js';
 import { TWITCH_SEND_SCOPES, TWITCH_CHATTERS_SCOPES } from './realtime.js';
 
@@ -43,6 +43,23 @@ export function makeCanalDeps({ env, store, tokens, fetchFn, now }) {
       if (!tokens || !id || !(await tokens.hasScopes(uid, 'twitch', FOLLOW_SCOPES))) return null;
       if (String(userId) === String(id)) return true;
       return isFollower({ env, fetchFn, token: await tokens.getAccess(uid, 'twitch'), broadcasterId: id, userId });
+    },
+    // ---- 0.7.0: comandos prontos (!uptime, !game, !title, !so, !followage, !accountage)
+    async twitchStream(uid) {
+      const id = await twitchId(uid);
+      return id ? streamStartedAt({ env, fetchFn, broadcasterId: id }) : null;
+    },
+    async twitchChannel(uid) {
+      const id = await twitchId(uid);
+      return id ? channelInfo({ env, fetchFn, broadcasterId: id }) : null;
+    },
+    twitchUser: (login) => userByLogin({ env, fetchFn, login }),
+    twitchChannelOf: (userId) => channelInfo({ env, fetchFn, broadcasterId: userId }),
+    // '' = não segue; null = não deu para conferir (falta autorizar os alertas da Twitch)
+    async twitchFollowedAt(uid, userId) {
+      const id = await twitchId(uid);
+      if (!tokens || !id || !(await tokens.hasScopes(uid, 'twitch', FOLLOW_SCOPES))) return null;
+      return followedAt({ env, fetchFn, token: await tokens.getAccess(uid, 'twitch'), broadcasterId: id, userId });
     },
     saveViewers: viewers ? (uid, rows) => viewers.save(uid, rows) : null,
     loadViewers: viewers ? (uid) => viewers.load(uid) : null,

@@ -226,3 +226,16 @@
 .mc-version strong { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }.mc-look { margin-top: 16px; }
 .mc-look-preview { position: relative; overflow: hidden; border-radius: 8px; background: repeating-conic-gradient(#2a2433 0 25%, #1d1924 0 50%) 0 0 / 24px 24px; margin-bottom: 10px; }
 .mc-look-preview [data-look-stage] { transform-origin: 0 0; position: absolute; left: 0; top: 0; }
+
+/* 0.7.0: página Comandos */
+.cmd-b-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.cmd-b-row:last-child { border-bottom: 0; }
+.cmd-b-row p { grid-column: 1 / -1; margin: 0; }
+.cmd-b-row .ed-field { grid-column: 1 / -1; }
+.cmd-b-row code, .lv-item summary code { color: var(--text); font-weight: 700; }
+.lv-plat-pair { display: inline-flex; gap: 4px; }
+.cmd-test-text { flex: 1 1 220px; }
+.cmd-test-text input { width: 100%; }
+.cmd-test-out { min-height: 1.4em; margin: 8px 0 0; word-break: break-word; }
+.cmd-vars { margin-top: 10px; }
+.cmd-vars summary { cursor: pointer; color: var(--muted); }

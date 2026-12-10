@@ -50,7 +50,9 @@ async function call(fetchFn, token, url, init = {}) {
 export async function findLiveChat(fetchFn, token) {
   const data = await call(fetchFn, token, `${API}/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all&maxResults=5`);
   const live = (data.items || []).find((b) => b.snippet && b.snippet.liveChatId);
-  return live ? { liveChatId: live.snippet.liveChatId, title: String(live.snippet.title || '').slice(0, 120) } : null;
+  if (!live) return null;
+  const started = Date.parse(live.snippet.actualStartTime || '') || 0; // 0.7.0: para o !uptime
+  return { liveChatId: live.snippet.liveChatId, title: String(live.snippet.title || '').slice(0, 120), startedAt: started };
 }
 
 /** Uma leitura do chat (5 unidades). */

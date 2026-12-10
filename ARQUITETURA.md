@@ -148,6 +148,14 @@ As regras do Firestore das wikis já terminam com `match /{document=**} { allow 
 - **Auditoria**: cada sorteio feito vira `gwh:<data>` (no máximo 20) com semente, lista `[nome, plataforma, peso]`, pré-escolhidos, comandos e ganhador. "Conferir" (página Sorteio) refaz tudo no navegador.
 - **Mensagens novas**: `gw` (estado público, no máximo a cada 0,8 s), `game` (com `now` = relógio do servidor, para o OBS sincronizar), `gameInput`, `gameEnd`.
 - **Teste com bots**: nomes falsos, sem anúncio no chat e marcados como teste no histórico.
+- **Como mostrar o vencedor (0.7.0)**: roleta, caixas, roda girando, nomes desaparecendo ou direto, com duração escolhida (`revealTime`). O servidor sorteia antes e manda `draw {style, secs, names}`; `names` (`pickNames`) é só para desenhar a roda e a grade e traz o vencedor marcado. `gwAnnounce` espera `secs` + 1,5 s.
+
+**Aba Comandos (0.7.0, `src/commands.js`, opções em `assets/js/commands-spec.js`, parte `commands` das configurações)**:
+- Ordem no chat: comandos de pontos (`points.js`) primeiro; depois os personalizados e os prontos (`!uptime !followage !accountage !so !game !title !comandos`); depois a palavra-chave do sorteio. Nomes de pontos e do minigame ficam reservados.
+- Permissão por insígnia: todos, sub/membro/VIP, moderador/dono. Tempo de espera geral e por pessoa (moderador não espera). Resposta limpa por `safeReply` (nunca começa com `/`, `.` ou `!`).
+- Comandos prontos leem a Helix com o token de app (`streams`, `channels`, `users`); `!followage` usa o token do streamer com `moderator:read:followers` (alertas). Nenhum escopo novo.
+- Temporizadores: tarefa `timers` no alarme a cada minuto, só ao vivo, no máximo um envio por minuto, com mínimo de mensagens do chat desde o último envio (contagem guardada em `timers`). YouTube só se o temporizador pedir; respostas de comando no YouTube só com `replyYouTube`.
+- `POST /api/commands/test`: o painel vê a resposta sem mandar no chat.
 
 ## 5. Segurança
 
@@ -220,6 +228,7 @@ streamfantas/                 (repositório; a pasta no PC continua fantasfor-ov
     src/ratelimit.js         limite de pedidos por IP
     src/media.js             arquivos enviados (Fase 6): tipo pelos bytes, pedaços no Durable Object
     src/giveaway.js          sorteio, minigames, comandos do jogo e histórico
+    src/commands.js          aba Comandos: comandos personalizados, prontos e temporizadores (0.7.0)
     src/viewers-store.js     cópia dos pontos no Firestore (10 documentos por canal)
     src/overlays.js          overlays e chaves secretas
     src/events.js            formato único dos eventos (Twitch, YouTube, teste)
