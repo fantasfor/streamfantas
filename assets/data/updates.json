@@ -1,5 +1,37 @@
 [
   {
+    "version": "0.9.1",
+    "date": "2026-12-11",
+    "pt": {
+      "added": [],
+      "changed": [
+        "As páginas usam a largura toda da tela no computador: os painéis se organizam em 2 colunas (telas de 1366 px) ou 3 colunas (telas de 1920 px), sem a faixa vazia do lado",
+        "Alertas: a prévia fica fixa à esquerda e as configurações do tipo de alerta aparecem ao lado, em duas colunas",
+        "Comandos, Sorteio, Pontos, Loja, Enquete, Minigames e Simulador: as caixas se distribuem em colunas equilibradas, com menos rolagem",
+        "Multichat: o chat ocupa a altura da tela e continua visível enquanto você mexe nas caixas do lado",
+        "Painel: a lista de recursos em duas colunas. Moderação: as duas caixas lado a lado. Ajuda: grupos de perguntas lado a lado. Início: notas da versão em colunas",
+        "No celular nada muda: tudo continua em uma coluna. O editor de overlays também continua como estava"
+      ],
+      "fixed": [
+        "O rodapé não força mais rolagem em páginas curtas"
+      ]
+    },
+    "en": {
+      "added": [],
+      "changed": [
+        "Pages use the full screen width on desktop: panels flow into 2 columns (1366 px screens) or 3 columns (1920 px screens), with no empty strip on the side",
+        "Alerts: the preview stays fixed on the left and the alert type settings sit beside it, in two columns",
+        "Commands, Giveaway, Points, Store, Poll, Minigames and Simulator: boxes are spread into balanced columns, with less scrolling",
+        "Multichat: the chat fills the screen height and stays visible while you use the side boxes",
+        "Dashboard: feature list in two columns. Moderation: both boxes side by side. Help: question groups side by side. Home: release notes in columns",
+        "Nothing changes on phones: everything stays in one column. The overlay editor also stays as it was"
+      ],
+      "fixed": [
+        "The footer no longer forces scrolling on short pages"
+      ]
+    }
+  },
+  {
     "version": "0.9.0",
     "date": "2026-12-11",
     "pt": {

@@ -431,6 +431,14 @@ Depois que o site novo for publicado, teste no editor:
 - **Painel à direita**: clique num widget para ver posição, tamanho e configurações; o X recolhe o painel.
 - Se o editor parecer o antigo, aperte Ctrl+F5 para o navegador baixar a versão nova.
 
+## 16. Versão 0.9.1: páginas usando a tela toda
+
+O que você precisa fazer: **nada no servidor** (não precisa de `npx.cmd wrangler deploy`). Só o site mudou.
+
+No computador, as páginas agora ocupam a largura toda: as caixas ficam em 2 colunas (tela de 1366 px) ou 3
+colunas (tela de 1920 px), e é preciso rolar bem menos. No celular continua tudo em uma coluna. Se alguma
+página parecer igual à antiga, aperte Ctrl+F5.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

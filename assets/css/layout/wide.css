@@ -1,0 +1,94 @@
+/* 0.9.1: usar a largura toda no computador.
+   - O conteúdo das páginas vai até 1760 px (antes parava em 1100 px e sobrava uma faixa vazia).
+   - Páginas com coluna estreita + coluna larga (.lv-grid) passam a distribuir os painéis em colunas que se
+     equilibram sozinhas: 2 colunas em 1366 px, 3 em 1920 px. A ordem do teclado continua a do texto: desce a
+     primeira coluna, depois a segunda (é a mesma ordem em que os painéis estão na página).
+   - No celular e em telas estreitas (até 1199 px) nada muda: uma coluna, como antes.
+   - O editor de overlays tem o próprio layout (editor.css) e não é afetado. */
+
+/* ---- o rodapé não força rolagem em página curta */
+main#main-content { display: flex; flex-direction: column; }
+main#main-content > #page-content { flex: 1 0 auto; min-height: 0; }
+#page-content > .view { min-height: 0; }
+@media (min-width: 901px) {
+  #page-content { min-height: calc(100vh - 120px); }
+}
+
+@media (min-width: 1200px) {
+  #page-content > .view > section:not(.editor-page) { max-width: 1760px; }
+
+  /* ---- painéis em colunas equilibradas (Simulador, Pontos, Loja, Comandos, Enquete, Sorteio, Minigames) */
+  .live-page:not(.alertas-page) .lv-grid {
+    display: block; column-width: 320px; column-gap: 18px;
+  }
+  .live-page:not(.alertas-page) .lv-grid > .lv-col { display: contents; }
+  .live-page:not(.alertas-page) .lv-grid .panel {
+    break-inside: avoid; margin: 0 0 18px; display: block; width: 100%;
+  }
+  /* o fundo do painel (::before) e campos largos não podem vazar da coluna */
+  .live-page .lv-grid .panel { min-width: 0; }
+
+  /* ---- painéis muito altos (comandos prontos, configurações do sorteio) podem continuar na coluna seguinte,
+     com a borda repetida; cada item dentro deles fica inteiro */
+  .live-page:not(.alertas-page) .lv-grid .panel:has(.cmd-builtin, .gw-presets) {
+    break-inside: auto; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  }
+  .live-page .lv-grid .panel:has(.cmd-builtin, .gw-presets)::before { display: none; }
+  .cmd-builtin .cmd-b-row, .gw-presets, .lv-grid .ed-props-grid > * { break-inside: avoid; }
+  .lv-grid .panel:has(.gw-presets) .ed-props-grid { display: block; }
+  .lv-grid .panel:has(.gw-presets) .ed-props-grid > * { display: grid; margin-bottom: 10px; }
+  .lv-grid .panel:has(.gw-presets) .ed-props-grid > .ed-check { display: flex; }
+
+  /* ---- Alertas: perfis/fila à esquerda, editor do tipo à direita com a prévia fixa e o formulário ao lado */
+  /* até 1599 px: as caixas pequenas (origem, fila, geral...) em colunas no topo e o editor do tipo embaixo,
+     com a largura toda; a partir de 1600 px: caixas pequenas numa coluna à esquerda */
+  .alertas-page .lv-grid { grid-template-columns: minmax(0, 1fr); }
+  .alertas-page .lv-grid > .lv-col:not(.lv-wide) { display: block; column-width: 300px; column-gap: 18px; }
+  .alertas-page .lv-grid > .lv-col:not(.lv-wide) > .panel { break-inside: avoid; display: block; margin: 0 0 18px; }
+  .al-split { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); gap: 22px; align-items: start; }
+  /* o formulário do tipo de alerta corre em 2 colunas (cada grupo fica inteiro) */
+  .al-form [data-type-form] { column-width: 300px; column-gap: 22px; }
+  .al-form [data-type-form] > * { break-inside: avoid; }
+  .al-form [data-type-form] > .al-group:first-of-type { margin-top: 0; }
+  .al-side { position: sticky; top: 12px; } /* a prévia acompanha enquanto o formulário rola */
+  .al-form > :first-child > :first-child { margin-top: 0; }
+
+  /* ---- Metas: cada meta é um cartão em grade */
+  .lv-goals { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); align-items: start; }
+
+  /* ---- Moderação: as duas caixas lado a lado */
+  .moderacao-page #lv-root { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 18px; align-items: start; }
+  .moderacao-page #lv-root > :not(.panel) { grid-column: 1 / -1; }
+  .moderacao-page #lv-root > .panel { margin: 0; }
+
+  /* ---- Multichat: o chat ocupa a altura da tela e fica sempre visível enquanto as caixas do lado rolam */
+  .mc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 600px); align-items: start; }
+  .mc-side { display: block; column-width: 270px; column-gap: 18px; }
+  .mc-side > .panel { break-inside: avoid; display: block; margin: 0 0 18px; }
+  .mc-chat { position: sticky; top: 12px; }
+  .mc-list { height: max(360px, calc(100vh - 360px)); }
+
+  /* ---- Painel: a lista de recursos em duas colunas */
+  .dash-modules { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; }
+
+  /* ---- Início: as notas da versão mais nova em colunas */
+  .home-update-version { display: block; column-width: 420px; column-gap: 32px; }
+  .home-update-version > .home-update-head { display: block; column-span: all; margin-bottom: 8px; }
+  .home-update-version > .home-update-kind { break-after: avoid; margin: 0 0 8px; }
+  .home-update-version > ul { margin: 0 0 14px; }
+  .home-update-version li { break-inside: avoid; }
+
+  /* ---- Ajuda: grupos de perguntas lado a lado */
+  .help-page .prose { display: block; max-width: none; column-width: 460px; column-gap: 32px; }
+  .help-page .prose > h1, .help-page .prose > p { column-span: all; margin-bottom: 14px; max-width: 820px; }
+  .help-page .help-group { break-inside: avoid; display: grid; gap: 10px; margin-bottom: 24px; }
+  .help-page .help-group h2 { margin-top: 0; }
+}
+
+@media (min-width: 1600px) {
+  .mc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 760px); }
+  .alertas-page .lv-grid { grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); }
+  .alertas-page .lv-grid > .lv-col:not(.lv-wide) { display: grid; }
+  .alertas-page .lv-grid > .lv-col:not(.lv-wide) > .panel { margin: 0; }
+  .dash-grid { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+}

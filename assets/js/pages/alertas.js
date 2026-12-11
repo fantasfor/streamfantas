@@ -77,6 +77,8 @@ export async function initAlertsPage(root) {
             <h2>${esc(t('al.types'))}</h2>
             <span class="ed-save" data-save-state></span>
           </div>
+          <div class="al-split">
+          <div class="al-side">
           <div class="al-profiles">
             <label class="ed-field"><span>${esc(t('al.profile'))}</span><select data-prof></select></label>
             <label class="ed-field"><span>${esc(t('al.profileName'))}</span><input type="text" maxlength="40" data-prof-name></label>
@@ -94,11 +96,15 @@ export async function initAlertsPage(root) {
             <label class="ed-field lv-small"><span data-value-label></span><input type="number" min="1" step="1" data-test-value></label>
             <button type="button" class="gb-btn small" data-play>${esc(t('al.playSound'))}</button>
           </div>
+          </div>
+          <div class="al-form">
           <div data-type-form></div>
           <h3>${esc(t('al.variations'))}</h3>
           <p class="auth-small" data-var-hint></p>
           <div data-variations></div>
           <button type="button" class="gb-btn small" data-add-var>+ ${esc(t('al.addVar'))}</button>
+          </div>
+          </div>
         </div>
       </div>
     </div>`);
