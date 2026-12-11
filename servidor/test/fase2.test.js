@@ -33,7 +33,10 @@ test('esquema: widget é limpo (cores, números, fontes, url só https, tipo des
   assert.equal(safeImageUrl('javascript:alert(1)'), '');
   assert.equal(safeImageUrl('http://x.com/a.png'), '');
   assert.equal(safeImageUrl('https://x.com/a.png'), 'https://x.com/a.png');
-  assert.deepEqual(ACTIVE_TYPES.sort(), ['alert', 'chat', 'clock', 'events', 'giveaway', 'goal', 'image', 'minigame', 'points', 'shape', 'text', 'ticker', 'video', 'web']);
+  // 0.8.0: + enquete, emotes, espectadores e as labels de eventos
+  assert.deepEqual(ACTIVE_TYPES.sort(), ['alert', 'chat', 'clock', 'emotes', 'events', 'giveaway', 'goal', 'image', 'lastBits', 'lastFollow',
+    'lastGift', 'lastMember', 'lastRaid', 'lastSub', 'lastSuperchat', 'minigame', 'points', 'poll', 'sessionCount', 'shape', 'text', 'ticker',
+    'topSupporter', 'video', 'viewers', 'web']);
 });
 
 test('esquema: overlay limita widgets e remove ids repetidos', () => {

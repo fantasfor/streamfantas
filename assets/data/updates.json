@@ -1,5 +1,45 @@
 [
   {
+    "version": "0.8.0",
+    "date": "2026-12-11",
+    "pt": {
+      "added": [
+        "Simulador de eventos: todos os testes num lugar só (seguidor, sub, resub, sub de presente, bits, raid, membro, Super Chat, Super Sticker, mensagem no chat, entrada no sorteio, voto na enquete, chuva de emotes, resgate e pontos). Os eventos aparecem de verdade no OBS e contam para alertas, metas, labels, pontos, sorteio e enquete; as respostas do bot aparecem no simulador em vez de irem para o chat",
+        "Labels de eventos, cada uma um widget separado no editor: último seguidor, último sub, último sub de presente, últimos bits ou maior da live, último raid, último membro, último Super Chat ou maior da live, top do dia ou da semana e contadores da live",
+        "Contador de espectadores ao vivo: Twitch e YouTube separados e somados (o YouTube é consultado a cada 2 minutos e só com folga na cota)",
+        "Emotes na tela: emotes da Twitch, 7TV, BetterTTV, FrankerFaceZ e emoji do chat subindo, caindo ou flutuando, com máximo na tela, tamanho, duração, limite por mensagem, só de subs e lista de bloqueados",
+        "Enquete pelo chat: !votar e o número nas duas plataformas, com tempo, barras ao vivo no OBS e resultado no chat",
+        "Página Loja: itens com imagem, descrição, preço, estoque, limite por pessoa, espera geral e por pessoa, pedido de texto e fila para aprovar ou recusar (recusar devolve os pontos); som, imagem e alerta ao resgatar; modelos prontos",
+        "Vitrine pública da loja: um link para os espectadores verem os itens, preços e estoque sem entrar no site"
+      ],
+      "changed": [
+        "A criação dos itens da loja saiu da página Pontos e foi para a página Loja",
+        "Novos modelos de overlay no editor: Labels de eventos, Enquete e Emotes na tela"
+      ],
+      "fixed": [
+        "Overlay novo criado a partir do modelo \"Sorteio + minigame\" ficava com o nome \"undefined\""
+      ]
+    },
+    "en": {
+      "added": [
+        "Event simulator: every test in one place (follower, sub, resub, gift sub, bits, raid, member, Super Chat, Super Sticker, chat message, giveaway entry, poll vote, emote rain, redemption and points). Events really show up in OBS and count for alerts, goals, labels, points, giveaway and poll; bot replies show in the simulator instead of going to chat",
+        "Event labels, each one a separate widget in the editor: latest follower, latest sub, latest gift sub, latest bits or biggest of the stream, latest raid, latest member, latest Super Chat or biggest of the stream, top of the day or week and stream counters",
+        "Live viewer counter: Twitch and YouTube separate and combined (YouTube is checked every 2 minutes and only with quota to spare)",
+        "Emotes on screen: Twitch, 7TV, BetterTTV, FrankerFaceZ emotes and chat emoji floating up, falling or hovering, with max on screen, size, duration, per-message limit, subs only and a block list",
+        "Chat poll: !vote and the number on both platforms, with a timer, live bars in OBS and the result in chat",
+        "Store page: items with image, description, price, stock, per-person limit, global and per-person cooldown, text request and an approval queue (refusing refunds the points); sound, image and alert on redeem; ready-made templates",
+        "Public storefront: a link for viewers to see items, prices and stock without signing in"
+      ],
+      "changed": [
+        "Store items are now created on the Store page instead of the Points page",
+        "New overlay templates in the editor: Event labels, Poll and Emotes on screen"
+      ],
+      "fixed": [
+        "A new overlay made from the \"Giveaway + minigame\" template was named \"undefined\""
+      ]
+    }
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-10",
     "pt": {

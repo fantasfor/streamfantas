@@ -389,6 +389,36 @@ O que cada comando pronto precisa:
 Mudar o título e a categoria pelo chat (`!title novo título`) ainda não existe: pediria uma permissão nova da
 Twitch (`channel:manage:broadcast`). Por enquanto `!title` e `!game` só mostram o que está na live.
 
+## 14. Versão 0.8.0: simulador, labels, espectadores, emotes, enquete e loja
+
+O que você precisa fazer: **só publicar o servidor de novo**. Não tem segredo novo e **não precisa de
+permissão nova da Twitch**: o número de espectadores usa os dados públicos da Twitch, e os emotes da 7TV,
+BetterTTV e FrankerFaceZ vêm de sites públicos.
+
+1. Abra o terminal na pasta `servidor` e rode:
+
+   ```powershell
+   npx.cmd wrangler deploy
+   ```
+
+2. Abra `https://streamfantas-api.gdmbot-loja.workers.dev/api/health` e confira se aparece `"fase": 8`.
+3. Espere o site novo ser publicado (o gestor faz isso) e teste:
+   - **Editor**: em "Novo overlay" escolha "Labels de eventos" e clique em "+". Coloque a URL secreta no OBS.
+   - **Simulador de eventos** (menu Ao vivo): clique em "Seguidor", "Bits" e "Raid". As labels mudam no OBS.
+     Os eventos do simulador contam de verdade (metas, pontos, labels). Para só ver na tela, desmarque
+     "Contar de verdade". Para começar do zero, use os botões "Zerar".
+   - **Loja** (menu Espectadores): clique no modelo "Pedir música". No Simulador, clique em "Dar pontos",
+     escreva `!resgatar 1 nome da música` em "Mensagem" e clique em "Enviar mensagem". O pedido aparece na
+     "Fila para aprovar" da Loja. Copie o link da "Vitrine para os espectadores" e abra numa aba anônima.
+   - **Enquete** (menu Espectadores): escreva a pergunta e as opções, clique em "Começar enquete" e vote com
+     `!votar 1` no chat da Twitch (ou pelo Simulador, botão "Votar na enquete").
+   - **Emotes na tela**: no editor, adicione "+ Emotes na tela" e mande um emote no chat.
+
+Quanto gasta de cota do YouTube: o contador de espectadores pergunta ao YouTube a cada 2 minutos, só com a
+live ligada no Multichat e alguém com o overlay aberto. Cada pergunta gasta 1 de cota (cerca de 30 por hora).
+Se a cota do dia chegar a 90%, o contador do YouTube para e o chat continua. O resultado da enquete no chat do
+YouTube só sai se "Responder comandos também no YouTube" estiver ligado (gasta 50 cada mensagem).
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

@@ -28,6 +28,17 @@ function template(kind) {
     ];
   }
   if (kind === 'top') return [{ ...newWidget('points', 'top1'), x: 1460, y: 80, name: 'Top' }];
+  if (kind === 'poll') return [{ ...newWidget('poll', 'poll1'), x: 1240, y: 60, name: 'Enquete' }]; // 0.8.0
+  if (kind === 'labels') { // 0.8.0: labels de eventos e espectadores no canto
+    return [
+      { ...newWidget('viewers', 'views1'), x: 40, y: 30, name: 'Espectadores' },
+      { ...newWidget('lastFollow', 'lfol1'), x: 40, y: 140, name: 'Último seguidor' },
+      { ...newWidget('lastSub', 'lsub1'), x: 40, y: 250, name: 'Último sub' },
+      { ...newWidget('lastBits', 'lbit1'), x: 40, y: 360, name: 'Últimos bits' },
+      { ...newWidget('lastSuperchat', 'lsc1'), x: 40, y: 470, name: 'Último Super Chat' },
+    ];
+  }
+  if (kind === 'emotes') return [{ ...newWidget('emotes', 'emo1'), x: 0, y: 0, name: 'Emotes na tela' }]; // 0.8.0
   if (kind === 'chat') {
     const chat = newWidget('chat', 'chat1');
     return [{ ...chat, x: 40, y: 400, name: 'Chat' }];

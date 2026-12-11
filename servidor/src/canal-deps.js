@@ -2,7 +2,7 @@
  * O que o Durable Object do canal precisa de fora (tokens, Twitch, Firestore). Separado para os testes
  * montarem o mesmo conjunto com fakes.
  */
-import { sendChat, getChatters, isFollower, streamStartedAt, channelInfo, userByLogin, followedAt } from './twitch.js';
+import { sendChat, getChatters, isFollower, streamStartedAt, streamViewers, channelInfo, userByLogin, followedAt } from './twitch.js';
 import { makeViewersStore } from './viewers-store.js';
 import { TWITCH_SEND_SCOPES, TWITCH_CHATTERS_SCOPES } from './realtime.js';
 
@@ -61,7 +61,13 @@ export function makeCanalDeps({ env, store, tokens, fetchFn, now }) {
       if (!tokens || !id || !(await tokens.hasScopes(uid, 'twitch', FOLLOW_SCOPES))) return null;
       return followedAt({ env, fetchFn, token: await tokens.getAccess(uid, 'twitch'), broadcasterId: id, userId });
     },
-    saveViewers: viewers ? (uid, rows) => viewers.save(uid, rows) : null,
+    // ---- 0.8.0: contador de espectadores e emotes de 7TV/BTTV/FFZ (precisam só do id do canal)
+    async twitchViewers(uid) {
+      const id = await twitchId(uid);
+      return id ? streamViewers({ env, fetchFn, broadcasterId: id }) : null;
+    },
+    twitchBroadcasterId: (uid) => twitchId(uid),
+    saveViewers: viewers ?(uid, rows) => viewers.save(uid, rows) : null,
     loadViewers: viewers ? (uid) => viewers.load(uid) : null,
   };
 }

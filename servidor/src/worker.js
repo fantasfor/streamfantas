@@ -346,7 +346,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
     return json({
       ok: Boolean(vault && accounts && providerConfigured(env, 'twitch') && providerConfigured(env, 'youtube')),
       servico: 'streamfantas-api',
-      fase: 7, // 0.7.0: minigames novos, modos de revelar o sorteio e aba Comandos
+      fase: 8, // 0.8.0: simulador, labels e espectadores, emotes na tela, enquete e loja completa
       tempoReal: env.CANAL ? 'ok' : 'faltando o Durable Object CANAL (wrangler.toml)',
       segredo: vault ? 'ok' : 'faltando OVL_SECRET (mínimo 32 caracteres)',
       banco: storeKind,

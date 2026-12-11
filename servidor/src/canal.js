@@ -15,13 +15,19 @@
  *   /gw, /gw/open|close|draw|cancel|reset|bots|remove|test-game|test-input, /gw/history?id= (Fase 4, ver giveaway.js)
  * Mensagens para o navegador: hello, history, event, overlay, status, revoked, config, goals, top, alertctl, celebrate,
  *   gw, game, gameInput, gameEnd
+ * 0.8.0: /sim, /stats, /stats/reset, /poll, /poll/start|end|clear, /shop, /shop/public|decide|restock|clear-log;
+ *   mensagens stats (labels e espectadores), poll (enquete) e shop (só painel: estoque e fila)
  */
-import { fromYouTube } from './events.js';
+import { fromYouTube, simEvent, SIM_TYPES } from './events.js';
 import { quotaDay, nextDelay, findLiveChat, listMessages, sendMessage, COST, YouTubeError } from './youtube.js';
 import { Points, viewerKey } from './points.js';
 import { Giveaways } from './giveaway.js';
 import { Commands } from './commands.js';
 import { Media } from './media.js';
+import { Stats } from './stats.js';
+import { Polls } from './poll.js';
+import { Shop } from './shop.js';
+import { ThirdPartyEmotes } from './emotes3p.js';
 import { sanitizeSettings, censor } from '../../assets/js/widgets/settings.js';
 
 const CHAT_HISTORY = 60;
@@ -81,6 +87,16 @@ export class CanalCore {
     this.gw = new Giveaways(this);
     this.commands = new Commands(this);
     this.media = new Media(ctx.storage, () => this.now());
+    this.makeExtras();
+  }
+
+  /** 0.8.0: labels/espectadores, enquete, loja e emotes de 7TV/BTTV/FFZ. */
+  makeExtras() {
+    this.stats = new Stats(this);
+    this.polls = new Polls(this);
+    this.shop = new Shop(this);
+    this.emotes = new ThirdPartyEmotes(this);
+    this.simReplies = null;
   }
 
   now() {
@@ -134,6 +150,7 @@ export class CanalCore {
     this.broadcast({ t: 'config', config: await this.publicConfig() });
     this.broadcast({ t: 'goals', goals: await this.goalsView() });
     this.broadcast({ t: 'top', top: await this.topList() });
+    await this.shop.push(); // estoque dos itens novos
   }
 
   // -------------------------------------------------------------- agendador (um alarme para tudo)
@@ -175,6 +192,8 @@ export class CanalCore {
         if (k === 'gwAnnounce') await this.gw.sendAnnounce();
         if (k === 'game') await this.gw.onGameAlarm();
         if (k === 'timers') await this.commands.runTimers();
+        if (k === 'viewers') await this.stats.pollViewers();
+        if (k === 'pollEnd') await this.polls.end();
       } catch (e) {
         console.error('OVL_ALARM', k, e && e.message);
       }
@@ -200,11 +219,15 @@ export class CanalCore {
     // 0.7.0: hora em que a live começou (para o !uptime quando a API da Twitch não responde)
     if (on !== was || (on && !l.since)) {
       l.since = on ? this.now() : 0;
+      if (!on) l.offAt = this.now();
       await this.ctx.storage.put('live', l);
     }
+    // 0.8.0: live nova (mais de 30 min depois da anterior) = contadores da sessão zerados
+    if (on && !was && this.now() - (l.offAt || 0) > 30 * 60_000) await this.stats.reset('session');
     if (on) {
       await this.ensureTick();
       await this.commands.ensureTimers();
+      await this.stats.ensureViewers();
     }
     await this.pushStatus();
     return l;
@@ -414,11 +437,19 @@ export class CanalCore {
       if (e) out.push(e);
     }
     if (!out.length) return 0;
+    // 0.8.0: palavras que são emotes de 7TV/BTTV/FFZ viram imagem
+    await this.emotes.annotate(out).catch(() => {});
 
-    // pontos e comandos (eventos reais; teste não mexe em pontos nem metas)
+    // pontos e comandos (eventos reais e do simulador; o botão "Testar" não mexe em pontos nem metas)
     const real = out.filter((e) => !e.test);
     const extra = [];
     const pointsCmd = new Set();
+    // simulador: a resposta do bot volta para o painel em vez de ir para o chat
+    const say = (e, text, yt) => {
+      if (!e.sim) return this.reply(e.platform, text, yt);
+      if (this.simReplies && text) this.simReplies.push(text);
+      return false;
+    };
     if (real.length && cfg.points.enabled) {
       await this.points.load();
       let gave = false;
@@ -428,11 +459,12 @@ export class CanalCore {
         if (e.kind === 'chat') {
           const r = this.points.command(e, cfg.points, cfg.moderation.blockedUsers);
           if (r) pointsCmd.add(e.id);
-          if (r && r.reply) await this.reply(e.platform, r.reply);
-          if (r && r.redeem) {
-            extra.push({ id: `redeem-${e.id}`, at: this.now(), platform: e.platform, kind: 'redeem', user: e.user, ...r.redeem });
-            gave = true;
+          if (r && r.shop) {
+            const s = await this.shop.redeem(e, r.shop);
+            r.reply = s.reply;
+            if (s.redeem) extra.push(s.redeem);
           }
+          if (r && r.reply) await say(e, r.reply, null);
           if (r) gave = true;
         }
       }
@@ -445,16 +477,18 @@ export class CanalCore {
 
     // sorteio: palavra-chave e comandos do minigame (só chat de verdade, sem bloqueados)
     // 0.7.0: comandos personalizados e prontos (depois dos de pontos) e contagem para os temporizadores
+    // 0.8.0: voto da enquete (!votar N) antes dos comandos
     for (const e of real) {
       if (e.kind !== 'chat' || e.blocked || e.old) continue;
       this.commands.countLine();
-      if (!pointsCmd.has(e.id)) {
+      if (!pointsCmd.has(e.id) && !(await this.polls.onChat(e))) {
         const r = await this.commands.handle(e, cfg).catch((err) => { console.error('OVL_CMD', err && err.message); return null; });
-        if (r && r.reply) await this.reply(e.platform, r.reply, cfg.commands.replyYouTube);
+        if (r && r.reply) await say(e, r.reply, cfg.commands.replyYouTube);
       }
       await this.gw.onChat(e, cfg);
     }
     if (real.some((e) => e.kind === 'chat')) await this.commands.ensureTimers();
+    await this.stats.onEvents([...real, ...extra]);
 
     const all = [...out, ...extra];
     const others = [];
@@ -472,6 +506,61 @@ export class CanalCore {
     }
     for (const e of all) this.broadcast({ t: 'event', e });
     return all.length;
+  }
+
+  /** Eventos criados pelo próprio servidor (ex.: resgate aprovado na fila): histórico, labels e tela. */
+  async publishExtra(list) {
+    if (!list.length) return;
+    const saved = ((await this.ctx.storage.get('events')) || []).concat(list).slice(-EVENT_HISTORY);
+    await this.ctx.storage.put('events', saved);
+    await this.stats.onEvents(list);
+    for (const e of list) this.broadcast({ t: 'event', e });
+  }
+
+  /** 0.8.0: simulador (painel). Devolve o evento e o que o bot teria respondido no chat. */
+  async simulate(body) {
+    const type = String(body.type || '');
+    const platform = body.platform === 'youtube' ? 'youtube' : body.platform === 'twitch' ? 'twitch' : '';
+    const base = { platform: platform || 'twitch', name: body.name, value: body.value, text: body.text, badge: body.badge };
+    if (type === 'viewers') {
+      const tw = Number.isFinite(Number(body.twitch)) ? Number(body.twitch) : 20 + Math.floor(Math.random() * 300);
+      const yt = Number.isFinite(Number(body.youtube)) ? Number(body.youtube) : 10 + Math.floor(Math.random() * 200);
+      await this.stats.simulateViewers(tw, yt);
+      return { ok: true };
+    }
+    if (type === 'points') {
+      const e = simEvent({ ...base, type: 'chat' }, this.now());
+      await this.points.load();
+      const r = this.points.touchEvent(e);
+      this.points.add(r.k, Math.min(1e6, Math.max(1, Math.round(Number(body.value) || 1000))));
+      await this.points.save();
+      await this.ensureTick();
+      await this.pushTop(true);
+      return { ok: true, pts: this.points.resolve(r.k).pts, name: r.n };
+    }
+    if (type === 'clear') {
+      await this.points.load();
+      const n = await this.points.removeSim();
+      await this.shop.removeSim();
+      await this.pushTop(true);
+      await this.shop.push();
+      return { ok: true, removed: n };
+    }
+    if (!SIM_TYPES.includes(type)) return { ok: false, error: 'bad_type' };
+    let keyword = '';
+    if (type === 'entry') {
+      await this.gw.load();
+      keyword = this.gw.gw && this.gw.gw.status === 'open' ? this.gw.gw.opts.keyword : '';
+      if (!keyword) return { ok: false, error: 'no_giveaway' };
+    }
+    const e = simEvent({ ...base, platform, type, keyword, real: body.real !== false }, this.now());
+    this.simReplies = [];
+    try {
+      await this.publish([e]);
+      return { ok: true, event: e, replies: this.simReplies };
+    } finally {
+      this.simReplies = null;
+    }
   }
 
   async history() {
@@ -507,6 +596,11 @@ export class CanalCore {
     this.send(server, { t: 'history', events: await this.history() });
     if (attach.role === 'dash') this.send(server, { t: 'status', status: await this.status() });
     await this.gw.onConnect(server);
+    // 0.8.0: labels, contador de espectadores, enquete e (painel) loja
+    await this.stats.sendTo(server);
+    await this.polls.sendTo(server);
+    if (attach.role === 'dash') this.send(server, { t: 'shop', shop: await this.shop.view() });
+    await this.stats.ensureViewers();
     const yt = await this.ytState();
     if (yt.running) {
       const tasks = (await this.ctx.storage.get('tasks')) || {};
@@ -549,10 +643,11 @@ export class CanalCore {
       await this.pushStatus();
       return { ok: false, error: 'no_live' };
     }
-    await this.ctx.storage.put('yt', { running: true, liveChatId: live.liveChatId, title: live.title, startedAt: live.startedAt || this.now(), pageToken: '', first: true, errors: 0, lastViewerAt: this.now() });
+    await this.ctx.storage.put('yt', { running: true, liveChatId: live.liveChatId, title: live.title, startedAt: live.startedAt || this.now(), videoId: live.videoId || '', pageToken: '', first: true, errors: 0, lastViewerAt: this.now() });
     await this.schedule('yt', this.now() + 500);
     await this.ensureTick();
     await this.commands.ensureTimers();
+    await this.stats.ensureViewers();
     await this.pushStatus();
     return { ok: true, title: live.title };
   }
@@ -714,6 +809,22 @@ export class CanalCore {
       case '/gw/test-input': return json(await this.gw.testInput());
       // ---- 0.7.0: aba Comandos (testar sem mandar no chat)
       case '/cmd/test': return json(await this.testCommand(body));
+      // ---- 0.8.0: simulador, labels, enquete e loja
+      case '/sim': return json(await this.simulate(body));
+      case '/stats': return json({ ok: true, stats: await this.stats.view() });
+      case '/stats/reset': return json(await this.stats.reset(['session', 'last', 'top', 'all'].includes(body.what) ? body.what : 'session'));
+      case '/poll': {
+        await this.polls.load();
+        return json({ ok: true, poll: this.polls.publicView(), history: await this.polls.history() });
+      }
+      case '/poll/start': return json(await this.polls.start(body.poll || {}));
+      case '/poll/end': return json(await this.polls.end());
+      case '/poll/clear': return json(await this.polls.clear());
+      case '/shop': return json({ ok: true, shop: await this.shop.view() });
+      case '/shop/public': return json({ ok: true, items: await this.shop.publicItems(), unit: (await this.getConfig()).points.name });
+      case '/shop/decide': return json(await this.shop.decide(String(body.id || ''), body.approve === true));
+      case '/shop/restock': return json(await this.shop.restock(String(body.itemId || '')));
+      case '/shop/clear-log': return json(await this.shop.clearLog());
       case '/gw/history': {
         const item = await this.gw.historyItem(String(url.searchParams.get('id') || ''));
         return json(item ? { ok: true, item } : { ok: false, error: 'not_found' }, item ? 200 : 404);
@@ -737,6 +848,7 @@ export class CanalCore {
         this.points.v = null;
         this.gw = new Giveaways(this);
         this.commands = new Commands(this);
+        this.makeExtras();
         return json({ ok: true });
       default: return json({ error: 'not_found' }, 404);
     }

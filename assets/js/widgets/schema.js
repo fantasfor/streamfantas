@@ -291,9 +291,113 @@ export const WIDGETS = {
       radius: { type: 'number', def: 0, min: 0, max: 50, step: 1 },
     },
   },
+  // ---------------------------------------------------------------- 0.8.0
+  // Enquete: as perguntas ficam na página Enquete; aqui só o visual.
+  poll: {
+    phase: 8,
+    group: 'site',
+    size: [640, 380],
+    props: {
+      pollShow: { type: 'select', options: ['both', 'percent', 'votes'], def: 'both' },
+      showTimer: P.bool(true),
+      pollHint: P.bool(true),
+      pollHide: P.bool(true),
+      pollResultSecs: { type: 'number', def: 30, min: 0, max: 600, step: 5 },
+      font: P.font('Barlow Condensed'),
+      fontSize: P.size(28, 10, 96),
+      color: P.color('#ffffff'),
+      barColor: P.color('#a970ff'),
+      accentColor: P.color('#ffd166'),
+      trackColor: P.color('#0c0a10'),
+      bgColor: P.color('#0c0a10'),
+      bgOpacity: P.pct(75),
+      radius: { type: 'number', def: 14, min: 0, max: 40, step: 1 },
+    },
+  },
+  // Emotes do chat animados na tela (Twitch, 7TV/BTTV/FFZ e emoji; do YouTube só os emoji)
+  emotes: {
+    phase: 8,
+    group: 'site',
+    size: [1920, 1080],
+    props: {
+      emDirection: { type: 'select', options: ['up', 'down', 'float'], def: 'up' },
+      emMax: { type: 'number', def: 30, min: 1, max: 150, step: 1 },
+      emSize: { type: 'number', def: 72, min: 16, max: 256, step: 4 },
+      emDuration: { type: 'number', def: 6, min: 2, max: 20, step: 1 },
+      emPerMessage: { type: 'number', def: 3, min: 1, max: 20, step: 1 },
+      platforms: { type: 'select', options: ['both', 'twitch', 'youtube'], def: 'both' },
+      emTwitch: P.bool(true),
+      emThird: P.bool(true),
+      emEmoji: P.bool(true),
+      emOnlySubs: P.bool(false),
+      emBlocked: { type: 'text', max: 300, def: '' },
+    },
+  },
+  // Espectadores ao vivo (Twitch e YouTube, separados e somados)
+  viewers: {
+    phase: 8,
+    group: 'labels',
+    size: [460, 90],
+    props: {
+      vwShow: { type: 'select', options: ['both', 'sum', 'all', 'twitch', 'youtube'], def: 'all' },
+      lbTitle: { type: 'text', max: 60, def: 'Assistindo' },
+      showPlatform: P.bool(true),
+      ...labelLook(),
+    },
+  },
+  lastFollow: labelWidget('Último seguidor', '{nome}'),
+  lastSub: labelWidget('Último sub', '{nome} ({meses} meses)'),
+  lastGift: labelWidget('Último sub de presente', '{nome} deu {quantidade}'),
+  lastBits: labelWidget('Últimos bits', '{nome} · {valor} bits', { lbMode: { type: 'select', options: ['last', 'best'], def: 'last' } }),
+  lastRaid: labelWidget('Último raid', '{nome} ({quantidade})'),
+  lastMember: labelWidget('Último membro', '{nome}'),
+  lastSuperchat: labelWidget('Último Super Chat', '{nome} · {valor}', { lbMode: { type: 'select', options: ['last', 'best'], def: 'last' } }),
+  topSupporter: labelWidget('Top do dia', '{posicao}. {nome} · {valor}', {
+    lbPeriod: { type: 'select', options: ['day', 'week'], def: 'day' },
+    lbMetric: { type: 'select', options: ['bits', 'superchat', 'gift', 'chat'], def: 'bits' },
+    count: { type: 'number', def: 3, min: 1, max: 10, step: 1 },
+  }, [380, 200]),
+  sessionCount: labelWidget('Seguidores na live', '{valor}', {
+    lbCount: { type: 'select', options: ['follow', 'sub', 'gift', 'bits', 'raid', 'member', 'superchat', 'chat'], def: 'follow' },
+  }),
 };
 
-export const WIDGET_GROUPS = ['site', 'content', 'external'];
+/** Visual comum das labels (0.8.0). */
+function labelLook() {
+  return {
+    lbLayout: { type: 'select', options: ['stack', 'inline'], def: 'stack' },
+    align: { type: 'select', options: ['left', 'center', 'right'], def: 'left' },
+    font: P.font('Barlow Condensed'),
+    fontSize: P.size(30, 10, 120),
+    color: P.color('#ffffff'),
+    accentColor: P.color('#a970ff'),
+    bgColor: P.color('#0c0a10'),
+    bgOpacity: P.pct(60),
+    radius: { type: 'number', def: 12, min: 0, max: 40, step: 1 },
+    shadow: P.bool(true),
+    lbAnim: P.bool(true),
+  };
+}
+
+/** Label de evento: caixa própria com título + texto ({nome}, {valor}, {quantidade}, {meses}, {posicao}). */
+function labelWidget(title, text, extra = {}, size = [420, 96]) {
+  return {
+    phase: 8,
+    group: 'labels',
+    label: true,
+    size,
+    props: {
+      ...extra,
+      lbTitle: { type: 'text', max: 60, def: title },
+      lbText: { type: 'text', max: 120, def: text },
+      lbEmpty: { type: 'text', max: 60, def: '—' },
+      showPlatform: P.bool(true),
+      ...labelLook(),
+    },
+  };
+}
+
+export const WIDGET_GROUPS = ['site', 'labels', 'content', 'external'];
 
 export const ACTIVE_TYPES = Object.keys(WIDGETS).filter((k) => !WIDGETS[k].soon);
 

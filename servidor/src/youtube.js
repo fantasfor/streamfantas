@@ -6,7 +6,7 @@
  */
 const API = 'https://www.googleapis.com/youtube/v3';
 
-export const COST = { findLive: 1, poll: 5, send: 50 };
+export const COST = { findLive: 1, poll: 5, send: 50, viewers: 1 };
 export const MIN_DELAY_BUSY = 6_000;   // chat movimentado
 export const MIN_DELAY_CALM = 10_000;  // chat calmo
 export const SLOW_DELAY = 20_000;      // perto do teto do dia
@@ -52,7 +52,8 @@ export async function findLiveChat(fetchFn, token) {
   const live = (data.items || []).find((b) => b.snippet && b.snippet.liveChatId);
   if (!live) return null;
   const started = Date.parse(live.snippet.actualStartTime || '') || 0; // 0.7.0: para o !uptime
-  return { liveChatId: live.snippet.liveChatId, title: String(live.snippet.title || '').slice(0, 120), startedAt: started };
+  // 0.8.0: id do vídeo para o contador de espectadores (videos.list, 1 unidade)
+  return { liveChatId: live.snippet.liveChatId, title: String(live.snippet.title || '').slice(0, 120), startedAt: started, videoId: String(live.id || '') };
 }
 
 /** Uma leitura do chat (5 unidades). */

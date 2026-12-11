@@ -16,6 +16,9 @@ const TOP_SIZE = 5;
 const lower = (s) => String(s || '').toLowerCase();
 const fmt = (n) => Math.floor(n).toLocaleString('pt-BR');
 
+/** Espectadores do simulador (0.8.0): "tw:sim-ana", "yt:sim-ana". */
+export const isSimKey = (k) => /^(tw|yt):sim-/.test(String(k || ''));
+
 export function viewerKey(e) {
   if (!e || !e.user || !e.user.id || e.test || e.user.id === 'test') return null;
   return `${e.platform === 'youtube' ? 'yt' : 'tw'}:${e.user.id}`;
@@ -50,7 +53,6 @@ export class Points {
     this.dirty = new Set(); // mudou desde a última gravação no storage
     this.backupDirty = new Set(); // mudou desde a última cópia no Firestore
     this.codes = new Map(); // código do !unir -> { k, exp }
-    this.itemUsed = new Map();
     this.cmdUsed = new Map();
   }
 
@@ -261,20 +263,13 @@ export class Points {
     if (cfg.cmdLoja && (c === '!resgatar' || c === '!comprar' || c === '!redeem')) {
       const items = cfg.store.filter((i) => i.enabled);
       const arg = args.join(' ').trim();
-      const idx = Number(arg);
-      const item = Number.isInteger(idx) && idx >= 1 ? items[idx - 1] : items.find((i) => lower(i.name).startsWith(lower(arg)) && arg);
+      const idx = Number(args[0]);
+      // "!resgatar 2 texto" (número + texto opcional) ou "!resgatar nome do item"
+      const byNumber = Number.isInteger(idx) && idx >= 1;
+      const item = byNumber ? items[idx - 1] : items.find((i) => lower(i.name).startsWith(lower(arg)) && arg);
       if (!item) return { reply: `@${name} item não encontrado. Veja a !loja` };
-      const last = this.itemUsed.get(item.id) || 0;
-      if (now - last < item.cooldown * 1000) return { reply: `@${name} "${item.name}" foi usado agora há pouco. Tente em ${Math.ceil((item.cooldown * 1000 - (now - last)) / 1000)} s.` };
-      if (me.pts < item.cost) return { reply: `@${name} faltam ${fmt(item.cost - me.pts)} ${unit} para "${item.name}".` };
-      me.pts -= item.cost;
-      this.mark(me);
-      this.itemUsed.set(item.id, now);
-      const text = (item.text || '').replace(/\{nome\}/g, name);
-      return {
-        reply: item.action === 'message' ? (text || `${name} resgatou ${item.name}!`) : `@${name} resgatou "${item.name}"!`,
-        redeem: { item: item.name, mode: item.action, sound: item.sound, text },
-      };
+      // 0.8.0: estoque, limite por pessoa, fila de aprovação etc. ficam em shop.js (precisa do storage)
+      return { shop: { item, k: me.k, name, n: items.indexOf(item) + 1, text: byNumber ? args.slice(1).join(' ').slice(0, 200) : '' } };
     }
     if (cfg.allowUnite && (c === '!unir' || c === '!link')) {
       for (const [code, v] of this.codes) if (v.exp < now) this.codes.delete(code);
@@ -310,9 +305,26 @@ export class Points {
 
   /** Quem mudou desde a última cópia no Firestore (e limpa a lista). */
   takeBackup() {
-    const rows = [...this.backupDirty].map((k) => this.get(k)).filter(Boolean);
+    // espectadores do simulador não vão para o Firestore
+    const rows = [...this.backupDirty].filter((k) => !isSimKey(k)).map((k) => this.get(k)).filter(Boolean);
     this.backupDirty.clear();
     return rows;
+  }
+
+  /** Apaga os espectadores do simulador (e o que foi unido a eles). Devolve quantos. */
+  async removeSim() {
+    let n = 0;
+    for (const r of [...this.v.values()]) {
+      if (!isSimKey(r.k)) continue;
+      if (r.to) this.unmerge(r.k);
+      for (const k of r.links || []) { const x = this.get(k); if (x) { delete x.to; this.mark(x); } }
+      this.v.delete(r.k);
+      this.dirty.delete(r.k);
+      this.backupDirty.delete(r.k);
+      await this.storage.delete(`v:${r.k}`);
+      n += 1;
+    }
+    return n;
   }
 
   async clearAll() {

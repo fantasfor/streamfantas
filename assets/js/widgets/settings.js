@@ -129,6 +129,14 @@ export const STORE_ITEM_SPEC = {
   sound: { type: 'url', max: 600, def: '', media: 'audio' },
   text: { type: 'text', max: 200, def: '' },
   cooldown: num(30, 0, 3600),
+  // 0.8.0: loja completa
+  description: { type: 'text', max: 200, def: '' },
+  image: { type: 'url', max: 600, def: '', media: 'image' },
+  stock: num(0, 0, 1000000),        // 0 = sem limite
+  perUser: num(0, 0, 1000),         // 0 = sem limite (conta desde a última reposição do estoque)
+  userCooldown: num(0, 0, 86400),   // segundos entre resgates da mesma pessoa
+  approval: bool(false),            // vai para a fila: o streamer aprova (toca o alerta) ou recusa (devolve os pontos)
+  needText: bool(false),            // pede um texto junto (ex.: "!resgatar 2 nome da música")
 };
 
 export const MOD_SPEC = {

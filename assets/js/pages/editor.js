@@ -48,6 +48,9 @@ export async function initEditorPage(root, params) {
               <option value="starter">${esc(t('ed.tpl.starter'))}</option>
               <option value="chat">${esc(t('ed.tpl.chat'))}</option>
               <option value="giveaway">${esc(t('ed.tpl.giveaway'))}</option>
+              <option value="labels">${esc(t('ed.tpl.labels'))}</option>
+              <option value="poll">${esc(t('ed.tpl.poll'))}</option>
+              <option value="emotes">${esc(t('ed.tpl.emotes'))}</option>
               <option value="blank">${esc(t('ed.tpl.blank'))}</option>
             </select>
             <button type="button" class="gb-btn small primary" data-new>+</button>
@@ -77,6 +80,7 @@ export async function initEditorPage(root, params) {
         <div class="ed-tests">
           <strong>${esc(t('ed.test'))}:</strong>
           ${TESTS.map((k) => `<button type="button" class="gb-btn small" data-test="${k}">${esc(t(`test.${k}`))}</button>`).join('')}
+          <a class="gb-btn small primary" href="#simulador" target="_blank" rel="noopener" title="${esc(t('ed.simHint'))}">${esc(t('nav.simulator'))}</a>
         </div>
         <div class="ed-tests">
           <strong>${esc(t('gw.testGame'))}:</strong>
@@ -224,8 +228,9 @@ export async function initEditorPage(root, params) {
   $('[data-new]').addEventListener('click', async (ev) => {
     ev.target.disabled = true;
     const template = $('[data-template]').value;
-    const name = { starter: 'Overlay', chat: 'Chat', blank: 'Overlay' }[template];
-    const r = await api('/api/overlays', { method: 'POST', body: { name: `${name} ${overlays.length + 1}`, template } });
+    const sel = $('[data-template]');
+    const name = { starter: 'Overlay', chat: 'Chat', blank: 'Overlay' }[template] || sel.options[sel.selectedIndex].textContent.trim() || 'Overlay';
+    const r = await api('/api/overlays', { method: 'POST', body: { name: `${name} ${overlays.length + 1}`.slice(0, 60), template } });
     ev.target.disabled = false;
     if (!r.ok) {
       show(errorText(r.data.error || 'offline'));
@@ -594,7 +599,7 @@ export async function initEditorPage(root, params) {
         recentEvents.push(m.e);
         if (recentEvents.length > 80) recentEvents.shift();
         if (view) view.event(m.e);
-      } else if (['config', 'goals', 'top', 'alertctl', 'celebrate', 'gw', 'game', 'gameInput', 'gameEnd'].includes(m.t)) {
+      } else if (['config', 'goals', 'top', 'alertctl', 'celebrate', 'gw', 'game', 'gameInput', 'gameEnd', 'stats', 'poll'].includes(m.t)) {
         keepChannel(channelState, m);
         if (view) view.channel(m);
         const w = selected && widget(selected);

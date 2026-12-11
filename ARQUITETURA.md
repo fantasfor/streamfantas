@@ -157,6 +157,13 @@ As regras do Firestore das wikis já terminam com `match /{document=**} { allow 
 - Temporizadores: tarefa `timers` no alarme a cada minuto, só ao vivo, no máximo um envio por minuto, com mínimo de mensagens do chat desde o último envio (contagem guardada em `timers`). YouTube só se o temporizador pedir; respostas de comando no YouTube só com `replyYouTube`.
 - `POST /api/commands/test`: o painel vê a resposta sem mandar no chat.
 
+**0.8.0: simulador, labels, espectadores, emotes, enquete e loja**:
+- **Simulador** (`POST /api/simulate`, `simEvent` em `events.js`): monta o evento no formato real com `sim: true` (não `test`) e o passa por `publish`, então conta para metas, pontos, labels, sorteio, enquete e loja. As respostas do bot são juntadas e devolvidas ao painel, sem ir para o chat. Os espectadores simulados usam chaves `tw:sim-*`, ficam fora da cópia no Firestore e saem com o tipo `clear`. `real: false` vira um evento de teste comum (só na tela).
+- **Labels e espectadores** (`stats.js`, guardado em `stats`): último de cada tipo, maior bits/Super Chat da live, top do dia e da semana (fuso de São Paulo, semana começa na segunda, até 300 nomes) e contadores da live (zeram quando uma live começa mais de 30 min depois da anterior). Espectadores: tarefa `viewers` no alarme, só com a live no ar e alguém conectado; Twitch a cada 60 s (token de app), YouTube `videos.list liveStreamingDetails` a cada 120 s (1 de cota) e só abaixo de 90% do orçamento.
+- **Emotes de terceiros** (`emotes3p.js`, guardado em `emotes3p`): lista global e do canal da 7TV, BetterTTV e FFZ, renovada a cada 6 h em segundo plano; as palavras viram partes `emote` nas mensagens (Twitch e YouTube). Endereços só `https` dos CDNs liberados em `EMOTE_HOSTS`.
+- **Enquete** (`poll.js`, guardado em `poll` e `pollHistory`): 2 a 6 opções, tempo de 0 (até encerrar) ou 10 a 3600 s (tarefa `pollEnd`). Um voto por pessoa (contas unidas contam uma vez), pode trocar. Os votos são apagados ao encerrar; fica só a contagem.
+- **Loja** (`shop.js`, guardado em `shop` e `redemptions`): `points.js` reconhece `!resgatar N [texto]` e entrega a `Shop`, que confere estoque, limite por pessoa, esperas, texto e pontos, desconta e grava. Com aprovação, vai para a fila; aprovar publica o alerta de resgate (com imagem e som do item); recusar devolve os pontos. Vitrine pública: `GET /api/store/public?c=` com código selado pelo cofre (finalidade `shop`), sem login, só itens ligados.
+
 ## 5. Segurança
 
 **Login e vínculo (OAuth feito pelo Worker)**
@@ -229,6 +236,10 @@ streamfantas/                 (repositório; a pasta no PC continua fantasfor-ov
     src/media.js             arquivos enviados (Fase 6): tipo pelos bytes, pedaços no Durable Object
     src/giveaway.js          sorteio, minigames, comandos do jogo e histórico
     src/commands.js          aba Comandos: comandos personalizados, prontos e temporizadores (0.7.0)
+    src/stats.js             labels (último/maior/top/contadores da live) e espectadores ao vivo (0.8.0)
+    src/poll.js              enquete pelo chat (!votar) com tempo e resultado no chat (0.8.0)
+    src/shop.js              loja: estoque, limites, esperas, fila de aprovação e devolução (0.8.0)
+    src/emotes3p.js          emotes 7TV, BetterTTV e FrankerFaceZ marcados nas mensagens (0.8.0)
     src/viewers-store.js     cópia dos pontos no Firestore (10 documentos por canal)
     src/overlays.js          overlays e chaves secretas
     src/events.js            formato único dos eventos (Twitch, YouTube, teste)

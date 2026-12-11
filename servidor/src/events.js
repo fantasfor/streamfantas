@@ -165,3 +165,56 @@ export function testEvent(type, platform, at = Date.now(), value) {
     default: return { ...base, kind: 'chat', parts: [{ t: 'text', v: pick(LINES) }] };
   }
 }
+
+// ------------------------------------------------------------------ 0.8.0: simulador
+// Tipos que o simulador entende além de TEST_TYPES: resub, ytgift (presente de membros), entry (entrar no
+// sorteio), vote (enquete), emotes (chuva de emotes) — os três últimos viram mensagens de chat.
+export const SIM_TYPES = [...TEST_TYPES, 'resub', 'ytgift', 'entry', 'vote', 'emotes'];
+const SIM_EMOTES = [
+  { v: 'Kappa', url: TWITCH_EMOTE('25') }, { v: 'PogChamp', url: TWITCH_EMOTE('305954156') },
+  { v: 'LUL', url: TWITCH_EMOTE('425618') }, { v: '<3', url: TWITCH_EMOTE('9') },
+];
+
+/** Nome do espectador simulado (o mesmo nome = o mesmo espectador nos pontos). */
+export function simName(v) {
+  return String(v || '').replace(/[^\p{L}\p{N}_ .-]/gu, '').trim().slice(0, 25);
+}
+
+/**
+ * Evento do simulador. real = true: passa pelo caminho dos eventos de verdade (metas, pontos, labels,
+ * comandos, sorteio, enquete), marcado com sim: true e com um espectador "sim-<nome>".
+ * real = false: igual ao botão "Testar" (só aparece na tela).
+ */
+export function simEvent({ type, platform, name, value, text, real = true, keyword = '', badge = '' }, at = Date.now()) {
+  const kind = type === 'resub' ? 'sub' : type === 'ytgift' ? 'gift' : ['entry', 'vote', 'emotes'].includes(type) ? 'chat' : type;
+  const plat = type === 'ytgift' ? 'youtube' : platform;
+  const e = testEvent(kind, plat, at, value);
+  if (type === 'resub' && !(Number(value) > 1)) Object.assign(e, { months: 6, value: 6, text: 'mais um mês com vocês!' });
+  const n = simName(name);
+  if (n) e.user.name = n;
+  // insígnia escolhida no simulador (sem sorteio de sub/mod, para testar permissões de comandos)
+  e.user.badges = badge === 'mod' ? ['moderator'] : badge === 'sub' ? [e.platform === 'youtube' ? 'member' : 'subscriber'] : [];
+  if (kind === 'chat') {
+    let msg = String(text || '').replace(/[\r\n]+/g, ' ').slice(0, 300);
+    if (type === 'entry') msg = keyword || '!entrar';
+    if (type === 'vote') msg = `!votar ${Math.max(1, Math.round(Number(value) || 1))}`;
+    if (type === 'emotes') {
+      const list = e.platform === 'twitch' ? SIM_EMOTES : [];
+      e.parts = [{ t: 'text', v: 'olha isso ' }];
+      for (let i = 0; i < 3; i += 1) {
+        if (list.length) {
+          const em = pick(list);
+          e.parts.push({ t: 'emote', v: em.v, url: em.url }, { t: 'text', v: ' ' });
+        }
+      }
+      e.parts.push({ t: 'text', v: pick(['🔥🔥', '😂', '❤️ 🎉', '👏👏']) });
+    } else e.parts = [{ t: 'text', v: msg || pick(LINES) }];
+  }
+  if (kind === 'superchat' || kind === 'supersticker') e.amount = brl(Number(e.value) || 0);
+  if (!real) return e;
+  delete e.test;
+  e.sim = true;
+  e.id = `sim-${randomToken(9)}`;
+  e.user.id = `sim-${(n || e.user.name).toLowerCase().replace(/\s+/g, '_')}`;
+  return e;
+}

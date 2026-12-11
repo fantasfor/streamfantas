@@ -163,3 +163,43 @@
 .ow-video video { width: 100%; height: 100%; display: block; }
 .ow-web { overflow: hidden; }
 .ow-web iframe { border: 0; display: block; transform-origin: 0 0; background: transparent; }
+/* ---------------------------------------------------------------- 0.8.0 */
+/* enquete */
+.ow-poll { display: flex; align-items: stretch; }
+.ow-poll-box { flex: 1; display: flex; flex-direction: column; gap: 0.45em; padding: 0.6em 0.8em; box-sizing: border-box; text-shadow: 0 2px 4px rgba(0,0,0,.8); }
+.ow-poll-box[hidden] { display: none; }
+.ow-poll-q { font-weight: 700; font-size: 1.1em; line-height: 1.15; }
+.ow-poll-list { display: flex; flex-direction: column; gap: 0.4em; flex: 1; min-height: 0; }
+.ow-poll-head { display: flex; justify-content: space-between; gap: 0.6em; font-size: 0.85em; }
+.ow-poll-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ow-poll-val { flex: none; font-variant-numeric: tabular-nums; }
+.ow-poll-track { height: 0.55em; border-radius: 999px; overflow: hidden; margin-top: 0.15em; }
+.ow-poll-fill { height: 100%; width: 0; border-radius: 999px; transition: width .5s ease, background .3s ease; }
+.ow-poll-row.win .ow-poll-name { font-weight: 700; }
+.ow-poll-foot { display: flex; justify-content: space-between; gap: 0.6em; font-size: 0.7em; opacity: .9; }
+
+/* emotes na tela */
+.ow-emotes { pointer-events: none; }
+.ow-emote-fly { position: absolute; will-change: transform, opacity; user-select: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+.ow-emoji { font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; }
+
+/* labels e espectadores */
+.ow-label { display: flex; }
+.ow-label[data-align="center"] { justify-content: center; }
+.ow-label[data-align="right"] { justify-content: flex-end; }
+.ow-label-box { display: flex; flex-direction: column; justify-content: center; gap: 0.1em; padding: 0.35em 0.7em; box-sizing: border-box; max-width: 100%; height: 100%; overflow: hidden; }
+.ow-label.inline .ow-label-box { flex-direction: row; align-items: center; gap: 0.5em; }
+.ow-label-title { font-size: 0.6em; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.ow-label.inline .ow-label-title { font-size: 0.8em; text-transform: none; letter-spacing: 0; }
+.ow-label.inline .ow-label-title::after { content: ':'; }
+.ow-label-value { display: flex; flex-wrap: wrap; gap: 0.15em 0.8em; align-items: center; min-width: 0; }
+.ow-label[data-align="center"] .ow-label-value { justify-content: center; }
+.ow-label[data-align="right"] .ow-label-value { justify-content: flex-end; }
+.ow-label-value.ow-label-list { flex-direction: column; align-items: stretch; font-size: 0.85em; }
+.ow-label-line { display: inline-flex; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ow-label-text { overflow: hidden; text-overflow: ellipsis; }
+.ow-label-empty { opacity: .6; }
+.ow-label-pop { animation: ow-label-pop .6s ease-out; }
+@keyframes ow-label-pop { 0% { transform: scale(1); } 30% { transform: scale(1.08); filter: brightness(1.4); } 100% { transform: scale(1); } }
+.ow-vw-item { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; font-weight: 700; }
+.ow-vw-sum { margin-right: 0.3em; opacity: .8; }

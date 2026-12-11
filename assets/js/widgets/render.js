@@ -8,6 +8,7 @@ import { STAGE, safeImageUrl, safeFrameUrl } from './schema.js';
 import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor } from './settings.js';
 import { createGameView } from '../games/view.js';
 import { revealMs } from '../games/giveaway-spec.js';
+import { mountPoll, mountEmotes, mountViewers, mountLabel, LABEL_TYPES } from './render-fase8.js';
 
 /** Clareia (k > 0) ou escurece (k < 0) uma cor #rrggbb. */
 function shadeHex(hex, k) {
@@ -21,7 +22,8 @@ function shadeHex(hex, k) {
   return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, '0')).join('')}`;
 }
 
-const EMOTE_HOSTS = ['static-cdn.jtvnw.net', 'yt3.ggpht.com', 'yt4.ggpht.com', 'www.gstatic.com'];
+// 0.8.0: + 7TV, BetterTTV e FrankerFaceZ (o servidor só manda endereços desses três)
+const EMOTE_HOSTS = ['static-cdn.jtvnw.net', 'yt3.ggpht.com', 'yt4.ggpht.com', 'www.gstatic.com', 'cdn.7tv.app', 'cdn.betterttv.net', 'cdn.frankerfacez.com'];
 const NAME_COLORS = ['#ff7a90', '#c39bff', '#5fe0a0', '#ffd166', '#6fd3f5', '#ffa552', '#9be564', '#f58fd0'];
 
 const TEXT = {
@@ -454,7 +456,8 @@ function mountAlert(root, ctx) {
     box.style.setProperty('--al-accent', cfg.accentColor);
     box.style.fontFamily = `'${cfg.font}', sans-serif`;
     box.style.color = cfg.textColor;
-    const img = safeImageUrl(cfg.image);
+    // 0.8.0: resgate da loja mostra a imagem do item (se tiver)
+    const img = safeImageUrl(e.kind === 'redeem' && e.image ? e.image : cfg.image);
     if (img && p.layout !== 'textOnly') {
       const i = el('img', 'ow-alert-img');
       i.src = img;
@@ -1063,7 +1066,7 @@ function mountMinigame(root, ctx) {
  * e o jogo com os comandos e o final já aplicados.
  */
 export function keepChannel(state, m) {
-  if (['config', 'goals', 'top', 'alertctl', 'gw'].includes(m.t)) state[m.t] = m;
+  if (['config', 'goals', 'top', 'alertctl', 'gw', 'stats', 'poll'].includes(m.t)) state[m.t] = m;
   else if (m.t === 'game') state.game = { ...m, game: m.game && { ...m.game, inputs: (m.game.inputs || []).slice() }, recv: Date.now() };
   else if (m.t === 'gameInput' && state.game && state.game.game && state.game.game.id === m.id) state.game.game.inputs.push(m.input);
   else if (m.t === 'gameEnd' && state.game && state.game.game && state.game.game.id === m.id) {
@@ -1207,6 +1210,9 @@ const MOUNT = {
   chat: mountChat, events: mountEvents, text: mountText, image: mountImage, clock: mountClock,
   alert: mountAlert, goal: mountGoal, points: mountPoints, giveaway: mountGiveaway, minigame: mountMinigame,
   shape: mountShape, ticker: mountTicker, video: mountVideo, web: mountWeb,
+  // 0.8.0
+  poll: mountPoll, emotes: mountEmotes, viewers: mountViewers,
+  ...Object.fromEntries(LABEL_TYPES.map((k) => [k, mountLabel])),
 };
 
 // ------------------------------------------------------------------ overlay inteiro
@@ -1217,7 +1223,7 @@ export function renderOverlay(stage, overlay, { preview = false, lang = 'pt', pr
   stage.style.height = `${STAGE.h}px`;
   const handles = new Map(); // id -> { type, node, h }
   const recent = [];
-  const shared = { config: null, goals: [], top: [], alertctl: { paused: false, skip: 0 }, gw: null, game: null };
+  const shared = { config: null, goals: [], top: [], alertctl: { paused: false, skip: 0 }, gw: null, game: null, stats: null, poll: null };
 
   function place(node, w, z) {
     node.style.left = `${w.x}px`;
@@ -1282,6 +1288,8 @@ export function renderOverlay(stage, overlay, { preview = false, lang = 'pt', pr
       else if (msg.t === 'goals') shared.goals = msg.goals || [];
       else if (msg.t === 'top') shared.top = msg.top || [];
       else if (msg.t === 'alertctl') shared.alertctl = { paused: Boolean(msg.paused), skip: msg.skip || 0 };
+      else if (msg.t === 'stats') shared.stats = msg.stats || null; // 0.8.0: labels e espectadores
+      else if (msg.t === 'poll') shared.poll = msg.poll || null; // 0.8.0: enquete
       else if (['game', 'gameInput', 'gameEnd', 'gw'].includes(msg.t)) {
         if (msg.t === 'gw') shared.gw = msg.gw;
         else keepChannel(shared, msg);

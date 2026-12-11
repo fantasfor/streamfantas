@@ -31,6 +31,11 @@
  *   GET  /api/giveaway/history?id=     (sessão)  registro completo (semente, inscritos, comandos) para conferir
  *   POST /api/giveaway/action          (sessão)  { action: open|close|draw|cancel|reset|bots|remove|test-game|test-input, ... }
  * 0.7.0: POST /api/settings/commands (comandos e temporizadores) e POST /api/commands/test { text, platform, as }
+ * 0.8.0: POST /api/simulate { type, platform, name, value, text, badge, real }   (simulador de eventos)
+ *        GET /api/stats, POST /api/stats/reset { what }                         (labels e espectadores)
+ *        GET /api/poll, POST /api/poll/action { action: start|end|clear, poll }   (enquete)
+ *        GET /api/shop, POST /api/shop/action { action: decide|restock|clear-log } (loja: estoque e fila)
+ *        GET /api/store/public?c=                                                 (vitrine pública, sem login)
  */
 import { AppError } from './accounts.js';
 import { makeOverlays } from './overlays.js';
@@ -360,6 +365,16 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     const media = /^\/m\/([A-Za-z0-9_-]{20,400})\/([a-z0-9]{12})\.(png|jpg|gif|webp|mp3|ogg|wav)$/.exec(path);
     if (media && (m === 'GET' || m === 'HEAD')) return serveMedia(request, media[1], media[2]);
 
+    // 0.8.0: vitrine pública da loja (sem login). c = dono cifrado (como os arquivos enviados)
+    if (path === '/api/store/public' && m === 'GET') {
+      const t = await vault.open(String(url.searchParams.get('c') || '').slice(0, 400), 'shop').catch(() => null);
+      if (!t || !t.u) throw new AppError('not_found', 404);
+      const me = await accounts.me(t.u).catch(() => null);
+      if (!me) throw new AppError('not_found', 404);
+      const r = await callCanal(t.u, '/shop/public');
+      return json({ ok: true, channel: me.name, items: r.items || [], unit: r.unit || 'pontos' });
+    }
+
     const ov = /^\/api\/overlays(?:\/([A-Za-z0-9_-]+)(?:\/(save|rotate-key|delete))?)?$/.exec(path);
     if (ov) {
       const uid = await sessionUid(request);
@@ -469,6 +484,49 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       'POST /api/commands/test': async (uid) => {
         const body = await readBody(request);
         return json(await callCanal(uid, '/cmd/test', { text: String(body.text || '').slice(0, 300), platform: body.platform === 'youtube' ? 'youtube' : 'twitch', as: ['all', 'sub', 'mod'].includes(body.as) ? body.as : 'mod', name: String(body.name || '').slice(0, 40) }));
+      },
+      // ---- 0.8.0: simulador, labels, enquete e loja
+      'POST /api/simulate': async (uid) => {
+        const body = await readBody(request);
+        const r = await callCanal(uid, '/sim', {
+          type: String(body.type || '').slice(0, 20),
+          platform: ['twitch', 'youtube'].includes(body.platform) ? body.platform : '',
+          name: String(body.name || '').slice(0, 40),
+          value: Number(body.value) > 0 ? Math.min(Number(body.value), 1e8) : undefined,
+          text: String(body.text || '').slice(0, 300),
+          badge: ['sub', 'mod'].includes(body.badge) ? body.badge : '',
+          real: body.real !== false,
+          twitch: body.twitch === undefined ? undefined : Number(body.twitch),
+          youtube: body.youtube === undefined ? undefined : Number(body.youtube),
+        });
+        if (!r.ok) throw new AppError(r.error || 'bad_type', 400);
+        return json(r);
+      },
+      'GET /api/stats': async (uid) => json(await callCanal(uid, '/stats')),
+      'POST /api/stats/reset': async (uid) => {
+        const body = await readBody(request);
+        return json(await callCanal(uid, '/stats/reset', { what: String(body.what || 'session') }));
+      },
+      'GET /api/poll': async (uid) => json(await callCanal(uid, '/poll')),
+      'POST /api/poll/action': async (uid) => {
+        const body = await readBody(request);
+        const action = String(body.action || '');
+        if (!['start', 'end', 'clear'].includes(action)) throw new AppError('bad_action', 400);
+        const r = await callCanal(uid, `/poll/${action}`, { poll: body.poll && typeof body.poll === 'object' ? body.poll : {} });
+        if (!r.ok) throw new AppError(r.error || 'poll_error', 400);
+        return json(r);
+      },
+      'GET /api/shop': async (uid) => {
+        const r = await callCanal(uid, '/shop');
+        return json({ ...r, publicUrl: `?c=${encodeURIComponent(await vault.seal({ u: uid }, 'shop'))}` });
+      },
+      'POST /api/shop/action': async (uid) => {
+        const body = await readBody(request);
+        const action = String(body.action || '');
+        if (!['decide', 'restock', 'clear-log'].includes(action)) throw new AppError('bad_action', 400);
+        const r = await callCanal(uid, `/shop/${action}`, { id: String(body.id || '').slice(0, 40), itemId: String(body.itemId || '').slice(0, 40), approve: body.approve === true });
+        if (!r.ok) throw new AppError(r.error || 'not_found', 400);
+        return json(r);
       },
       'POST /api/points/merge': async (uid) => {
         const body = await readBody(request);

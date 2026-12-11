@@ -4,9 +4,9 @@ import { t } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { LOGO } from '../icons.js';
-import { POINTS_SPEC, STORE_ITEM_SPEC, MAX_STORE, cleanBySpec } from '../widgets/settings.js';
+import { POINTS_SPEC } from '../widgets/settings.js';
 import {
-  requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, createOverlay, randomId,
+  requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, createOverlay,
 } from './live-common.js';
 
 const GROUPS = {
@@ -60,10 +60,10 @@ export async function initPointsPage(root) {
             <h2>${esc(t('pt.store'))}</h2>
             <div class="lv-row">
               <button type="button" class="gb-btn small" data-test-redeem>${esc(t('pt.testRedeem'))}</button>
-              <button type="button" class="gb-btn small primary" data-add-item>+ ${esc(t('pt.addItem'))}</button>
+              <a class="gb-btn small primary" href="#loja">${esc(t('pt.openStore'))}</a>
             </div>
           </div>
-          <p class="auth-small">${esc(t('pt.storeHint'))}</p>
+          <p class="auth-small">${esc(t('pt.storeMoved'))}</p>
           <div data-store></div>
         </div>
         <div class="panel">
@@ -88,38 +88,12 @@ export async function initPointsPage(root) {
     if (readField(ev.target, POINTS_SPEC, points)) saver.schedule();
   }));
 
-  // ---------------------------------------------------------------- loja
-  const summaryHtml = (it) => `<strong>${esc(it.name)}</strong> · ${esc(Number(it.cost).toLocaleString('pt-BR'))} ${esc(points.name)}${it.enabled ? '' : ` · ${esc(t('pt.off'))}`}`;
-
+  // ---------------------------------------------------------------- loja (0.8.0: a criação dos itens foi para a página Loja)
   function renderStore() {
-    $('[data-add-item]').disabled = points.store.length >= MAX_STORE;
-    $('[data-store]').innerHTML = points.store.length ? points.store.map((it, i) => `
-      <details class="lv-item" data-item="${i}" ${it.name === t('pt.newItem') ? 'open' : ''}>
-        <summary>${summaryHtml(it)}</summary>
-        ${formHtml('pt.i', STORE_ITEM_SPEC, it)}
-        <button type="button" class="gb-btn small danger" data-del-item="${i}">${esc(t('ed.remove'))}</button>
-      </details>`).join('') : `<p>${esc(t('pt.storeEmpty'))}</p>`;
+    $('[data-store]').innerHTML = points.store.length
+      ? `<ul class="lv-cmds">${points.store.map((it, i) => `<li><code>${i + 1}</code> <strong>${esc(it.name)}</strong> · ${esc(Number(it.cost).toLocaleString('pt-BR'))} ${esc(points.name)}${it.enabled ? '' : ` · ${esc(t('pt.off'))}`}</li>`).join('')}</ul>`
+      : `<p>${esc(t('pt.storeEmpty'))}</p>`;
   }
-  $('[data-store]').addEventListener('input', (ev) => {
-    const row = ev.target.closest('[data-item]');
-    if (!row) return;
-    const it = points.store[Number(row.dataset.item)];
-    if (!readField(ev.target, STORE_ITEM_SPEC, it)) return;
-    row.querySelector('summary').innerHTML = summaryHtml(it);
-    saver.schedule();
-  });
-  $('[data-store]').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-del-item]');
-    if (!b) return;
-    points.store.splice(Number(b.dataset.delItem), 1);
-    renderStore();
-    saver.schedule();
-  });
-  $('[data-add-item]').addEventListener('click', () => {
-    points.store.push({ id: randomId('i'), ...cleanBySpec(STORE_ITEM_SPEC, { name: t('pt.newItem') }) });
-    renderStore();
-    saver.schedule();
-  });
   $('[data-test-redeem]').addEventListener('click', async (ev) => {
     ev.target.disabled = true;
     const r = await api('/api/test-event', { method: 'POST', body: { type: 'redeem' } });

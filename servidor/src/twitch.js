@@ -164,6 +164,14 @@ export async function streamStartedAt({ env, fetchFn, broadcasterId }) {
   return s ? String(s.started_at || '') : '';
 }
 
+/** 0.8.0: espectadores agora (0 = offline). null = não deu para saber. */
+export async function streamViewers({ env, fetchFn, broadcasterId }) {
+  const data = await helixGet({ env, fetchFn, path: `streams?${new URLSearchParams({ user_id: broadcasterId })}` });
+  if (!data) return null;
+  const s = (data.data || [])[0];
+  return s ? Number(s.viewer_count) || 0 : 0;
+}
+
 /** Título e categoria de um canal. */
 export async function channelInfo({ env, fetchFn, broadcasterId }) {
   const data = await helixGet({ env, fetchFn, path: `channels?${new URLSearchParams({ broadcaster_id: broadcasterId })}` });
