@@ -1,5 +1,45 @@
 [
   {
+    "version": "0.9.0",
+    "date": "2026-12-11",
+    "pt": {
+      "added": [
+        "Editor de overlays novo: a tela da live ocupa quase a página toda, com fundo pontilhado",
+        "Barra flutuante embaixo do editor: Adicionar widget, Emular, desfazer, refazer, zoom, ajustar à tela, tela cheia, grade e som. Dá para arrastar a barra pela alça",
+        "Menu \"Adicionar widget\" com busca e categorias (Alertas, Engajamento, Labels e contadores, Estático / personalizado, Ferramentas da live), cada widget com nome e descrição curta",
+        "Botão \"Emular\" no editor: manda seguidor, sub, bits, raid, Super Chat, mensagens e outros eventos pelo simulador, e testa os minigames",
+        "Painel à direita com posição, tamanho, camadas e configurações do widget escolhido; abre ao selecionar e pode ser recolhido",
+        "Desfazer e refazer de verdade, zoom com Ctrl e a roda do mouse, grade que encaixa de 20 em 20 px e atalhos: Delete, Ctrl+Z, Ctrl+Y, Ctrl+D e setas",
+        "Som dos alertas e minigames na prévia do editor (botão de som na barra)"
+      ],
+      "changed": [
+        "Revisão visual do site: botões e caixas de marcar do mesmo tamanho em todas as páginas, áreas de clique maiores, foco do teclado bem visível, cantos e espaços consistentes, textos secundários mais legíveis e títulos menores no celular",
+        "Editor no celular: a barra quebra em duas linhas e o painel vira uma gaveta embaixo"
+      ],
+      "fixed": [
+        "O link \"Pular para o conteúdo\" levava para a página inicial em vez de ir ao conteúdo"
+      ]
+    },
+    "en": {
+      "added": [
+        "New overlay editor: the stream canvas takes almost the whole page, with a dotted background",
+        "Floating toolbar at the bottom of the editor: Add widget, Emulate, undo, redo, zoom, fit to screen, full screen, grid and sound. The toolbar can be dragged by its handle",
+        "\"Add widget\" menu with search and categories (Alerts, Engagement, Labels and counters, Static / custom, Stream tools), each widget with a name and short description",
+        "\"Emulate\" button in the editor: sends follower, sub, bits, raid, Super Chat, messages and other events through the simulator, and tests the minigames",
+        "Panel on the right with position, size, layers and settings of the chosen widget; opens on selection and can be collapsed",
+        "Real undo and redo, zoom with Ctrl and the mouse wheel, a grid that snaps every 20 px and shortcuts: Delete, Ctrl+Z, Ctrl+Y, Ctrl+D and arrow keys",
+        "Alert and minigame sounds in the editor preview (sound button on the toolbar)"
+      ],
+      "changed": [
+        "Site-wide visual review: buttons and checkboxes the same size on every page, bigger click targets, clearly visible keyboard focus, consistent corners and spacing, more readable secondary text and smaller titles on phones",
+        "Editor on phones: the toolbar wraps onto two rows and the panel becomes a bottom drawer"
+      ],
+      "fixed": [
+        "The \"Skip to content\" link went to the home page instead of the content"
+      ]
+    }
+  },
+  {
     "version": "0.8.0",
     "date": "2026-12-11",
     "pt": {

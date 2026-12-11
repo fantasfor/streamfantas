@@ -14,4 +14,6 @@
 @import url("./pages/auth.css");
 @import url("./pages/soon.css");
 @import url("./pages/live.css");
+@import url("./pages/editor.css");
 @import url("./widgets.css");
+@import url("./base/ui.css");

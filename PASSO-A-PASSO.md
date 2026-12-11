@@ -419,6 +419,18 @@ live ligada no Multichat e alguém com o overlay aberto. Cada pergunta gasta 1 d
 Se a cota do dia chegar a 90%, o contador do YouTube para e o chat continua. O resultado da enquete no chat do
 YouTube só sai se "Responder comandos também no YouTube" estiver ligado (gasta 50 cada mensagem).
 
+## 15. Versão 0.9.0: editor novo e revisão visual
+
+O que você precisa fazer: **nada no servidor**. Esta versão só muda o site (não precisa de
+`npx.cmd wrangler deploy`, nem de segredo ou permissão nova). O `/api/health` continua com `"fase": 8`.
+
+Depois que o site novo for publicado, teste no editor:
+- **+ Adicionar widget** (barra embaixo): escolha uma categoria ou digite na busca e clique no widget.
+- **Emular**: clique em "Seguidor" ou "Bits"; o alerta aparece na tela do editor e no OBS.
+- **Desfazer e refazer**: mova um widget e aperte Ctrl+Z e Ctrl+Y.
+- **Painel à direita**: clique num widget para ver posição, tamanho e configurações; o X recolhe o painel.
+- Se o editor parecer o antigo, aperte Ctrl+F5 para o navegador baixar a versão nova.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

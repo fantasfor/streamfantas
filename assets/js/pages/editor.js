@@ -1,5 +1,7 @@
-// Editor de overlays (estilo StreamElements): vários overlays, widgets arrastáveis numa tela 1920x1080,
-// propriedades geradas a partir do esquema, salvamento automático e prévia ao vivo no OBS.
+// Editor de overlays (0.9.0, no estilo do StreamElements): a tela da live ocupa quase toda a página, com fundo
+// pontilhado; barra flutuante embaixo (adicionar widget, emular, desfazer/refazer, zoom, ajustar, tela cheia,
+// grade e som); painel à direita com posição, tamanho, camadas e configurações do widget selecionado.
+// Vários overlays, salvamento automático, URL do OBS, duplicar e prévia ao vivo continuam como antes.
 import { t, getLang } from '../i18n.js';
 import { loadMe, api } from '../session.js';
 import { esc, errorText } from '../util.js';
@@ -7,19 +9,71 @@ import { connectRealtime } from '../realtime.js';
 import { onLeavePage } from '../page-life.js';
 import { needLoginHtml, wireDevLogin } from './need-login.js';
 import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
-import { WIDGETS, WIDGET_GROUPS, FONTS, STAGE, MAX_WIDGETS, newWidget, cleanProp } from '../widgets/schema.js';
+import { WIDGETS, FONTS, STAGE, MAX_WIDGETS, newWidget, cleanProp } from '../widgets/schema.js';
 import { mediaButtonsHtml, wireMediaButtons } from './media-picker.js';
 
-const TESTS = ['chat', 'follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone'];
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const SAVE_DELAY = 700;
+const MAX_UNDO = 80;
+const GRID = 40; // linhas da grade, em pixels da live
+const SNAP = 20; // com a grade ligada, mover e redimensionar encaixam de 20 em 20 px
+const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2, 3];
+
+// categorias do menu "Adicionar widget"
+const CATEGORIES = [
+  { id: 'alerts', icon: 'bell', types: ['alert', 'events'] },
+  { id: 'engage', icon: 'heart', types: ['chat', 'poll', 'emotes', 'giveaway', 'minigame', 'points', 'goal'] },
+  { id: 'labels', icon: 'tag', types: ['viewers', 'lastFollow', 'lastSub', 'lastGift', 'lastBits', 'lastRaid', 'lastMember', 'lastSuperchat', 'topSupporter', 'sessionCount'] },
+  { id: 'static', icon: 'square', types: ['text', 'image', 'shape', 'ticker', 'video', 'web'] },
+  { id: 'tools', icon: 'tools', types: ['clock'] },
+];
+
+// botões do menu "Emular" (usam o simulador de eventos: /api/simulate)
+const EMULATE = [
+  { id: 'twitch', types: ['follow', 'sub', 'resub', 'gift', 'bits', 'raid'] },
+  { id: 'youtube', types: ['member', 'milestone', 'ytgift', 'superchat', 'supersticker'] },
+  { id: 'chat', types: ['chat', 'emotes', 'vote', 'redeem', 'viewers'] },
+];
+
+// ícones (SVG simples, sem estilo embutido por causa da CSP)
+const P = {
+  grip: '<circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>',
+  plus: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/>',
+  bell: '<path d="M12 3a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V9a6 6 0 0 0-6-6zm0 19a2.5 2.5 0 0 0 2.4-2h-4.8A2.5 2.5 0 0 0 12 22z"/>',
+  undo: '<path d="M8 7V3L2 9l6 6v-4h6a4 4 0 0 1 0 8h-3v2h3a6 6 0 0 0 0-12z"/>',
+  redo: '<path d="M16 7V3l6 6-6 6v-4h-6a4 4 0 0 0 0 8h3v2h-3a6 6 0 0 1 0-12z"/>',
+  zin: '<path d="M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm-1 2h2v2h2v2h-2v2H9v-2H7V9h2z"/>',
+  zout: '<path d="M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM7 9h6v2H7z"/>',
+  fit: '<path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/>',
+  full: '<path d="M3 3h7v2H6.4l4.3 4.3-1.4 1.4L5 6.4V10H3zm11 0h7v7h-2V6.4l-4.3 4.3-1.4-1.4L17.6 5H14zM9.3 13.3l1.4 1.4L6.4 19H10v2H3v-7h2v3.6zm5.4 0 4.3 4.3V14h2v7h-7v-2h3.6l-4.3-4.3z"/>',
+  grid: '<path d="M3 3h18v18H3zm2 2v4h4V5zm6 0v4h2V5zm4 0v4h4V5zM5 11v2h4v-2zm6 0v2h2v-2zm4 0v2h4v-2zM5 15v4h4v-4zm6 0v4h2v-4zm4 0v4h4v-4z"/>',
+  sound: '<path d="M4 9h4l5-4v14l-5-4H4zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/>',
+  mute: '<path d="M4 9h4l5-4v14l-5-4H4zm12.6.2 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2z"/>',
+  panel: '<path d="M3 4h18v16H3zm2 2v12h9V6zm11 0v12h3V6z"/>',
+  close: '<path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/>',
+  search: '<path d="M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/>',
+  chev: '<path d="m9 5 7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6z"/>',
+  back: '<path d="m15 5-7 7 7 7 1.4-1.4-5.6-5.6 5.6-5.6z"/>',
+  heart: '<path d="M12 21 4.3 13.4a5 5 0 0 1 7-7.1l.7.7.7-.7a5 5 0 0 1 7 7.1z"/>',
+  tag: '<path d="M3 3h8l10 10-8 8L3 11zm4 2.5A1.5 1.5 0 1 0 7 8.5a1.5 1.5 0 0 0 0-3z"/>',
+  square: '<path d="M4 4h16v16H4zm2 2v12h12V6z"/>',
+  tools: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm1 3v4.6l3.2 3.2-1.4 1.4L11 12.4V7z"/>',
+  link: '<path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v8H3V5z"/>',
+  more: '<path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P[k]}</svg>`;
 
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const isTyping = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
 export function overlayUrl(o) {
   const base = location.pathname.replace(/[^/]*$/, '');
   return `${location.origin}${base}overlay.html#${o.id}.${o.key}`;
+}
+
+function loadPrefs() {
+  try { return { grid: false, sound: false, panel: true, ...JSON.parse(localStorage.getItem('ed_prefs') || '{}') }; } catch (e) { return { grid: false, sound: false, panel: true }; }
 }
 
 export async function initEditorPage(root, params) {
@@ -30,92 +84,133 @@ export async function initEditorPage(root, params) {
     wireDevLogin(box, () => initEditorPage(root, new URLSearchParams()));
     return;
   }
+  const prefs = loadPrefs();
+  const savePrefs = () => { try { localStorage.setItem('ed_prefs', JSON.stringify(prefs)); } catch (e) { /* sem espaço */ } };
+  const tool = (attr, ic, label, extra = '') => `<button type="button" class="ed-tool" ${attr} title="${esc(label)}" aria-label="${esc(label)}" ${extra}>${icon(ic)}</button>`;
 
   box.innerHTML = `
-    <div class="page-head ed-head">
-      <h1>${esc(t('ed.title'))} <span class="rt-pill" data-rt>${esc(t('rt.connecting'))}</span></h1>
-      <p>${esc(t('ed.lead'))}</p>
-    </div>
-    <div class="ed-notice" aria-live="polite"></div>
-    <div class="panel ed-bar">
-      <div class="ed-bar-row">
+    <div class="ed-top">
+      <div class="ed-top-title">
+        <h1>${esc(t('ed.title'))}</h1>
+        <span class="rt-pill" data-rt>${esc(t('rt.connecting'))}</span>
+        <span class="ed-save" data-save-state aria-live="polite"></span>
+      </div>
+      <div class="ed-top-row">
         <label class="ed-field"><span>${esc(t('ed.overlays'))}</span><select data-list></select></label>
         <label class="ed-field"><span>${esc(t('ed.name'))}</span><input type="text" maxlength="60" data-name></label>
         <div class="ed-field ed-new">
-          <span>${esc(t('ed.new'))}</span>
+          <span id="ed-new-label">${esc(t('ed.new'))}</span>
           <div class="ed-inline">
-            <select data-template aria-label="${esc(t('ed.new'))}">
-              <option value="starter">${esc(t('ed.tpl.starter'))}</option>
-              <option value="chat">${esc(t('ed.tpl.chat'))}</option>
-              <option value="giveaway">${esc(t('ed.tpl.giveaway'))}</option>
-              <option value="labels">${esc(t('ed.tpl.labels'))}</option>
-              <option value="poll">${esc(t('ed.tpl.poll'))}</option>
-              <option value="emotes">${esc(t('ed.tpl.emotes'))}</option>
-              <option value="blank">${esc(t('ed.tpl.blank'))}</option>
+            <select data-template aria-labelledby="ed-new-label">
+              ${['starter', 'chat', 'giveaway', 'labels', 'poll', 'emotes', 'blank'].map((k) => `<option value="${k}">${esc(t(`ed.tpl.${k}`))}</option>`).join('')}
             </select>
-            <button type="button" class="gb-btn small primary" data-new>+</button>
+            <button type="button" class="gb-btn small primary" data-new>${esc(t('ed.create'))}</button>
           </div>
         </div>
-        <span class="ed-save" data-save-state></span>
-      </div>
-      <div class="ed-bar-row ed-url" data-url-row>
-        <label class="ed-field ed-grow"><span>${esc(t('ed.urlLabel'))}</span><input type="text" readonly data-url spellcheck="false"></label>
-        <button type="button" class="gb-btn small primary" data-copy>${esc(t('ed.copyUrl'))}</button>
-        <button type="button" class="gb-btn small" data-rotate>${esc(t('ed.rotate'))}</button>
-        <a class="gb-btn small" data-open target="_blank" rel="noopener">${esc(t('ed.open'))}</a>
-        <button type="button" class="gb-btn small" data-dup-overlay>${esc(t('ed.dupOverlay'))}</button>
-        <button type="button" class="gb-btn small danger" data-delete>${esc(t('ed.delete'))}</button>
+        <div class="ed-top-actions" data-url-row>
+          <button type="button" class="gb-btn small primary" data-copy>${esc(t('ed.copyUrl'))}</button>
+          <a class="gb-btn small" data-open target="_blank" rel="noopener">${esc(t('ed.open'))}</a>
+          <details class="ed-more">
+            <summary class="gb-btn small" aria-label="${esc(t('ed.more'))}" title="${esc(t('ed.more'))}">${icon('more')}<span class="ed-more-text">${esc(t('ed.more'))}</span></summary>
+            <div class="ed-more-box">
+              <label class="ed-field"><span>${esc(t('ed.urlLabel'))}</span><input type="text" readonly data-url spellcheck="false"></label>
+              <button type="button" class="gb-btn small" data-rotate>${esc(t('ed.rotate'))}</button>
+              <button type="button" class="gb-btn small" data-dup-overlay>${esc(t('ed.dupOverlay'))}</button>
+              <button type="button" class="gb-btn small danger" data-delete>${esc(t('ed.delete'))}</button>
+            </div>
+          </details>
+        </div>
       </div>
     </div>
-    <div class="ed-empty panel" data-empty hidden>
-      <p>${esc(t('ed.none'))}</p>
-    </div>
-    <div class="ed-main" data-main hidden>
-      <div class="ed-stage-col">
-        <div class="ed-stage-wrap" data-wrap tabindex="0" aria-label="1920x1080">
+    <div class="ed-notice" aria-live="polite"></div>
+    <div class="ed-empty panel" data-empty hidden><p>${esc(t('ed.none'))}</p></div>
+    <div class="ed-work" data-main hidden>
+      <div class="ed-viewport" data-wrap tabindex="0" role="application" aria-roledescription="${esc(t('ed.canvas'))}" aria-label="${esc(t('ed.canvasLabel'))}">
+        <div class="ed-board" data-board>
           <div class="ed-stage" data-stage></div>
+          <div class="ed-gridlines" data-grid hidden></div>
           <div class="ed-sel" data-sel hidden>${HANDLES.map((h) => `<span class="ed-h ed-h-${h}" data-h="${h}"></span>`).join('')}</div>
         </div>
-        <p class="auth-small ed-keys">${esc(t('ed.keys'))} <span class="ed-mobile-hint">${esc(t('ed.mobile'))}</span></p>
-        <div class="ed-tests">
-          <strong>${esc(t('ed.test'))}:</strong>
-          ${TESTS.map((k) => `<button type="button" class="gb-btn small" data-test="${k}">${esc(t(`test.${k}`))}</button>`).join('')}
-          <a class="gb-btn small primary" href="#simulador" target="_blank" rel="noopener" title="${esc(t('ed.simHint'))}">${esc(t('nav.simulator'))}</a>
-        </div>
-        <div class="ed-tests">
-          <strong>${esc(t('gw.testGame'))}:</strong>
-          ${['arena', 'shooter', 'race'].map((k) => `<button type="button" class="gb-btn small" data-game="${k}">${esc(t(`gw.mode.${k}`))}</button>`).join('')}
-        </div>
       </div>
-      <div class="ed-side">
-        <div class="panel">
-          <h2>${esc(t('ed.add'))}</h2>
-          ${WIDGET_GROUPS.map((g) => `
-            <h3 class="ed-add-group">${esc(t(`ed.group.${g}`))}</h3>
-            <div class="ed-add">
-              ${Object.keys(WIDGETS).filter((type) => (WIDGETS[type].group || 'site') === g && !WIDGETS[type].soon)
-                .map((type) => `<button type="button" class="gb-btn small" data-add="${type}" title="${esc(t(`w.hint.${type}`))}">+ ${esc(t(`w.${type}`))}</button>`).join('')}
-            </div>`).join('')}
-        </div>
-        <div class="panel">
-          <h2>${esc(t('ed.layers'))}</h2>
-          <ol class="ed-layers" data-layers></ol>
-        </div>
-        <div class="panel">
-          <h2>${esc(t('ed.props'))}</h2>
-          <div class="ed-props" data-props></div>
-        </div>
-      </div>
-    </div>`;
 
-  const $ = (sel) => box.querySelector(sel);
+      <aside class="ed-panel" data-panel aria-label="${esc(t('ed.props'))}">
+        <div class="ed-panel-head">
+          <h2 data-panel-title>${esc(t('ed.props'))}</h2>
+          ${tool('data-panel-close', 'close', t('ed.panelHide'))}
+        </div>
+        <div class="ed-panel-body">
+          <div class="ed-props" data-props></div>
+          <details class="ed-panel-sec" open>
+            <summary>${esc(t('ed.layers'))} <span class="tag" data-layer-count>0</span></summary>
+            <ol class="ed-layers" data-layers></ol>
+          </details>
+        </div>
+      </aside>
+
+      <div class="ed-dock" data-dock role="toolbar" aria-label="${esc(t('ed.toolbar'))}">
+        <button type="button" class="ed-tool ed-grip" data-grip title="${esc(t('ed.dockMove'))}" aria-label="${esc(t('ed.dockMove'))}">${icon('grip')}</button>
+        <button type="button" class="ed-tool ed-tool-text" data-open-add aria-haspopup="menu" aria-expanded="false">${icon('plus')}<span>${esc(t('ed.add'))}</span></button>
+        <button type="button" class="ed-tool ed-tool-text" data-open-emu aria-haspopup="menu" aria-expanded="false">${icon('bell')}<span>${esc(t('ed.emulate'))}</span></button>
+        <span class="ed-dock-sep" aria-hidden="true"></span>
+        ${tool('data-undo', 'undo', t('ed.undo'))}
+        ${tool('data-redo', 'redo', t('ed.redo'))}
+        <span class="ed-dock-sep" aria-hidden="true"></span>
+        ${tool('data-zoom-in', 'zin', t('ed.zoomIn'))}
+        <span class="ed-zoom" data-zoom-label aria-live="polite">100%</span>
+        ${tool('data-zoom-out', 'zout', t('ed.zoomOut'))}
+        ${tool('data-fit', 'fit', t('ed.fit'))}
+        ${tool('data-full', 'full', t('ed.fullscreen'))}
+        <span class="ed-dock-sep" aria-hidden="true"></span>
+        ${tool('data-grid-toggle', 'grid', t('ed.grid'), `aria-pressed="${prefs.grid}"`)}
+        ${tool('data-sound', prefs.sound ? 'sound' : 'mute', t('ed.sound'), `aria-pressed="${prefs.sound}"`)}
+        ${tool('data-panel-toggle', 'panel', t('ed.panelToggle'), `aria-pressed="${prefs.panel}"`)}
+      </div>
+
+      <div class="ed-menu ed-add-menu" data-add-menu role="menu" aria-label="${esc(t('ed.add'))}" hidden>
+        <div class="ed-menu-main">
+          <label class="ed-search">${icon('search')}<span class="sr-only">${esc(t('ed.search'))}</span>
+            <input type="search" data-search placeholder="${esc(t('ed.search'))}" autocomplete="off"></label>
+          <div class="ed-cats" data-cats>
+            ${CATEGORIES.map((c) => `<button type="button" class="ed-cat" role="menuitem" data-cat="${c.id}" aria-haspopup="menu" aria-expanded="false">${icon(c.icon)}<span>${esc(t(`ed.cat.${c.id}`))}</span>${icon('chev')}</button>`).join('')}
+          </div>
+          <div class="ed-results" data-results hidden></div>
+        </div>
+        <div class="ed-menu-sub" data-sub hidden></div>
+      </div>
+
+      <div class="ed-menu ed-emu-menu" data-emu-menu role="menu" aria-label="${esc(t('ed.emulate'))}" hidden>
+        ${EMULATE.map((g) => `
+          <div class="ed-emu-group">
+            <h3>${esc(t(`ed.emu.${g.id}`))}</h3>
+            <div class="ed-emu-btns">${g.types.map((k) => `<button type="button" class="gb-btn small" role="menuitem" data-emu="${k}">${esc(t(`sim.t.${k}`))}</button>`).join('')}</div>
+          </div>`).join('')}
+        <div class="ed-emu-group">
+          <h3>${esc(t('gw.testGame'))}</h3>
+          <div class="ed-emu-btns">${['arena', 'shooter', 'race'].map((k) => `<button type="button" class="gb-btn small" role="menuitem" data-game="${k}">${esc(t(`gw.mode.${k}`))}</button>`).join('')}</div>
+        </div>
+        <label class="ed-check"><input type="checkbox" data-emu-real> ${esc(t('sim.real'))}</label>
+        <p class="auth-small">${esc(t('ed.emuHint'))}</p>
+        <a class="gb-btn small block" href="#simulador" target="_blank" rel="noopener">${icon('link')}${esc(t('ed.emuFull'))}</a>
+      </div>
+    </div>
+    <p class="auth-small ed-keys">${esc(t('ed.keys2'))} <span class="ed-mobile-hint">${esc(t('ed.mobile'))}</span></p>`;
+
+  const $ = (s) => box.querySelector(s);
   const noticeBox = $('.ed-notice');
+  let noticeTimer = null;
   const show = (text, kind = 'error') => {
+    clearTimeout(noticeTimer);
     noticeBox.innerHTML = text ? `<div class="notice ${kind}" role="${kind === 'error' ? 'alert' : 'status'}">${esc(text)}</div>` : '';
+    if (text && kind === 'ok') noticeTimer = setTimeout(() => { noticeBox.innerHTML = ''; }, 4000);
   };
+  const work = $('[data-main]');
   const wrap = $('[data-wrap]');
+  const board = $('[data-board]');
   const stage = $('[data-stage]');
   const sel = $('[data-sel]');
+  const gridEl = $('[data-grid]');
+  const panel = $('[data-panel]');
+  const dock = $('[data-dock]');
   const lang = getLang();
   wireMediaButtons(box, show);
 
@@ -124,6 +219,9 @@ export async function initEditorPage(root, params) {
   let view = null;
   let selected = null;
   let scale = 1;
+  let zoom = 1; // 1 = ajustado à tela
+  let fitScale = 1;
+  let panelOpen = true;
 
   // ---------------------------------------------------------------- salvar (automático)
   let saveTimer = null;
@@ -165,15 +263,70 @@ export async function initEditorPage(root, params) {
     }
   }
 
+  // ---------------------------------------------------------------- desfazer / refazer
+  // Guardamos fotos da lista de widgets. commit() é chamado depois de cada mudança; mudanças seguidas no mesmo
+  // campo (digitando) viram um passo só.
+  let undoStack = [];
+  let redoStack = [];
+  let lastSnap = '[]';
+  let commitTimer = null;
+  const snap = () => JSON.stringify(current ? current.widgets : []);
+
+  function resetHistory() {
+    undoStack = [];
+    redoStack = [];
+    clearTimeout(commitTimer);
+    lastSnap = snap();
+    renderUndo();
+  }
+
+  function commit(now = true) {
+    clearTimeout(commitTimer);
+    const run = () => {
+      const s = snap();
+      if (s === lastSnap) return;
+      undoStack.push(lastSnap);
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      redoStack = [];
+      lastSnap = s;
+      renderUndo();
+    };
+    if (now) run();
+    else commitTimer = setTimeout(run, 600);
+  }
+
+  function travel(from, to) {
+    commit(); // termina o passo que estava sendo digitado
+    if (!from.length) return;
+    to.push(lastSnap);
+    lastSnap = from.pop();
+    current.widgets = JSON.parse(lastSnap);
+    if (selected && !widget(selected)) selected = null;
+    redraw();
+    renderLayers();
+    renderProps();
+    renderUndo();
+    scheduleSave();
+  }
+  const undo = () => travel(undoStack, redoStack);
+  const redo = () => travel(redoStack, undoStack);
+
+  function renderUndo() {
+    $('[data-undo]').disabled = !undoStack.length;
+    $('[data-redo]').disabled = !redoStack.length;
+  }
+
   // ---------------------------------------------------------------- lista de overlays
   function renderList() {
     const list = $('[data-list]');
     list.innerHTML = overlays.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');
     if (current) list.value = current.id;
     $('[data-empty]').hidden = overlays.length > 0;
-    $('[data-main]').hidden = !current;
+    work.hidden = !current;
+    $('.ed-keys').hidden = !current;
     $('[data-url-row]').hidden = !current;
     $('[data-name]').disabled = !current;
+    if (current) requestAnimationFrame(fit);
   }
 
   async function loadList(preferId) {
@@ -191,6 +344,13 @@ export async function initEditorPage(root, params) {
     }
   }
 
+  function mountView() {
+    if (view) view.destroy();
+    view = renderOverlay(stage, current, { preview: true, lang, previewSound: prefs.sound });
+    for (const m of replayChannel(channelState)) view.channel(m);
+    if (recentEvents.length) view.history(recentEvents);
+  }
+
   async function openOverlay(id) {
     flushSave();
     const r = await api(`/api/overlays/${encodeURIComponent(id)}`);
@@ -203,11 +363,10 @@ export async function initEditorPage(root, params) {
     $('[data-name]').value = current.name;
     renderUrl();
     renderList();
-    if (view) view.destroy();
-    view = renderOverlay(stage, current, { preview: true, lang });
-    for (const m of replayChannel(channelState)) view.channel(m);
-    if (recentEvents.length) view.history(recentEvents);
+    mountView();
+    zoom = 1;
     fit();
+    resetHistory();
     renderLayers();
     renderProps();
     saveState.textContent = '';
@@ -226,12 +385,13 @@ export async function initEditorPage(root, params) {
   });
 
   $('[data-new]').addEventListener('click', async (ev) => {
-    ev.target.disabled = true;
-    const template = $('[data-template]').value;
-    const sel = $('[data-template]');
-    const name = { starter: 'Overlay', chat: 'Chat', blank: 'Overlay' }[template] || sel.options[sel.selectedIndex].textContent.trim() || 'Overlay';
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    const tpl = $('[data-template]');
+    const template = tpl.value;
+    const name = { starter: 'Overlay', chat: 'Chat', blank: 'Overlay' }[template] || tpl.options[tpl.selectedIndex].textContent.trim() || 'Overlay';
     const r = await api('/api/overlays', { method: 'POST', body: { name: `${name} ${overlays.length + 1}`.slice(0, 60), template } });
-    ev.target.disabled = false;
+    btn.disabled = false;
     if (!r.ok) {
       show(errorText(r.data.error || 'offline'));
       return;
@@ -240,14 +400,16 @@ export async function initEditorPage(root, params) {
   });
 
   $('[data-dup-overlay]').addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget;
     flushSave();
-    ev.target.disabled = true;
+    btn.disabled = true;
     const r = await api('/api/overlays', { method: 'POST', body: { name: `${current.name} (${t('ed.copy')})`.slice(0, 60), copyFrom: current.id } });
-    ev.target.disabled = false;
+    btn.disabled = false;
     if (!r.ok) {
       show(errorText(r.data.error || 'offline'));
       return;
     }
+    $('.ed-more').open = false;
     await loadList(r.data.overlay.id);
     show(t('ed.dupDone'), 'ok');
   });
@@ -260,6 +422,7 @@ export async function initEditorPage(root, params) {
       await navigator.clipboard.writeText(input.value);
       ok = true;
     } catch (e) {
+      $('.ed-more').open = true;
       input.focus();
       input.select();
       try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
@@ -289,20 +452,64 @@ export async function initEditorPage(root, params) {
       show(errorText(r.data.error || 'offline'));
       return;
     }
+    $('.ed-more').open = false;
     if (view) view.destroy();
     view = null;
     current = null;
     await loadList();
   });
 
-  // ---------------------------------------------------------------- palco: escala e seleção
-  function fit() {
-    scale = wrap.clientWidth / STAGE.w;
+  // ---------------------------------------------------------------- tela: escala, zoom, grade e seleção
+  function applyScale() {
+    scale = fitScale * zoom;
+    board.style.width = `${Math.round(STAGE.w * scale)}px`;
+    board.style.height = `${Math.round(STAGE.h * scale)}px`;
     stage.style.transform = `scale(${scale})`;
+    gridEl.style.backgroundSize = `${GRID * scale}px ${GRID * scale}px`;
+    $('[data-zoom-label]').textContent = `${Math.round(scale * 100)}%`;
+    $('[data-zoom-out]').disabled = zoom <= ZOOMS[0] + 0.001;
+    $('[data-zoom-in]').disabled = zoom >= ZOOMS[ZOOMS.length - 1] - 0.001;
     placeSel();
   }
-  const ro = new ResizeObserver(fit);
+
+  function fit() {
+    if (work.hidden) return;
+    const cs = getComputedStyle(wrap);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const availW = Math.max(100, wrap.clientWidth - padX);
+    const availH = Math.max(80, wrap.clientHeight - padY);
+    fitScale = Math.min(availW / STAGE.w, availH / STAGE.h);
+    applyScale();
+  }
+
+  function setZoom(z, anchor) {
+    const before = scale;
+    const sx = wrap.scrollLeft;
+    const sy = wrap.scrollTop;
+    zoom = clamp(z, ZOOMS[0], ZOOMS[ZOOMS.length - 1]);
+    applyScale();
+    // mantém o ponto do mouse (ou o centro) no lugar
+    const a = anchor || { x: wrap.clientWidth / 2, y: wrap.clientHeight / 2 };
+    const k = scale / before;
+    wrap.scrollLeft = (sx + a.x) * k - a.x;
+    wrap.scrollTop = (sy + a.y) * k - a.y;
+  }
+  const stepZoom = (dir, anchor) => {
+    const i = ZOOMS.findIndex((z) => z >= zoom - 0.001);
+    const next = dir > 0 ? ZOOMS[Math.min(ZOOMS.length - 1, (ZOOMS[i] > zoom + 0.001 ? i : i + 1))] : ZOOMS[Math.max(0, i - 1)];
+    setZoom(next, anchor);
+  };
+
+  const ro = new ResizeObserver(() => fit());
   ro.observe(wrap);
+
+  wrap.addEventListener('wheel', (ev) => {
+    if (!ev.ctrlKey && !ev.metaKey) return;
+    ev.preventDefault();
+    const r = wrap.getBoundingClientRect();
+    stepZoom(ev.deltaY < 0 ? 1 : -1, { x: ev.clientX - r.left, y: ev.clientY - r.top });
+  }, { passive: false });
 
   const widget = (id) => current && current.widgets.find((w) => w.id === id);
 
@@ -317,11 +524,12 @@ export async function initEditorPage(root, params) {
     sel.classList.toggle('is-hidden', Boolean(w.hidden));
   }
 
-  function select(id) {
+  function select(id, { openPanel = true } = {}) {
     selected = id;
     placeSel();
     renderLayers();
     renderProps();
+    if (id && openPanel && !panelOpen) setPanel(true, false);
   }
 
   function redraw() {
@@ -329,10 +537,12 @@ export async function initEditorPage(root, params) {
     placeSel();
   }
 
+  const snapTo = (n) => (prefs.grid ? Math.round(n / SNAP) * SNAP : n);
+
   // arrastar (mover) e alças (redimensionar)
   let drag = null;
   wrap.addEventListener('pointerdown', (ev) => {
-    if (!current) return;
+    if (!current || ev.button > 0) return;
     const handle = ev.target.closest('[data-h]');
     let id = selected;
     if (!handle) {
@@ -344,6 +554,7 @@ export async function initEditorPage(root, params) {
     const w = id && widget(id);
     if (!w) return;
     ev.preventDefault();
+    closeMenus();
     wrap.focus({ preventScroll: true });
     wrap.setPointerCapture(ev.pointerId);
     drag = { id, mode: handle ? handle.dataset.h : 'move', sx: ev.clientX, sy: ev.clientY, start: { x: w.x, y: w.y, w: w.w, h: w.h }, moved: false };
@@ -358,15 +569,15 @@ export async function initEditorPage(root, params) {
     drag.moved = true;
     const s = drag.start;
     if (drag.mode === 'move') {
-      w.x = clamp(s.x + dx, -w.w + 20, STAGE.w - 20);
-      w.y = clamp(s.y + dy, -w.h + 20, STAGE.h - 20);
+      w.x = clamp(snapTo(s.x + dx), -w.w + 20, STAGE.w - 20);
+      w.y = clamp(snapTo(s.y + dy), -w.h + 20, STAGE.h - 20);
     } else {
       const m = drag.mode;
       let { x, y, w: ww, h } = s;
-      if (m.includes('e')) ww = s.w + dx;
-      if (m.includes('s')) h = s.h + dy;
-      if (m.includes('w')) { ww = s.w - dx; x = s.x + dx; }
-      if (m.includes('n')) { h = s.h - dy; y = s.y + dy; }
+      if (m.includes('e')) ww = snapTo(s.x + s.w + dx) - x;
+      if (m.includes('s')) h = snapTo(s.y + s.h + dy) - y;
+      if (m.includes('w')) { x = snapTo(s.x + dx); ww = s.x + s.w - x; }
+      if (m.includes('n')) { y = snapTo(s.y + dy); h = s.y + s.h - y; }
       if (ww < 20) { if (m.includes('w')) x -= 20 - ww; ww = 20; }
       if (h < 20) { if (m.includes('n')) y -= 20 - h; h = 20; }
       Object.assign(w, { x, y, w: ww, h });
@@ -383,29 +594,54 @@ export async function initEditorPage(root, params) {
     if (moved) {
       redraw();
       renderProps();
+      commit();
       scheduleSave();
     }
   };
   wrap.addEventListener('pointerup', endDrag);
   wrap.addEventListener('pointercancel', endDrag);
 
-  wrap.addEventListener('keydown', (ev) => {
+  // ---------------------------------------------------------------- atalhos de teclado
+  function nudge(dx, dy) {
     const w = selected && widget(selected);
     if (!w) return;
+    w.x = clamp(w.x + dx, -w.w + 20, STAGE.w - 20);
+    w.y = clamp(w.y + dy, -w.h + 20, STAGE.h - 20);
+    redraw();
+    renderProps();
+    commit(false); // vários toques nas setas viram um passo só
+    scheduleSave();
+  }
+
+  function onKey(ev) {
+    if (work.hidden || !box.isConnected) return;
+    const ctrl = ev.ctrlKey || ev.metaKey;
+    if (ev.key === 'Escape') {
+      if (closeMenus()) { ev.preventDefault(); return; }
+      if (!isTyping(ev.target) && selected) { select(null, { openPanel: false }); return; }
+      return;
+    }
+    if (isTyping(ev.target)) return;
+    // só reage com o foco no editor (não em outro campo da página)
+    const k = ev.key.toLowerCase();
+    if (ctrl && k === 'z' && !ev.shiftKey) { ev.preventDefault(); undo(); return; }
+    if (ctrl && (k === 'y' || (k === 'z' && ev.shiftKey))) { ev.preventDefault(); redo(); return; }
+    if (ctrl && k === 'd' && selected) { ev.preventDefault(); const w = widget(selected); if (w) addWidget(w.type, w); return; }
+    if (ctrl && (k === '=' || k === '+')) { ev.preventDefault(); stepZoom(1); return; }
+    if (ctrl && k === '-') { ev.preventDefault(); stepZoom(-1); return; }
+    if (ctrl && k === '0') { ev.preventDefault(); zoom = 1; fit(); return; }
+    if (ctrl) return;
     const step = ev.shiftKey ? 10 : 1;
     const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    if (moves[ev.key]) {
+    if (moves[ev.key] && selected && (wrap.contains(ev.target) || ev.target === document.body)) {
       ev.preventDefault();
-      w.x = clamp(w.x + moves[ev.key][0], -w.w + 20, STAGE.w - 20);
-      w.y = clamp(w.y + moves[ev.key][1], -w.h + 20, STAGE.h - 20);
-      redraw();
-      renderProps();
-      scheduleSave();
-    } else if (ev.key === 'Delete') {
+      nudge(...moves[ev.key]);
+    } else if ((ev.key === 'Delete' || (ev.key === 'Backspace' && wrap.contains(ev.target))) && selected) {
       ev.preventDefault();
-      removeWidget(w.id);
+      removeWidget(selected);
     }
-  });
+  }
+  document.addEventListener('keydown', onKey);
 
   // ---------------------------------------------------------------- widgets: adicionar, camadas
   function addWidget(type, copyFrom) {
@@ -414,13 +650,22 @@ export async function initEditorPage(root, params) {
       return;
     }
     const id = randomId();
-    const w = copyFrom
-      ? { ...structuredClone(copyFrom), id, x: copyFrom.x + 30, y: copyFrom.y + 30 }
-      : { ...newWidget(type, id), name: t(`w.${type}`) };
+    let w;
+    if (copyFrom) w = { ...structuredClone(copyFrom), id, x: copyFrom.x + 30, y: copyFrom.y + 30 };
+    else {
+      w = { ...newWidget(type, id), name: t(`w.${type}`) };
+      // aparece no meio da parte visível da tela
+      const vx = (wrap.scrollLeft + wrap.clientWidth / 2 - board.offsetLeft) / scale;
+      const vy = (wrap.scrollTop + wrap.clientHeight / 2 - board.offsetTop) / scale;
+      if (w.w < STAGE.w) w.x = clamp(Math.round(vx - w.w / 2), 0, STAGE.w - w.w);
+      if (w.h < STAGE.h) w.y = clamp(Math.round(vy - w.h / 2), 0, STAGE.h - w.h);
+    }
     current.widgets.push(w);
     redraw();
     select(id);
+    commit();
     scheduleSave();
+    show(t('ed.added', { n: w.name || t(`w.${type}`) }), 'ok');
   }
 
   function removeWidget(id) {
@@ -429,29 +674,33 @@ export async function initEditorPage(root, params) {
     redraw();
     renderLayers();
     renderProps();
+    commit();
     scheduleSave();
+    wrap.focus({ preventScroll: true });
   }
-
-  box.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => addWidget(b.dataset.add)));
 
   function renderLayers() {
     const ol = $('[data-layers]');
+    $('[data-layer-count]').textContent = String(current ? current.widgets.length : 0);
     if (!current || !current.widgets.length) {
       ol.innerHTML = `<li class="ed-layer-empty">${esc(t('ed.noLayers'))}</li>`;
       return;
     }
     // a última da lista fica na frente: mostramos de cima (frente) para baixo
-    ol.innerHTML = current.widgets.slice().reverse().map((w) => `
+    ol.innerHTML = current.widgets.slice().reverse().map((w, i, arr) => {
+      const label = w.name || t(`w.${w.type}`);
+      return `
       <li class="ed-layer ${w.id === selected ? 'is-selected' : ''} ${w.hidden ? 'is-hidden' : ''}" data-layer="${esc(w.id)}">
-        <button type="button" class="ed-layer-name" data-act="select">${esc(w.name || t(`w.${w.type}`))}${w.name && w.name !== t(`w.${w.type}`) ? ` <small>${esc(t(`w.${w.type}`))}</small>` : ''}</button>
+        <button type="button" class="ed-layer-name" data-act="select" aria-current="${w.id === selected}">${esc(label)}${w.name && w.name !== t(`w.${w.type}`) ? ` <small>${esc(t(`w.${w.type}`))}</small>` : ''}</button>
         <span class="ed-layer-tools">
-          <button type="button" data-act="toggle" title="${esc(w.hidden ? t('ed.show') : t('ed.hide'))}" aria-label="${esc(w.hidden ? t('ed.show') : t('ed.hide'))}">${w.hidden ? '○' : '●'}</button>
-          <button type="button" data-act="up" title="${esc(t('ed.up'))}" aria-label="${esc(t('ed.up'))}">▲</button>
-          <button type="button" data-act="down" title="${esc(t('ed.down'))}" aria-label="${esc(t('ed.down'))}">▼</button>
-          <button type="button" data-act="dup" title="${esc(t('ed.dup'))}" aria-label="${esc(t('ed.dup'))}">⧉</button>
-          <button type="button" data-act="remove" title="${esc(t('ed.remove'))}" aria-label="${esc(t('ed.remove'))}">✕</button>
+          <button type="button" data-act="toggle" title="${esc(w.hidden ? t('ed.show') : t('ed.hide'))}" aria-label="${esc(`${w.hidden ? t('ed.show') : t('ed.hide')}: ${label}`)}" aria-pressed="${!w.hidden}">${w.hidden ? '○' : '●'}</button>
+          <button type="button" data-act="up" title="${esc(t('ed.up'))}" aria-label="${esc(`${t('ed.up')}: ${label}`)}" ${i === 0 ? 'disabled' : ''}>▲</button>
+          <button type="button" data-act="down" title="${esc(t('ed.down'))}" aria-label="${esc(`${t('ed.down')}: ${label}`)}" ${i === arr.length - 1 ? 'disabled' : ''}>▼</button>
+          <button type="button" data-act="dup" title="${esc(t('ed.dup'))}" aria-label="${esc(`${t('ed.dup')}: ${label}`)}">⧉</button>
+          <button type="button" data-act="remove" class="ed-layer-del" title="${esc(t('ed.remove'))}" aria-label="${esc(`${t('ed.remove')}: ${label}`)}">✕</button>
         </span>
-      </li>`).join('');
+      </li>`;
+    }).join('');
   }
 
   $('[data-layers]').addEventListener('click', (ev) => {
@@ -461,7 +710,8 @@ export async function initEditorPage(root, params) {
     const id = li.dataset.layer;
     const i = current.widgets.findIndex((w) => w.id === id);
     const w = current.widgets[i];
-    switch (btn.dataset.act) {
+    const act = btn.dataset.act;
+    switch (act) {
       case 'select': select(id); return;
       case 'toggle': w.hidden = !w.hidden; break;
       case 'up':
@@ -476,10 +726,25 @@ export async function initEditorPage(root, params) {
     }
     redraw();
     renderLayers();
+    commit();
     scheduleSave();
+    // mantém o foco no mesmo botão depois de redesenhar a lista
+    const again = $(`[data-layer="${CSS.escape(id)}"] [data-act="${act}"]`);
+    if (again && !again.disabled) again.focus();
   });
 
-  // ---------------------------------------------------------------- propriedades (geradas do esquema)
+  // ---------------------------------------------------------------- painel lateral (propriedades)
+  function setPanel(open, persist = true) {
+    if (persist) { prefs.panel = open; savePrefs(); }
+    work.classList.toggle('panel-closed', !open);
+    $('[data-panel-toggle]').setAttribute('aria-pressed', String(open));
+    panelOpen = open;
+    panel.hidden = !open;
+    requestAnimationFrame(fit);
+  }
+  $('[data-panel-close]').addEventListener('click', () => { setPanel(false); $('[data-panel-toggle]').focus(); });
+  $('[data-panel-toggle]').addEventListener('click', () => setPanel(!panelOpen));
+
   function fieldHtml(key, spec, value) {
     const id = `p-${key}`;
     const label = esc(t(`p.${key}`));
@@ -527,18 +792,45 @@ export async function initEditorPage(root, params) {
   function renderProps() {
     const boxProps = $('[data-props]');
     const w = selected && widget(selected);
+    $('[data-panel-title]').textContent = w ? (w.name || t(`w.${w.type}`)) : t('ed.props');
     if (!w) {
-      boxProps.innerHTML = `<p class="auth-small">${esc(t('ed.pickWidget'))}</p>`;
+      boxProps.innerHTML = `<p class="auth-small ed-pick">${esc(t('ed.pickWidget'))}</p>`;
       return;
     }
     const specs = WIDGETS[w.type].props;
     boxProps.innerHTML = `
+      <p class="auth-small ed-type">${esc(t(`w.${w.type}`))} · ${esc(t(`w.hint.${w.type}`))}</p>
       <div class="ed-props-grid">
         <label class="ed-field ed-wide"><span>${esc(t('p.name'))}</span><input type="text" maxlength="40" data-base="name" value="${esc(w.name)}"></label>
-        ${['x', 'y', 'w', 'h'].map((k) => `<label class="ed-field ed-quarter"><span>${esc(t(`p.${k}`))}</span><input type="number" data-base="${k}" value="${w[k]}" step="1"></label>`).join('')}
+        <fieldset class="ed-box ed-wide">
+          <legend>${esc(t('ed.posSize'))}</legend>
+          ${['x', 'y', 'w', 'h'].map((k) => `<label class="ed-field"><span>${esc(t(`p.${k}`))}</span><input type="number" data-base="${k}" value="${w[k]}" step="1" inputmode="numeric"></label>`).join('')}
+        </fieldset>
+        <div class="ed-quick ed-wide">
+          <button type="button" class="gb-btn small" data-quick="center">${esc(t('ed.center'))}</button>
+          <button type="button" class="gb-btn small" data-quick="full">${esc(t('ed.fillScreen'))}</button>
+          <button type="button" class="gb-btn small" data-quick="dup">${esc(t('ed.dup'))}</button>
+          <button type="button" class="gb-btn small danger" data-quick="remove">${esc(t('ed.remove'))}</button>
+        </div>
+        <h3 class="ed-wide ed-props-title">${esc(t('ed.settings'))}</h3>
         ${Object.entries(specs).map(([k, spec]) => fieldHtml(k, spec, w.props[k])).join('')}
       </div>`;
   }
+
+  $('[data-props]').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-quick]');
+    const w = selected && widget(selected);
+    if (!b || !w) return;
+    const q = b.dataset.quick;
+    if (q === 'dup') { addWidget(w.type, w); return; }
+    if (q === 'remove') { removeWidget(w.id); return; }
+    if (q === 'center') { w.x = Math.round((STAGE.w - w.w) / 2); w.y = Math.round((STAGE.h - w.h) / 2); }
+    if (q === 'full') Object.assign(w, { x: 0, y: 0, w: STAGE.w, h: STAGE.h });
+    redraw();
+    renderProps();
+    commit();
+    scheduleSave();
+  });
 
   $('[data-props]').addEventListener('input', (ev) => {
     const w = selected && widget(selected);
@@ -546,10 +838,12 @@ export async function initEditorPage(root, params) {
     const input = ev.target;
     if (input.dataset.base) {
       const k = input.dataset.base;
-      if (k === 'name') w.name = input.value.slice(0, 40);
-      else {
+      if (k === 'name') {
+        w.name = input.value.slice(0, 40);
+        $('[data-panel-title]').textContent = w.name || t(`w.${w.type}`);
+      } else {
         const n = Math.round(Number(input.value));
-        if (!Number.isFinite(n)) return;
+        if (input.value === '' || !Number.isFinite(n)) return;
         w[k] = k === 'w' || k === 'h' ? clamp(n, 20, STAGE[k] * 2) : n;
       }
       if (k === 'name') renderLayers();
@@ -561,25 +855,304 @@ export async function initEditorPage(root, params) {
       w.props[k] = cleanProp(spec, raw);
     } else return;
     redraw();
+    commit(false);
     scheduleSave();
   });
 
-  // ---------------------------------------------------------------- testar + tempo real
-  const recentEvents = [];
-  box.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', async () => {
-    b.disabled = true;
-    const r = await api('/api/test-event', { method: 'POST', body: { type: b.dataset.test } });
-    b.disabled = false;
-    if (!r.ok) show(errorText(r.data.error || 'offline'));
-    else if (view && r.data.event) view.event(r.data.event);
-  }));
-  box.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', async () => {
-    b.disabled = true;
-    const r = await api('/api/giveaway/action', { method: 'POST', body: { action: 'test-game', mode: b.dataset.game, bots: 20 } });
-    b.disabled = false;
-    if (!r.ok) show(errorText(r.data.error || 'offline'));
-  }));
+  // ---------------------------------------------------------------- menus da barra: adicionar e emular
+  const addMenu = $('[data-add-menu]');
+  const emuMenu = $('[data-emu-menu]');
+  const sub = $('[data-sub]');
+  const addBtn = $('[data-open-add]');
+  const emuBtn = $('[data-open-emu]');
 
+  function placeMenu(menu, btn) {
+    // abre logo acima da barra, alinhado ao botão, sem sair da área do editor
+    const wr = work.getBoundingClientRect();
+    const br = btn.getBoundingClientRect();
+    const dr = dock.getBoundingClientRect();
+    menu.style.left = '0px';
+    menu.style.bottom = `${Math.round(wr.bottom - dr.top + 8)}px`;
+    // nunca mais alto que o espaço entre o topo do editor e a barra
+    const room = `${Math.max(160, Math.round(dr.top - wr.top - 16))}px`;
+    menu.style.setProperty('--menu-room', room);
+    const mw = menu.offsetWidth;
+    const left = clamp(br.left - wr.left, 8, Math.max(8, wr.width - mw - 8));
+    menu.style.left = `${Math.round(left)}px`;
+  }
+
+  function closeMenus() {
+    let closed = false;
+    for (const [m, b] of [[addMenu, addBtn], [emuMenu, emuBtn]]) {
+      if (!m.hidden) {
+        m.hidden = true;
+        b.setAttribute('aria-expanded', 'false');
+        closed = true;
+      }
+    }
+    if (closed) closeSub();
+    return closed;
+  }
+
+  function itemHtml(type) {
+    return `<button type="button" class="ed-item" role="menuitem" data-add="${type}">
+      <strong>${esc(t(`w.${type}`))}</strong><span>${esc(t(`w.hint.${type}`))}</span></button>`;
+  }
+
+  const available = (types) => types.filter((ty) => WIDGETS[ty] && !WIDGETS[ty].soon);
+  // tipos que não estão em nenhuma categoria entram em "Estático / personalizado"
+  const listed = new Set(CATEGORIES.flatMap((c) => c.types));
+  const extra = Object.keys(WIDGETS).filter((ty) => !listed.has(ty));
+  const catTypes = (c) => available(c.id === 'static' ? [...c.types, ...extra] : c.types);
+
+  function closeSub() {
+    sub.hidden = true;
+    box.querySelectorAll('[data-cat]').forEach((b) => { b.setAttribute('aria-expanded', 'false'); b.classList.remove('is-open'); });
+  }
+
+  function openSub(catId, focusFirst) {
+    const c = CATEGORIES.find((x) => x.id === catId);
+    if (!c) return;
+    box.querySelectorAll('[data-cat]').forEach((b) => {
+      const on = b.dataset.cat === catId;
+      b.setAttribute('aria-expanded', String(on));
+      b.classList.toggle('is-open', on);
+    });
+    sub.innerHTML = `
+      <div class="ed-sub-head">
+        <button type="button" class="ed-tool ed-sub-back" data-sub-back aria-label="${esc(t('ed.back'))}">${icon('back')}</button>
+        <strong>${esc(t(`ed.cat.${c.id}`))}</strong>
+      </div>
+      ${catTypes(c).map(itemHtml).join('')}`;
+    sub.hidden = false;
+    if (focusFirst) { const f = sub.querySelector('[data-add]'); if (f) f.focus(); }
+  }
+
+  addBtn.addEventListener('click', () => {
+    const open = addMenu.hidden;
+    closeMenus();
+    if (!open) return;
+    addMenu.hidden = false;
+    addBtn.setAttribute('aria-expanded', 'true');
+    const s = $('[data-search]');
+    s.value = '';
+    renderSearch('');
+    placeMenu(addMenu, addBtn);
+    s.focus();
+  });
+
+  emuBtn.addEventListener('click', () => {
+    const open = emuMenu.hidden;
+    closeMenus();
+    if (!open) return;
+    emuMenu.hidden = false;
+    emuBtn.setAttribute('aria-expanded', 'true');
+    placeMenu(emuMenu, emuBtn);
+    const f = emuMenu.querySelector('[data-emu]');
+    if (f) f.focus();
+  });
+
+  function renderSearch(q) {
+    const term = q.trim().toLowerCase();
+    const results = $('[data-results]');
+    $('[data-cats]').hidden = Boolean(term);
+    results.hidden = !term;
+    if (!term) return;
+    closeSub();
+    const all = available(Object.keys(WIDGETS));
+    const found = all.filter((ty) => `${t(`w.${ty}`)} ${t(`w.hint.${ty}`)} ${ty}`.toLowerCase().includes(term));
+    results.innerHTML = found.length ? found.map(itemHtml).join('') : `<p class="auth-small ed-noresult">${esc(t('ed.noResult'))}</p>`;
+  }
+  $('[data-search]').addEventListener('input', (ev) => renderSearch(ev.target.value));
+  $('[data-search]').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      const f = addMenu.querySelector('[data-results] [data-add]');
+      if (f) { ev.preventDefault(); f.click(); }
+    } else if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      const f = addMenu.querySelector('[data-results]:not([hidden]) [data-add], [data-cats]:not([hidden]) [data-cat]');
+      if (f) f.focus();
+    }
+  });
+
+  addMenu.addEventListener('click', (ev) => {
+    const add = ev.target.closest('[data-add]');
+    if (add) {
+      closeMenus();
+      addWidget(add.dataset.add);
+      return;
+    }
+    if (ev.target.closest('[data-sub-back]')) {
+      const open = box.querySelector('[data-cat].is-open');
+      closeSub();
+      if (open) open.focus();
+      return;
+    }
+    const cat = ev.target.closest('[data-cat]');
+    if (cat) {
+      if (cat.classList.contains('is-open')) closeSub();
+      else openSub(cat.dataset.cat, ev.detail === 0); // pelo teclado, o foco vai para o primeiro widget
+    }
+  });
+  // no computador o submenu abre ao passar o mouse
+  addMenu.addEventListener('pointerover', (ev) => {
+    const cat = ev.target.closest('[data-cat]');
+    if (cat && ev.pointerType === 'mouse' && !cat.classList.contains('is-open')) openSub(cat.dataset.cat, false);
+  });
+
+  // setas para andar nos itens dos menus
+  for (const menu of [addMenu, emuMenu]) {
+    menu.addEventListener('keydown', (ev) => {
+      if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(ev.key) || isTyping(ev.target)) return;
+      const cat = ev.target.closest('[data-cat]');
+      if (cat && ev.key === 'ArrowRight') { ev.preventDefault(); openSub(cat.dataset.cat, true); return; }
+      if (ev.target.closest('[data-sub]') && ev.key === 'ArrowLeft') {
+        ev.preventDefault();
+        const open = box.querySelector('[data-cat].is-open');
+        closeSub();
+        if (open) open.focus();
+        return;
+      }
+      const scope = ev.target.closest('[data-sub], [data-cats], [data-results]') || menu;
+      const items = [...scope.querySelectorAll('[role="menuitem"]')].filter((x) => x.offsetParent);
+      const i = items.indexOf(ev.target);
+      if (i < 0 || !items.length) return;
+      ev.preventDefault();
+      const d = ev.key === 'ArrowDown' || ev.key === 'ArrowRight' ? 1 : -1;
+      items[(i + d + items.length) % items.length].focus();
+    });
+  }
+
+  document.addEventListener('pointerdown', onOutside, true);
+  function onOutside(ev) {
+    if (ev.target.closest && (ev.target.closest('[data-add-menu], [data-emu-menu], [data-open-add], [data-open-emu]'))) return;
+    closeMenus();
+    const more = $('.ed-more');
+    if (more && more.open && !ev.target.closest('.ed-more')) more.open = false;
+  }
+  addMenu.addEventListener('focusout', () => setTimeout(() => {
+    if (!addMenu.hidden && !addMenu.contains(document.activeElement) && document.activeElement !== addBtn && document.hasFocus()) {
+      addMenu.hidden = true; addBtn.setAttribute('aria-expanded', 'false'); closeSub();
+    }
+  }));
+  emuMenu.addEventListener('focusout', () => setTimeout(() => {
+    if (!emuMenu.hidden && !emuMenu.contains(document.activeElement) && document.activeElement !== emuBtn && document.hasFocus()) {
+      emuMenu.hidden = true; emuBtn.setAttribute('aria-expanded', 'false');
+    }
+  }));
+  // ao fechar um menu pelo Esc, o foco volta para o botão que o abriu
+  work.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    if (addMenu.contains(ev.target)) setTimeout(() => addBtn.focus());
+    else if (emuMenu.contains(ev.target)) setTimeout(() => emuBtn.focus());
+  }, true);
+
+  // emular: usa o simulador de eventos (o evento chega pelo tempo real, como os de verdade)
+  const realBox = $('[data-emu-real]');
+  realBox.checked = (() => { try { return JSON.parse(localStorage.getItem('ed_emu_real') || 'false'); } catch (e) { return false; } })();
+  realBox.addEventListener('change', () => { try { localStorage.setItem('ed_emu_real', JSON.stringify(realBox.checked)); } catch (e) { /* */ } });
+  const EMU_TEXT = { chat: () => t('ed.emuChat'), emotes: () => '' };
+  emuMenu.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-emu], [data-game]');
+    if (!b || b.getAttribute('aria-busy') === 'true') return;
+    b.setAttribute('aria-busy', 'true'); // sem "disabled": o botão continua com o foco e o menu fica aberto
+    let r;
+    if (b.dataset.game) {
+      r = await api('/api/giveaway/action', { method: 'POST', body: { action: 'test-game', mode: b.dataset.game, bots: 20 } });
+    } else {
+      const type = b.dataset.emu;
+      r = await api('/api/simulate', { method: 'POST', body: { type, real: realBox.checked, name: t('sim.defaultName'), text: EMU_TEXT[type] ? EMU_TEXT[type]() : '' } });
+    }
+    b.removeAttribute('aria-busy');
+    if (!r.ok) show(errorText(r.data.error || 'offline'));
+    else show(t('ed.emuSent', { n: b.textContent.trim() }), 'ok');
+  });
+
+  // ---------------------------------------------------------------- barra: desfazer, zoom, tela cheia, grade, som
+  $('[data-undo]').addEventListener('click', undo);
+  $('[data-redo]').addEventListener('click', redo);
+  $('[data-zoom-in]').addEventListener('click', () => stepZoom(1));
+  $('[data-zoom-out]').addEventListener('click', () => stepZoom(-1));
+  $('[data-fit]').addEventListener('click', () => { zoom = 1; fit(); wrap.scrollTo(0, 0); });
+
+  const fullBtn = $('[data-full]');
+  fullBtn.hidden = !document.fullscreenEnabled;
+  fullBtn.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await work.requestFullscreen();
+    } catch (e) { show(t('ed.fullFail')); }
+  });
+  const onFull = () => {
+    const on = document.fullscreenElement === work;
+    fullBtn.setAttribute('aria-label', on ? t('ed.fullscreenExit') : t('ed.fullscreen'));
+    fullBtn.title = fullBtn.getAttribute('aria-label');
+    work.classList.toggle('is-full', on);
+    requestAnimationFrame(fit);
+  };
+  document.addEventListener('fullscreenchange', onFull);
+
+  function renderGrid() {
+    gridEl.hidden = !prefs.grid;
+    $('[data-grid-toggle]').setAttribute('aria-pressed', String(prefs.grid));
+  }
+  $('[data-grid-toggle]').addEventListener('click', () => {
+    prefs.grid = !prefs.grid;
+    savePrefs();
+    renderGrid();
+    show(prefs.grid ? t('ed.gridOn') : t('ed.gridOff'), 'ok');
+  });
+
+  const soundBtn = $('[data-sound]');
+  soundBtn.addEventListener('click', () => {
+    prefs.sound = !prefs.sound;
+    savePrefs();
+    soundBtn.setAttribute('aria-pressed', String(prefs.sound));
+    soundBtn.innerHTML = icon(prefs.sound ? 'sound' : 'mute');
+    if (current) { mountView(); placeSel(); }
+    show(prefs.sound ? t('ed.soundOn') : t('ed.soundOff'), 'ok');
+  });
+
+  // a barra pode ser arrastada pela alça (fica onde a pessoa deixar)
+  const grip = $('[data-grip]');
+  function placeDock(pos) {
+    if (!pos) { dock.style.left = ''; dock.style.bottom = ''; dock.classList.remove('is-moved'); return; }
+    const wr = work.getBoundingClientRect();
+    const x = clamp(pos.x, 4, Math.max(4, wr.width - dock.offsetWidth - 4));
+    const y = clamp(pos.y, 4, Math.max(4, wr.height - dock.offsetHeight - 4));
+    dock.classList.add('is-moved');
+    dock.style.left = `${Math.round(x)}px`;
+    dock.style.bottom = `${Math.round(y)}px`;
+  }
+  let dockDrag = null;
+  grip.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    const wr = work.getBoundingClientRect();
+    const dr = dock.getBoundingClientRect();
+    dockDrag = { dx: ev.clientX - dr.left, dy: dr.bottom - ev.clientY, wr };
+    grip.setPointerCapture(ev.pointerId);
+    closeMenus();
+  });
+  grip.addEventListener('pointermove', (ev) => {
+    if (!dockDrag) return;
+    const { wr } = dockDrag;
+    placeDock({ x: ev.clientX - wr.left - dockDrag.dx, y: wr.bottom - ev.clientY - dockDrag.dy });
+  });
+  grip.addEventListener('pointerup', () => { dockDrag = null; });
+  // pelo teclado: setas movem a barra; Enter/duplo clique volta ao meio
+  grip.addEventListener('keydown', (ev) => {
+    const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] }[ev.key];
+    if (!d) return;
+    ev.preventDefault();
+    const wr = work.getBoundingClientRect();
+    const dr = dock.getBoundingClientRect();
+    placeDock({ x: dr.left - wr.left + d[0], y: wr.bottom - dr.bottom + d[1] });
+  });
+  grip.addEventListener('dblclick', () => placeDock(null));
+  grip.addEventListener('click', (ev) => { if (ev.detail === 0) placeDock(null); });
+
+  // ---------------------------------------------------------------- tempo real
+  const recentEvents = [];
   // estado do canal (configurações dos alertas, metas, top, fila): guardado para redesenhar ao trocar de overlay
   const channelState = {};
 
@@ -603,7 +1176,7 @@ export async function initEditorPage(root, params) {
         keepChannel(channelState, m);
         if (view) view.channel(m);
         const w = selected && widget(selected);
-        if (m.t === 'goals' && w && w.type === 'goal' && !box.querySelector('[data-props]').contains(document.activeElement)) renderProps();
+        if (m.t === 'goals' && w && w.type === 'goal' && !$('[data-props]').contains(document.activeElement)) renderProps();
       }
     },
     onState(state) {
@@ -618,10 +1191,17 @@ export async function initEditorPage(root, params) {
     flushSave();
     conn.close();
     ro.disconnect();
+    clearTimeout(commitTimer);
     window.removeEventListener('beforeunload', beforeUnload);
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('pointerdown', onOutside, true);
+    document.removeEventListener('fullscreenchange', onFull);
+    if (document.fullscreenElement === work) document.exitFullscreen().catch(() => {});
     if (view) view.destroy();
   });
 
+  renderGrid();
+  setPanel(prefs.panel && !window.matchMedia('(max-width: 900px)').matches, false);
+  renderUndo();
   await loadList(params.get('id'));
 }
-

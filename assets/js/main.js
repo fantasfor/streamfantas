@@ -51,7 +51,21 @@ function decorateSidebar() {
 
 function renderFooter() {
   const skip = document.querySelector('.skip-link');
-  if (skip) skip.textContent = t('site.skip');
+  if (skip) {
+    skip.textContent = t('site.skip');
+    // 0.9.0: o link não pode trocar o endereço (#main-content viraria uma "página" e voltaria para o início)
+    if (!skip.dataset.wired) {
+      skip.dataset.wired = '1';
+      skip.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const h = document.querySelector('#page-content h1');
+        const target = h || document.querySelector('#main-content');
+        if (h) h.setAttribute('tabindex', '-1');
+        target.focus();
+        target.scrollIntoView({ block: 'start' });
+      });
+    }
+  }
   const f = document.querySelector('#site-footer');
   if (!f) return;
   f.innerHTML = `

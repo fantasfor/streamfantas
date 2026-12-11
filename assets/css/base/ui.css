@@ -1,0 +1,66 @@
+/* 0.9.0: revisão visual do site inteiro. Carregado por último em style.css.
+   Objetivos: tamanhos de clique de pelo menos 32 px (36 nos botões), foco do teclado bem visível,
+   caixas de marcar do mesmo tamanho em todas as páginas, cantos e espaços consistentes. */
+
+/* ---- foco do teclado: anel roxo em tudo que recebe foco */
+:where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:where(input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent) !important; }
+.mc-send :focus, .ed-field :focus { box-shadow: 0 0 0 1px var(--accent); }
+
+/* ---- botões: altura mínima confortável para clique e toque */
+.gb-btn.small { min-height: 36px; padding: 6px 12px; }
+.gb-btn { text-decoration: none; }
+.gb-btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+
+/* links que parecem botões pequenos (modelos, exemplos de comando, "repor estoque") */
+.lv-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; font-size: 13px; text-underline-offset: 3px; }
+.lv-link:hover { color: #c9a6ff; }
+
+/* caixas "abrir/fechar" (details): área de clique maior */
+summary { cursor: pointer; padding-block: 6px; }
+summary:hover { color: var(--text); }
+
+/* ---- caixas de marcar e opções: 18 px em todas as páginas, sem encolher */
+input[type="checkbox"], input[type="radio"] {
+  width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--accent-strong); cursor: pointer;
+}
+.ed-check { display: flex; align-items: flex-start; gap: 10px; min-height: 32px; padding-block: 4px; line-height: 1.4; cursor: pointer; }
+.ed-check input { margin-top: 1px; }
+.ed-check input:disabled { cursor: not-allowed; }
+
+/* ---- campos: mesma altura em todo o site */
+.ed-field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), .ed-field select { min-height: 40px; }
+.ed-field textarea { min-height: 72px; line-height: 1.45; }
+.ed-field > span, .ed-field > legend { color: #cfc6db; }
+input::placeholder, textarea::placeholder { color: #8f879c; opacity: 1; }
+
+/* ---- espaços dentro das caixas */
+.panel > :is(p, .ed-check, .lv-row, .notice, .tag) + :is(p, .ed-check, .lv-row, .notice) { margin-top: 8px; }
+.panel > .tag + .ed-check { margin-top: 6px; }
+.lv-row { row-gap: 8px; }
+
+/* ---- cantos: o site usa cantos retos; caixas internas com 3 px, iguais aos painéis */
+.lv-tab, .lv-item, .lv-var, .lv-preview-wrap, .lv-bar, .shop-queue li, .vit-card, .mc-row { border-radius: 3px; }
+.lv-tab { min-height: 36px; padding: 6px 12px; cursor: pointer; }
+.lv-tab:hover { border-color: var(--accent); }
+
+/* ---- textos secundários: contraste suficiente no fundo escuro */
+.auth-small { color: #bdb3cb; }
+.mc-time { color: #9a92a8; }
+
+/* ---- títulos das páginas */
+.page-head h1 { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .page-head { margin-bottom: 18px; }
+  .page-head h1 { font-size: 30px; }
+  .panel { padding: 14px; }
+  .panel h2 { font-size: 18px; }
+  .lv-grid, .lv-col { gap: 14px; }
+  /* botões lado a lado ocupam a linha toda no celular, sem ficar desalinhados */
+  .lv-row > .gb-btn { flex: 1 1 auto; }
+}
+
+/* ---- menos movimento para quem pede */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

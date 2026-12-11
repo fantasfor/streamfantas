@@ -519,7 +519,7 @@ function mountAlert(root, ctx) {
     const cfg = pickVariation(base, Number(e.value) || 0);
     // resgate só de som: toca e passa para o próximo
     if (e.kind === 'redeem' && e.mode === 'sound') {
-      if (p.sounds && !ctx.preview) playSound(e.sound || cfg.sound, cfg.volume);
+      if (p.sounds && (!ctx.preview || ctx.previewSound)) playSound(e.sound || cfg.sound, cfg.volume);
       setTimeout(next, 300);
       return;
     }
@@ -530,7 +530,7 @@ function mountAlert(root, ctx) {
     root.appendChild(node);
     let audio = null;
     let speakMs = 0;
-    if (!ctx.preview) {
+    if (!ctx.preview || ctx.previewSound) { // 0.9.0: o botão de som do editor liga os sons na prévia
       if (p.sounds) audio = playSound(e.kind === 'redeem' && e.sound ? e.sound : cfg.sound, cfg.volume);
       const value = Number(e.value) || 0;
       if (p.tts && g.ttsEnabled && cfg.tts && e.text && value >= g.ttsMinValue) {
