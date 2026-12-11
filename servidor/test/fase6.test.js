@@ -33,6 +33,7 @@ const req = (path, { method = 'GET', token, body, raw, origin = SITE } = {}) => 
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (raw) headers['Content-Type'] = 'application/octet-stream';
+  if (raw) headers['Content-Length'] = String(raw.length); // o navegador sempre manda ao enviar um arquivo
   return new Request(`${HOST}${path}`, { method, headers, body: raw || (body !== undefined ? JSON.stringify(body) : undefined) });
 };
 
@@ -83,6 +84,11 @@ test('arquivos: enviar pela API, listar, abrir pelo endereço público, apagar',
   assert.match(file.url, /^http:\/\/localhost:8787\/m\/[A-Za-z0-9_-]+\/[a-z0-9]{12}\.png$/);
   assert.ok(!file.url.includes('twitch'), 'o endereço não mostra o dono');
   assert.equal(safeImageUrl(file.url), file.url, 'o endereço local é aceito nos campos de imagem');
+  // sem Content-Length: recusado antes de ler o corpo
+  const noLen = await app.fetch(new Request(`${HOST}/api/media/upload?name=x.png`, {
+    method: 'POST', headers: { Origin: SITE, Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' }, body: PNG,
+  }));
+  assert.equal(noLen.status, 411);
   const bad = await app.fetch(req('/api/media/upload?name=a.svg', { method: 'POST', token, raw: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>') }));
   assert.equal((await bad.json()).error, 'file_type');
 

@@ -35,6 +35,13 @@ jobs:
           mkdir _site
           cp -r index.html overlay.html privacidade.html .nojekyll assets components pages _site/
 
+      # a CSP do PC libera o Worker de teste (porta 8787); no site publicado esses endereços saem
+      - name: Tirar da CSP os endereços de teste local
+        run: |
+          sed -i -e 's# http://localhost:8787##g' -e 's# http://127.0.0.1:8787##g' \
+                 -e 's# http://\*:8787##g' -e 's# ws://\*:8787##g' _site/index.html _site/overlay.html
+          if grep -q ':8787' _site/index.html _site/overlay.html; then echo "sobrou :8787 na CSP"; exit 1; fi
+
       - name: Apontar para o Worker (se OVERLAY_API_URL estiver definida)
         if: ${{ env.OVERLAY_API_URL != '' }}
         run: |

@@ -338,8 +338,11 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     // Fase 6: arquivos enviados do computador (guardados no Durable Object do canal; ver src/media.js)
     if (path === '/api/media/upload' && m === 'POST') {
       const uid = await sessionUid(request);
-      const size = Number(request.headers.get('Content-Length') || 0);
-      if (size > MEDIA_LIMITS.fileBytes) throw new AppError('file_too_big', 413);
+      // sem o tamanho informado não aceita (senão o arquivo inteiro seria lido antes de ser recusado)
+      const lenHeader = request.headers.get('Content-Length');
+      if (lenHeader === null || lenHeader === '') throw new AppError('length_required', 411);
+      const size = Number(lenHeader);
+      if (!Number.isFinite(size) || size > MEDIA_LIMITS.fileBytes) throw new AppError('file_too_big', 413);
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (bytes.length > MEDIA_LIMITS.fileBytes) throw new AppError('file_too_big', 413);
       const res = await canal(uid).fetch(`https://canal/media/put?name=${encodeURIComponent(String(url.searchParams.get('name') || '').slice(0, 200))}`, {

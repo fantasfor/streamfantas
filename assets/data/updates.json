@@ -14,7 +14,8 @@
       ],
       "changed": [
         "Revisão visual do site: botões e caixas de marcar do mesmo tamanho em todas as páginas, áreas de clique maiores, foco do teclado bem visível, cantos e espaços consistentes, textos secundários mais legíveis e títulos menores no celular",
-        "Editor no celular: a barra quebra em duas linhas e o painel vira uma gaveta embaixo"
+        "Editor no celular: a barra quebra em duas linhas e o painel vira uma gaveta embaixo",
+        "Segurança: o envio de imagens e sons ao servidor agora exige o tamanho do arquivo informado, e a versão publicada do site não aceita mais conexões de teste (localhost)"
       ],
       "fixed": [
         "O link \"Pular para o conteúdo\" levava para a página inicial em vez de ir ao conteúdo"
@@ -32,7 +33,8 @@
       ],
       "changed": [
         "Site-wide visual review: buttons and checkboxes the same size on every page, bigger click targets, clearly visible keyboard focus, consistent corners and spacing, more readable secondary text and smaller titles on phones",
-        "Editor on phones: the toolbar wraps onto two rows and the panel becomes a bottom drawer"
+        "Editor on phones: the toolbar wraps onto two rows and the panel becomes a bottom drawer",
+        "Security: image and sound uploads to the server now require the file size, and the published site no longer accepts test connections (localhost)"
       ],
       "fixed": [
         "The \"Skip to content\" link went to the home page instead of the content"

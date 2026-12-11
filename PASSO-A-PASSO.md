@@ -92,14 +92,14 @@ São 6 segredos. Os nomes são exatamente estes:
 1. Entre em <https://console.firebase.google.com/> > projeto **gdmbot-141e7**.
 2. Engrenagem > **Configurações do projeto** > aba **Contas de serviço**.
 3. Clique em **Gerar nova chave privada** > **Gerar chave**. Um arquivo `.json` é baixado.
-4. Mova esse arquivo para uma pasta **fora** do projeto, por exemplo `C:\Users\willi\Documents\segredos\`. Nunca dentro de `fantasfor-overlay`.
+4. Mova esse arquivo para uma pasta **fora** do projeto, por exemplo `%USERPROFILE%\Documents\segredos\`. Nunca dentro de `fantasfor-overlay`.
 
 (Uma chave só para o overlay: se um dia precisar trocá-la, a loja do GDMbot continua funcionando.)
 
 **3.2 Abrir o terminal na pasta do servidor.** Abra o PowerShell e rode:
 
 ```powershell
-cd "C:\Users\willi\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"
+cd "$env:USERPROFILE\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"
 ```
 
 Na primeira vez, se o `wrangler` pedir login, ele abre o navegador: entre na conta da Cloudflare do `gdmbot-loja` e autorize. Se ele perguntar se quer **criar o Worker** `streamfantas-api`, responda **Y** (sim).
@@ -135,7 +135,7 @@ npx.cmd wrangler secret put GOOGLE_CLIENT_SECRET
 Firebase (troque `NOME-DO-ARQUIVO` pelo nome do arquivo baixado no 3.1; o comando lê o arquivo e envia, sem você colar nada):
 
 ```powershell
-Get-Content "C:\Users\willi\Documents\segredos\NOME-DO-ARQUIVO.json" -Raw | npx.cmd wrangler secret put FIREBASE_SERVICE_ACCOUNT
+Get-Content "$env:USERPROFILE\Documents\segredos\NOME-DO-ARQUIVO.json" -Raw | npx.cmd wrangler secret put FIREBASE_SERVICE_ACCOUNT
 ```
 
 Para ver **só os nomes** dos segredos que já estão lá (os valores nunca aparecem):
@@ -204,13 +204,13 @@ O site e o endereço de volta para o site já estão no servidor (`servidor/wran
 2. Num PowerShell, suba o servidor:
 
    ```powershell
-   cd "C:\Users\willi\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"; npm.cmd run dev
+   cd "$env:USERPROFILE\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"; npm.cmd run dev
    ```
 
 3. Em outro PowerShell, suba o site:
 
    ```powershell
-   cd "C:\Users\willi\Documents\Programas Pyton Prontos\fantasfor-overlay"; python tools/dev_server.py 8800
+   cd "$env:USERPROFILE\Documents\Programas Pyton Prontos\fantasfor-overlay"; python tools/dev_server.py 8800
    ```
 
 4. Abra <http://localhost:8800>. No teste local os perfis ficam só na memória e somem quando o servidor para.
@@ -222,7 +222,7 @@ No celular, o teste local (`http://192.168.3.12:8800`, mesmo Wi-Fi) mostra o vis
 **O que você precisa fazer de novo: só publicar o servidor outra vez.** Nada muda nos apps da Twitch e do Google, e não há segredo novo.
 
 ```powershell
-cd "C:\Users\willi\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"; npm.cmd test
+cd "$env:USERPROFILE\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"; npm.cmd test
 ```
 
 ```powershell
@@ -267,7 +267,7 @@ O botão de teste não existe no site publicado: o servidor só aceita com banco
 **O que você precisa fazer de novo:** publicar o servidor outra vez e autorizar os alertas da Twitch uma vez. Nada muda nos apps da Twitch e do Google, não há segredo novo e o Firebase não precisa de nada (as coleções novas `ovl_config` e `ovl_viewers` são criadas sozinhas).
 
 ```powershell
-cd "C:\Users\willi\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"; npm.cmd test
+cd "$env:USERPROFILE\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"; npm.cmd test
 ```
 
 ```powershell
@@ -302,7 +302,7 @@ Depois envie a pasta ao GitHub, como sempre.
 **O que você precisa fazer de novo:** só publicar o servidor outra vez e enviar a pasta ao GitHub. Nada muda nos apps da Twitch e do Google, não há segredo novo e o Firebase não precisa de nada.
 
 ```powershell
-cd "C:\Users\willi\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"; npm.cmd test
+cd "$env:USERPROFILE\Documents\Programas Pyton Prontos\fantasfor-overlay\servidor"; npm.cmd test
 ```
 
 ```powershell
