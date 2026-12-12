@@ -510,6 +510,30 @@ O resto da 0.10.2 é só do site (sem mudança no servidor): botões Desfazer / 
 Multichat e Loja; tipo de alerta numa lista; menu com Overlays em cima; painel do editor em seções; sorteio
 com todos os modos numa lista. Depois de publicar o site, aperte Ctrl+F5.
 
+## 20. Versão 0.10.4: velocidade da fala e confirmação de presença no sorteio
+
+Novidades: efeitos engraçados nas vozes do TTS; barra de velocidade da fala (aba TTS, alertas, itens TTS da loja e painel do editor); a frase falada
+do alerta fica logo abaixo do "Texto", com voz e velocidade próprias; e o sorteio ganhou "Confirmação de presença"
+(quem ganha digita, por exemplo, `!presente` no chat dentro do tempo; se não digitar, o site sorteia outra pessoa
+sozinho e avisa no chat). O servidor precisa conhecer esses campos, então precisa **publicar o servidor de novo**.
+Não tem segredo novo.
+
+1. No terminal, na pasta `servidor`:
+
+   ```powershell
+   npx.cmd wrangler deploy
+   ```
+
+2. Abra `https://streamfantas-api.gdmbot-loja.workers.dev/api/health` e confira se aparece `"fase": 10.4`.
+3. Em **TTS**, mexa em "Velocidade da fala" e clique no ▶ de uma voz: ela deve falar mais rápido ou mais devagar.
+   Mais abaixo, em "Efeitos na voz", clique no ▶ de cada efeito (monstro, robô, eco...). No chat, o espectador usa
+   `!tts monstro texto`. Os efeitos completos funcionam nas vozes online; nas vozes "Computador" só muda o tom.
+4. Em **Sorteio**, marque "Confirmação de presença", abra as inscrições, clique em "+10 bots" e em "Sortear".
+   A contagem aparece na página e no OBS. Sem confirmar, outra pessoa é sorteada quando o tempo acaba; o botão
+   "Confirmar (teste)" confirma no lugar do bot.
+
+Depois de publicar o site, aperte Ctrl+F5.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

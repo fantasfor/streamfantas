@@ -9,7 +9,8 @@ import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor
 import { createGameView } from '../games/view.js';
 import { revealMs } from '../games/giveaway-spec.js';
 import { mountPoll, mountEmotes, mountViewers, mountLabel, LABEL_TYPES } from './render-fase8.js';
-import { speakText, TTS_VOICE_ALL } from '../tts.js';
+import { speakText, TTS_VOICE_ALL, rateOf } from '../tts.js';
+import { FX_SYS_PITCH } from '../voice-fx.js';
 
 /** Clareia (k > 0) ou escurece (k < 0) uma cor #rrggbb. */
 function shadeHex(hex, k) {
@@ -453,32 +454,52 @@ const ANIM_MS = 600;
  * Fala o texto. -> { ms, stop } (ms 0 = não falou)
  * 0.10.0: voz escolhida (voice do evento, senão a dos alertas); 'auto' = voz do computador no idioma, como antes.
  */
-function speak(text, g, volume = 1, voice = '', extra = 0) {
+function speak(text, g, volume = 1, voice = '', extra = 0, rate = undefined, effect = undefined) {
   // extra: letras a mais além do limite (0.10.2: a frase do alerta não gasta o limite da mensagem)
   const max = g.ttsMaxChars + extra;
+  const r = rate ?? g.ttsRate ?? 100; // 0.10.4: velocidade em %
+  const fx = effect || g.ttsEffect || 'none'; // 0.10.4: efeito na voz
   const v = TTS_VOICE_ALL.includes(voice) ? voice : (TTS_VOICE_ALL.includes(g.ttsVoice) ? g.ttsVoice : '');
-  if (v) {
-    const h = speakText(String(text || '').slice(0, max), v, (g.ttsVolume / 100) * volume);
-    return { ms: h.ms, stop: h.stop };
-  }
-  const ms = speakSystem(text, { ...g, ttsMaxChars: max }, volume);
-  return { ms, stop() { try { speechSynthesis.cancel(); } catch (e) { /* ignora */ } } };
+  if (v) return speakText(String(text || '').slice(0, max), v, (g.ttsVolume / 100) * volume, r, fx);
+  return speakSystem(String(text || ''), { ...g, ttsMaxChars: max }, volume, r, fx); // 'auto': voz do computador no idioma
+}
+
+/** 0.10.4: várias falas, uma depois da outra (ex.: frase do alerta na voz dela + mensagem na voz geral). */
+function speakAll(parts, g) {
+  let cur = null;
+  let stopped = false;
+  const list = parts.filter((x) => x.text);
+  const first = list.length ? speak(list[0].text, g, 1, list[0].voice, list[0].extra || 0, list[0].rate, list[0].effect) : null;
+  (async () => {
+    for (let i = 0; i < list.length && !stopped; i += 1) {
+      cur = i === 0 ? first : speak(list[i].text, g, 1, list[i].voice, list[i].extra || 0, list[i].rate, list[i].effect);
+      await cur.done;
+    }
+  })();
+  // tempo estimado de tudo (a primeira já começou; as outras pela quantidade de letras)
+  const ms = (first ? first.ms : 0) + list.slice(1).reduce((s, x) => s + Math.min(60_000, 1500 + (x.text.length * 75) / ((x.rate || g.ttsRate || 100) / 100)), 0);
+  return { ms, stop() { stopped = true; if (cur) cur.stop(); } };
 }
 
 const VIDEO_RE = /\.(mp4|webm)(\?|#|$)/i;
 
-function speakSystem(text, g, volume = 1) {
+function speakSystem(text, g, volume = 1, rate = 100, effect = 'none') {
+  const nothing = { ms: 0, stop() {}, done: Promise.resolve() };
   try {
-    if (!text || !('speechSynthesis' in window)) return 0;
+    if (!text || !('speechSynthesis' in window)) return nothing;
     const u = new SpeechSynthesisUtterance(text.slice(0, g.ttsMaxChars));
     u.lang = g.ttsLang;
     u.volume = Math.max(0, Math.min(1, (g.ttsVolume / 100) * volume));
+    u.rate = rateOf(rate); // 0.10.4
+    if (FX_SYS_PITCH[effect]) u.pitch = FX_SYS_PITCH[effect]; // efeito: a voz do computador só muda o tom
     const voice = speechSynthesis.getVoices().find((v) => v.lang === g.ttsLang);
     if (voice) u.voice = voice;
+    const ms = Math.min(30_000, 1500 + (text.length * 70) / rateOf(rate)); // tempo aproximado da fala
+    const done = new Promise((ok) => { u.onend = ok; u.onerror = ok; setTimeout(ok, ms + 2000); });
     speechSynthesis.speak(u);
-    return Math.min(30_000, 1500 + text.length * 70); // tempo aproximado da fala
+    return { ms, done, stop() { try { speechSynthesis.cancel(); } catch (e) { /* ignora */ } } };
   } catch (e) {
-    return 0;
+    return nothing;
   }
 }
 
@@ -622,10 +643,12 @@ function mountAlert(root, ctx) {
       // continua dependendo de "Ligar leitura em voz" e do valor mínimo
       const phrase = cfg.ttsText ? fillTemplate(cfg.ttsText, alertVars(e)).map((x) => x.v).join('').trim() : '';
       const msg = g.ttsEnabled && cfg.tts && e.text && value >= g.ttsMinValue ? e.text : '';
-      const say = [phrase, msg].filter(Boolean).join('. ');
-      if (p.tts !== false && say) {
-        // fala depois do som começar
-        voice = speak(say, g, 1, '', phrase.length + 20);
+      if (p.tts !== false && (phrase || msg)) {
+        // fala depois do som começar. 0.10.4: a frase na voz e velocidade do alerta; a mensagem na voz geral
+        voice = speakAll([
+          { text: phrase, voice: cfg.ttsVoice && cfg.ttsVoice !== 'default' ? cfg.ttsVoice : '', rate: cfg.ttsRate, effect: cfg.ttsEffect && cfg.ttsEffect !== 'default' ? cfg.ttsEffect : '', extra: 300 },
+          { text: msg },
+        ], g);
       }
     }
     const ms = Math.max(cfg.duration * 1000, (voice ? voice.ms : 0) + 500);
@@ -659,7 +682,8 @@ function mountAlert(root, ctx) {
     if (!ctx.preview || ctx.previewSound) {
       // volume e voz padrão da aba TTS (a voz do evento, se tiver, ganha)
       const tg = { ...g, ttsVolume: Number(t.volume ?? 80), ttsVoice: t.voice || g.ttsVoice, ttsMaxChars: t.maxChars || 200 };
-      voice = speak(String(e.text), tg, 1, e.voice);
+      // 0.10.4: velocidade do evento (item da loja / teste da página) ou a da aba TTS
+      voice = speak(String(e.text), tg, 1, e.voice, 0, e.rate || t.rate || 100, e.effect || t.effect || 'none');
     }
     const ms = Math.max(3000, (voice ? voice.ms : 0) + 500);
     current = { node: box, cfg, audio: null, voice, timer: setTimeout(() => finish(), ms) };
@@ -886,9 +910,11 @@ function confettiBurst(root, colors) {
 // ------------------------------------------------------------------ sorteio (Fase 4)
 const GW_TEXT = {
   pt: { type: 'Digite {k} no chat para participar', closed: 'Inscrições encerradas', count: '{n} participante(s)', cost: 'custa {c} {u}',
-    subs: 'só subs e membros', followers: 'só seguidores', winner: 'Ganhador(a)', sample: 'Sorteio de exemplo', drawing: 'Sorteando...', game: 'Minigame' },
+    subs: 'só subs e membros', followers: 'só seguidores', winner: 'Ganhador(a)', sample: 'Sorteio de exemplo', drawing: 'Sorteando...', game: 'Minigame',
+    cfWait: '{n}, digite {w} no chat para confirmar: {s} s', cfOk: '{n} confirmou a presença!', cfNone: 'Ninguém confirmou a presença' },
   en: { type: 'Type {k} in chat to join', closed: 'Entries closed', count: '{n} entr(y/ies)', cost: 'costs {c} {u}',
-    subs: 'subs and members only', followers: 'followers only', winner: 'Winner', sample: 'Sample giveaway', drawing: 'Drawing...', game: 'Minigame' },
+    subs: 'subs and members only', followers: 'followers only', winner: 'Winner', sample: 'Sample giveaway', drawing: 'Drawing...', game: 'Minigame',
+    cfWait: '{n}, type {w} in chat to confirm: {s} s', cfOk: '{n} confirmed!', cfNone: 'Nobody confirmed' },
 };
 
 const SAMPLE_GW = {
@@ -900,9 +926,44 @@ function mountGiveaway(root, ctx) {
   root.classList.add('ow-gw');
   const card = el('div', 'ow-gw-card');
   root.appendChild(card);
+  // 0.10.4: confirmação de presença, embaixo do cartão, com contagem regressiva
+  const cf = el('div', 'ow-gw-confirm');
+  cf.hidden = true;
+  root.appendChild(cf);
+  let cfTimer = 0;
+  let cfG = null; // o objeto do sorteio que chegou por último (a contagem vale a partir da chegada)
+  let cfAt = 0;
   let p = {};
   let drawn = '';  // id do sorteio já animado (não repete ao redesenhar)
   let timer = 0;
+
+  function confirmTick() {
+    clearTimeout(cfTimer);
+    const G = GW_TEXT[ctx.lang] || GW_TEXT.pt;
+    const g = gw();
+    const c = g && g.confirm;
+    if (!c || root.classList.contains('ow-gw-off')) { cf.hidden = true; return; }
+    if (g !== cfG) { cfG = g; cfAt = Date.now(); }
+    const past = Date.now() - cfAt;
+    if (c.state === 'wait' && past < c.startIn) { // a animação ainda não mostrou quem ganhou
+      cf.hidden = true;
+      cfTimer = setTimeout(confirmTick, c.startIn - past + 50);
+      return;
+    }
+    cf.hidden = false;
+    cf.style.borderColor = p.accentColor;
+    cf.style.background = rgba(p.bgColor, p.bgOpacity);
+    if (c.state === 'wait') {
+      const s = Math.max(0, Math.min(c.secs, Math.ceil((c.left - past) / 1000)));
+      cf.textContent = fill(G.cfWait, { n: c.n, w: c.word, s });
+      cf.classList.toggle('ow-gw-urgent', s <= 10);
+      if (s > 0) cfTimer = setTimeout(confirmTick, 250);
+    } else {
+      cf.classList.remove('ow-gw-urgent');
+      cf.textContent = c.state === 'ok' ? fill(G.cfOk, { n: c.n }) : G.cfNone;
+      cf.classList.toggle('ow-gw-ok', c.state === 'ok');
+    }
+  }
 
   function gw() {
     const g = ctx.shared.gw;
@@ -923,8 +984,9 @@ function mountGiveaway(root, ctx) {
     card.appendChild(el('div', 'ow-gw-title', g.title));
     card.appendChild(el('div', 'ow-gw-label', G.winner));
     const w = el('div', 'ow-gw-winner');
-    w.appendChild(platformIcon(g.draw.winner.p));
-    w.appendChild(el('span', '', g.draw.winner.n));
+    const win = (g.draw && g.draw.winner) || g.winner || { n: '?', p: 'twitch' }; // 0.10.4: minigame não tem g.draw
+    w.appendChild(platformIcon(win.p));
+    w.appendChild(el('span', '', win.n));
     w.style.color = p.accentColor;
     card.appendChild(w);
     if (animate && p.confetti) confettiBurst(root, [p.accentColor, p.accent2Color, '#ffd166', '#ffffff']);
@@ -1089,11 +1151,19 @@ function mountGiveaway(root, ctx) {
     // um minigame de teste (página Minigames) por cima de um sorteio comum já feito: o cartão sai da frente
     const gm = ctx.shared.game && ctx.shared.game.game;
     const testOnTop = g && g.status === 'done' && gm && gm.status === 'running' && gm.gwId !== g.id;
-    const visible = g && g.status !== 'cancelled' && !minigame && !testOnTop;
+    // 0.10.4: minigame terminado com confirmação de presença: o cartão do vencedor aparece para a contagem
+    const gameConfirm = minigame && g.status === 'done' && g.confirm;
+    const visible = g && g.status !== 'cancelled' && (!minigame || gameConfirm) && !testOnTop;
     root.classList.toggle('ow-gw-off', !visible);
+    confirmTick();
     if (!visible) { card.textContent = ''; return; }
     card.style.background = rgba(p.bgColor, p.bgOpacity);
     card.style.borderColor = p.accentColor;
+    if (g.status === 'done' && !g.draw && g.winner) { // minigame (ou o próximo colocado, se o 1º não confirmou)
+      winnerCard(g, drawn !== `${g.id}:w${g.winners}`);
+      drawn = `${g.id}:w${g.winners}`;
+      return;
+    }
     if (g.status === 'done' && g.draw) {
       const ms = g.draw.secs === undefined ? 6000 : revealMs(g.draw); // sorteio antigo (sem secs): 6 s como antes
       const style = g.draw.style || g.style;
@@ -1148,7 +1218,7 @@ function mountGiveaway(root, ctx) {
     history() {},
     event() {},
     channel(msg) { if (['gw', 'config', 'game', 'gameEnd'].includes(msg.t)) draw(); },
-    destroy() { clearTimeout(timer); },
+    destroy() { clearTimeout(timer); clearTimeout(cfTimer); },
   };
 }
 

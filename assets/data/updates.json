@@ -1,5 +1,28 @@
 [
   {
+    "version": "0.10.4",
+    "date": "2026-12-12",
+    "pt": {
+      "added": [
+        "Velocidade da fala: barra de arrastar na aba TTS, nos alertas (leitura geral e a frase de cada alerta), nos itens TTS da loja e no painel do editor. Vale para as vozes online e para as do computador (100% = normal, de 50% a 200%)",
+        "Efeitos engraçados nas vozes do TTS: voz fina (esquilo), voz grossa, monstro, robô, eco, rádio/telefone, alien, gigante e caverna. Escolha na aba TTS, nos alertas, nos itens TTS da loja e no painel do editor; quem manda no chat também escolhe: !tts monstro texto (ou !tts us robo texto). Os efeitos completos são nas vozes online; nas vozes do computador só muda o tom",
+        "Sorteio: opção \"Confirmação de presença\". Quem ganha precisa digitar uma palavra no chat (ex.: !presente) dentro do tempo escolhido; se não confirmar, o site avisa no chat e sorteia outra pessoa sozinho (no minigame, passa para o próximo colocado). A contagem aparece na página e no OBS"
+      ],
+      "changed": [
+        "Alertas: a caixa \"Voz\" saiu. A \"Frase falada no alerta\" fica logo abaixo do \"Texto\", com a voz e a velocidade dela, e um botão \"Ouvir a frase\""
+      ]
+    },
+    "en": {
+      "added": [
+        "Speech speed: a slider in the TTS tab, in alerts (general reading and each alert's phrase), in store TTS items and in the editor panel. Works with online voices and computer voices (100% = normal, from 50% to 200%)",
+        "Funny TTS voice effects: high voice (chipmunk), deep voice, monster, robot, echo, radio/phone, alien, giant and cave. Pick it in the TTS tab, in alerts, in store TTS items and in the editor panel; chat senders can pick it too: !tts monstro text (or !tts us robo text). Full effects work on online voices; computer voices only change pitch",
+        "Giveaway: \"Presence check\" option. The winner must type a word in chat (e.g. !presente) within the chosen time; if they don't, the site posts it in chat and draws someone else on its own (in minigames, the next place). The countdown shows on the page and in OBS"
+      ],
+      "changed": [
+        "Alerts: the \"Voice\" box is gone. The \"Phrase spoken in the alert\" now sits right below \"Text\", with its own voice and speed, and a \"Hear the phrase\" button"
+      ]
+    }
+  },  {
     "version": "0.10.3",
     "date": "2026-12-12",
     "pt": {

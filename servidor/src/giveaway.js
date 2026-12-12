@@ -64,6 +64,18 @@ export class Giveaways {
       endsAt: g.endsAt || 0, seedHash: g.seedHash, seed: g.revealed ? g.seed : '',
       winner: last ? { n: last.n, p: last.p, drawNo: last.drawNo } : null,
       winners: g.winners.length, draw: g.draw || null, test: Boolean(g.test),
+      confirm: this.publicConfirm(), noShows: g.noShows || 0,
+    };
+  }
+
+  /** 0.10.4: confirmação de presença. left/startIn em ms a partir do envio (o relógio de quem recebe pode estar errado). */
+  publicConfirm() {
+    const c = this.gw && this.gw.confirm;
+    if (!c) return null;
+    const now = this.now();
+    return {
+      n: c.n, p: c.p, word: this.gw.opts.confirmWord, secs: this.gw.opts.confirmSecs, state: c.state,
+      left: Math.max(0, c.until - now), startIn: Math.max(0, c.startAt - now),
     };
   }
 
@@ -226,9 +238,16 @@ export class Giveaways {
       await this.saveGw();
       await this.core.unschedule('gwClose');
       await this.core.unschedule('gwAnnounce');
-      this.pushGw(true);
       changed = true;
     }
+    // 0.10.4: cancelar também para a espera da confirmação
+    if (!onlyGame && this.gw && this.gw.confirm && this.gw.confirm.state === 'wait') {
+      this.gw.confirm = null;
+      await this.saveGw();
+      await this.core.unschedule('gwConfirm');
+      changed = true;
+    }
+    if (changed && !onlyGame) this.pushGw(true);
     return changed ? { ok: true, gw: this.ownerGw() } : { ok: false, error: 'nothing_running' };
   }
 
@@ -238,6 +257,7 @@ export class Giveaways {
     if (this.gw && ['open', 'closed', 'game'].includes(this.gw.status)) return { ok: false, error: 'busy' };
     this.gw = null;
     await this.storage.delete('gw');
+    await this.core.unschedule('gwConfirm'); // 0.10.4
     this.core.broadcast({ t: 'gw', gw: null });
     return { ok: true, gw: null };
   }
@@ -258,6 +278,8 @@ export class Giveaways {
     if (!text) return;
     const word = text.split(/\s+/)[0];
     if (this.gw && this.gw.status === 'open' && word === this.gw.opts.keyword) await this.enter(e, cfg, classFromText(text));
+    const c = this.gw && this.gw.confirm;
+    if (c && c.state === 'wait' && word === this.gw.opts.confirmWord && viewerKey(e) === c.k) await this.confirmed();
     if (this.game && this.game.status === 'running' && CMD_WORDS[word]) await this.chatCommand(e, CMD_WORDS[word]);
   }
 
@@ -386,11 +408,14 @@ export class Giveaways {
         reel: style === 'roulette' || style === 'boxes' ? reelNames(seed, list, win).map((e) => ({ n: e.n, p: e.p })) : [],
       };
       if (REVEAL_NAMES[style]) g.draw.names = pickNames(seed, list, win, REVEAL_NAMES[style]).map((e) => ({ n: e.n, p: e.p, win: e === win ? 1 : 0 }));
+      // 0.10.4: a contagem da confirmação começa quando a animação mostra o vencedor
+      const confirming = await this.startConfirm(win, revealMs(g.draw) + ANNOUNCE_EXTRA_MS);
       await this.saveGw();
       await this.record({ mode, seed, entries: list, winnerIdx: idx, winner: win });
       this.pushGw(true);
-      if (g.opts.announce && !g.test) {
-        g.pending = fill(g.opts.winnerMsg, { nome: win.n, premio: g.opts.title });
+      if ((g.opts.announce || confirming) && !g.test) {
+        g.pending = [g.opts.announce ? fill(g.opts.winnerMsg, { nome: win.n, premio: g.opts.title }) : '', confirming ? this.confirmText(win) : '']
+          .filter(Boolean).join(' ');
         await this.saveGw();
         await this.core.schedule('gwAnnounce', now + revealMs(g.draw) + ANNOUNCE_EXTRA_MS);
       }
@@ -513,11 +538,102 @@ export class Giveaways {
     if (gw && gw.id === g.gwId && gw.status === 'game') {
       gw.status = 'done';
       gw.winners.push({ k: win.k, n: win.n, p: win.p, at: this.now(), drawNo: g.drawNo, mode: g.mode });
+      const confirming = await this.startConfirm(win, 0); // 0.10.4
       await this.saveGw();
       await this.record({ mode: g.mode, seed: g.seed, entries: g.audit ? g.audit.entries : [], picked: g.audit && g.audit.picked, inputs: g.inputs, winnerIdx: res.winner, winner: win, rounds: res.rounds, algo: g.algo, bonus: g.bonus || 0, win: g.win, time: g.time });
       this.pushGw(true);
-      if (gw.opts.announce && !gw.test) await this.announce(fill(gw.opts.winnerMsg, { nome: win.n, premio: gw.opts.title }));
+      if ((gw.opts.announce || confirming) && !gw.test) {
+        await this.announce([gw.opts.announce ? fill(gw.opts.winnerMsg, { nome: win.n, premio: gw.opts.title }) : '', confirming ? this.confirmText(win) : ''].filter(Boolean).join(' '));
+      }
     }
+  }
+
+  // -------------------------------------------------------------- 0.10.4: confirmação de presença
+  confirmText(win) {
+    const o = this.gw.opts;
+    return `${win.n}, digite ${o.confirmWord} no chat em até ${o.confirmSecs} segundos para confirmar a presença!`;
+  }
+
+  /** Começa a esperar o vencedor confirmar (se a opção estiver ligada). delay = até o vencedor aparecer na tela. */
+  async startConfirm(win, delay) {
+    const g = this.gw;
+    if (!g.opts.confirm) {
+      g.confirm = null;
+      return false;
+    }
+    const startAt = this.now() + delay;
+    g.confirm = { k: win.k, n: win.n, p: win.p, startAt, until: startAt + g.opts.confirmSecs * 1000, state: 'wait' };
+    await this.core.schedule('gwConfirm', g.confirm.until);
+    return true;
+  }
+
+  async confirmed() {
+    const g = this.gw;
+    const c = g.confirm;
+    c.state = 'ok';
+    c.at = this.now();
+    await this.core.unschedule('gwConfirm');
+    await this.saveGw();
+    this.pushGw(true);
+    if (!g.test) await this.announce(`${c.n} confirmou a presença! Parabéns!`);
+  }
+
+  /** Botão de teste da página: confirma no lugar do vencedor (sorteio com bots). */
+  async confirmTest() {
+    await this.load();
+    const c = this.gw && this.gw.confirm;
+    if (!c || c.state !== 'wait') return { ok: false, error: 'no_confirm' };
+    await this.confirmed();
+    return { ok: true, gw: this.ownerGw() };
+  }
+
+  /** Alarme: acabou o tempo e o vencedor não confirmou. Marca e sorteia outro. */
+  async onConfirmAlarm() {
+    await this.load();
+    const g = this.gw;
+    const c = g && g.confirm;
+    if (!c || c.state !== 'wait' || g.status !== 'done') return;
+    if (this.now() + 50 < c.until) {
+      await this.core.schedule('gwConfirm', c.until);
+      return;
+    }
+    c.state = 'missed';
+    g.noShows = (g.noShows || 0) + 1;
+    const last = g.winners[g.winners.length - 1];
+    if (last && last.k === c.k) last.noShow = true;
+    await this.saveGw();
+    if (!g.test) await this.announce(`${c.n} não confirmou a presença a tempo. Sorteando outra pessoa...`);
+    let next;
+    if (g.opts.mode === 'classic') {
+      next = await this.draw();
+    } else {
+      next = await this.nextPlaced();
+    }
+    if (!next.ok) {
+      g.confirm = { ...c, state: 'none' };
+      await this.saveGw();
+      this.pushGw(true);
+      if (!g.test) await this.announce('Não sobrou ninguém para sortear.');
+    }
+  }
+
+  /** Minigame: quem ficou em seguida na classificação do jogo (sem rodar outro jogo). */
+  async nextPlaced() {
+    const g = this.gw;
+    const game = this.game;
+    if (!game || game.gwId !== g.id || !game.result) return { ok: false, error: 'no_game' };
+    const used = new Set(g.winners.map((w) => w.k));
+    const idx = (game.result.top || []).find((i) => game.players[i] && !used.has(game.players[i].k));
+    if (idx === undefined) return { ok: false, error: 'no_entries' };
+    const win = game.players[idx];
+    g.winners.push({ k: win.k, n: win.n, p: win.p, at: this.now(), drawNo: game.drawNo, mode: game.mode, place: (game.result.top.indexOf(idx) + 1) });
+    const confirming = await this.startConfirm(win, 0);
+    await this.saveGw();
+    this.pushGw(true);
+    if (!g.test) {
+      await this.announce([g.opts.announce ? fill(g.opts.winnerMsg, { nome: win.n, premio: g.opts.title }) : '', confirming ? this.confirmText(win) : ''].filter(Boolean).join(' '));
+    }
+    return { ok: true };
   }
 
   // -------------------------------------------------------------- histórico (para conferir)

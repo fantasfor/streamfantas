@@ -6,17 +6,18 @@ import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { TTS_SPEC } from '../widgets/settings.js';
 import { TTS_VOICES, voiceLabel, speakText } from '../tts.js';
+import { TTS_EFFECTS, EFFECT_WORDS } from '../voice-fx.js';
 import { onLeavePage } from '../page-life.js';
 import {
   requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, applyDeps, dashRealtime,
 } from './live-common.js';
 
 const GROUPS = {
-  chat: ['enabled', 'command', 'cost', 'who', 'viewerVoice'],
-  voice: ['voice', 'volume', 'maxChars', 'showText'],
+  chat: ['enabled', 'command', 'cost', 'who', 'viewerVoice', 'viewerEffect'],
+  voice: ['voice', 'effect', 'volume', 'rate', 'maxChars', 'showText'],
   wait: ['cooldown', 'userCooldown'],
 };
-const DEPS = { viewerVoice: (o) => o.enabled, cost: (o) => o.enabled, who: (o) => o.enabled, command: (o) => o.enabled };
+const DEPS = { viewerEffect: (o) => o.enabled, viewerVoice: (o) => o.enabled, cost: (o) => o.enabled, who: (o) => o.enabled, command: (o) => o.enabled };
 
 export async function initTtsPage(root) {
   const box = root.querySelector('#lv-root');
@@ -77,6 +78,17 @@ export async function initTtsPage(root) {
           </div>
         </div>
         <div class="panel">
+          <h2>${esc(t('tts.fx'))}</h2>
+          <p class="auth-small">${esc(t('tts.fxHint', { cmd: tts.command }))}</p>
+          <div class="tts-voices">
+            ${TTS_EFFECTS.filter((x) => x !== 'none').map((x) => `
+              <div class="tts-voice">
+                <span><strong>${esc(t(`tts.f.effect.${x}`))}</strong><br><code>${esc(tts.command)} ${esc(Object.keys(EFFECT_WORDS).find((w) => EFFECT_WORDS[w] === x))} ...</code></span>
+                <button type="button" class="gb-btn small" data-hear-fx="${esc(x)}" aria-label="${esc(t('tts.hear', { n: t(`tts.f.effect.${x}`) }))}">▶</button>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div class="panel">
           <h2>${esc(t('tts.where'))}</h2>
           <ul class="lv-cmds">
             <li>${esc(t('tts.where1'))}</li>
@@ -112,9 +124,9 @@ export async function initTtsPage(root) {
   }));
 
   let playing = null;
-  const hear = async (text, voice) => {
+  const hear = async (text, voice, fx) => {
     if (playing) playing.stop();
-    const h = speakText(text, voice, tts.volume / 100);
+    const h = speakText(text, voice, tts.volume / 100, tts.rate, fx ?? tts.effect); // 0.10.4: com a velocidade escolhida
     playing = h;
     await h.done;
     if (h.failed && playing === h) show(t('tts.fail')); // 0.10.1: antes ficava mudo sem dizer nada
@@ -122,10 +134,12 @@ export async function initTtsPage(root) {
   onLeavePage(() => { if (playing) playing.stop(); });
   $('[data-test-here]').addEventListener('click', () => hear($('[data-test-text]').value || t('tts.sample'), tts.voice));
   box.querySelectorAll('[data-hear]').forEach((b) => b.addEventListener('click', () => hear(t('tts.sample'), b.dataset.hear)));
+  // 0.10.4: ouvir cada efeito na voz padrão
+  box.querySelectorAll('[data-hear-fx]').forEach((b) => b.addEventListener('click', () => hear(t('tts.sample'), tts.voice, b.dataset.hearFx)));
   $('[data-test-obs]').addEventListener('click', async (ev) => {
     ev.target.disabled = true;
     await saver.flush();
-    const r = await api('/api/test-event', { method: 'POST', body: { type: 'tts', text: $('[data-test-text]').value, voice: tts.voice } });
+    const r = await api('/api/test-event', { method: 'POST', body: { type: 'tts', text: $('[data-test-text]').value, voice: tts.voice, rate: tts.rate, effect: tts.effect } });
     ev.target.disabled = false;
     if (!r.ok) show(errorText(r.data.error || 'offline'));
     else show(t('tts.testSent'), 'ok');

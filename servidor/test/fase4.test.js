@@ -85,3 +85,61 @@ test('minigame: bots, comando do chat numa rodada futura e vencedor decidido pel
   assert.equal(end.result.winner, replay.winner);
   assert.equal((await core.gw.testGame('xx', 5)).ok, false);
 });
+
+test('0.10.4: confirmação de presença: quem ganha confirma no chat; sem confirmar, sorteia outro e avisa', async () => {
+  let t = Date.parse('2026-12-12T20:00:00Z');
+  const replies = [];
+  const { core } = makeCore({ now: () => t, twitchSend: async (uid, text) => { replies.push(text); return true; } });
+  await core.rememberUid('u1');
+  await core.gw.open({ title: 'Chave', keyword: '!entrar', confirm: true, confirmWord: '!Presente agora', confirmSecs: 30, style: 'instant' });
+  assert.equal(core.gw.gw.opts.confirmWord, '!presente', 'palavra limpa: minúscula, uma palavra');
+  await core.publish([chat('1', 'Ana', '!entrar'), chat('2', 'Beto', '!entrar'), chat('3', 'Caio', '!entrar')]);
+  const d = await core.gw.draw();
+  const first = d.gw.winner.n;
+  assert.equal(d.gw.confirm.state, 'wait');
+  assert.equal(d.gw.confirm.word, '!presente');
+  t += 3000;
+  await core.alarm(); // anúncio do vencedor com o pedido de confirmação
+  assert.match(replies.at(-1), new RegExp(`${first}, digite !presente`));
+  // outra pessoa digitando não confirma
+  const other = ['Ana', 'Beto', 'Caio'].find((n) => n !== first);
+  const id = (n) => String(['Ana', 'Beto', 'Caio'].indexOf(n) + 1);
+  await core.publish([chat(id(other), other, '!presente')]);
+  assert.equal(core.gw.gw.confirm.state, 'wait');
+  // o tempo acaba: sorteia outro (não o mesmo) e avisa
+  t += 31_000;
+  await core.alarm();
+  assert.ok(replies.some((r) => r.includes(`${first} não confirmou`)));
+  const g2 = (await core.gw.view()).gw;
+  assert.notEqual(g2.winner.n, first);
+  assert.equal(g2.noShows, 1);
+  assert.equal(g2.confirm.state, 'wait');
+  assert.equal(g2.winnersList[0].n, first);
+  // o segundo confirma no chat
+  await core.publish([chat(id(g2.winner.n), g2.winner.n, '!PRESENTE')]);
+  assert.equal(core.gw.gw.confirm.state, 'ok');
+  assert.match(replies.at(-1), /confirmou a presença/);
+  // depois de confirmado, o alarme não sorteia mais ninguém
+  t += 60_000;
+  await core.alarm();
+  assert.equal((await core.gw.view()).gw.winners, 2);
+});
+
+test('0.10.4: confirmação desligada = como antes; ninguém sobrando = avisa', async () => {
+  let t = Date.parse('2026-12-12T20:00:00Z');
+  const replies = [];
+  const { core } = makeCore({ now: () => t, twitchSend: async (uid, text) => { replies.push(text); return true; } });
+  await core.rememberUid('u1');
+  await core.gw.open({ title: 'A', keyword: '!entrar', style: 'instant' });
+  await core.publish([chat('1', 'Ana', '!entrar')]);
+  const d = await core.gw.draw();
+  assert.equal(d.gw.confirm, null);
+  await core.gw.reset();
+  await core.gw.open({ title: 'B', keyword: '!entrar', confirm: true, confirmSecs: 10, style: 'instant' });
+  await core.publish([chat('1', 'Ana', '!entrar')]);
+  await core.gw.draw();
+  t += 15_000;
+  await core.alarm();
+  assert.ok(replies.some((r) => /Não sobrou ninguém/.test(r)));
+  assert.equal(core.gw.gw.confirm.state, 'none');
+});

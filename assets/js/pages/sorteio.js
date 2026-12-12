@@ -31,6 +31,8 @@ const GW_DEPS = {
   subWeight: (o) => o.platforms !== 'youtube',
   memberWeight: (o) => o.platforms !== 'twitch',
   winnerMsg: (o) => o.announce,
+  confirmWord: (o) => o.confirm, // 0.10.4
+  confirmSecs: (o) => o.confirm,
 };
 
 function loadOpts() {
@@ -87,6 +89,7 @@ export async function initGiveawayPage(root) {
         <div class="panel">
           <h2>${esc(t('gw.control'))}</h2>
           <p data-status></p>
+          <p data-confirm hidden aria-live="polite"></p>
           <p class="auth-small" data-seed></p>
           <div class="lv-row" data-buttons></div>
           <h3>${esc(t('gw.bots'))}</h3>
@@ -141,13 +144,16 @@ export async function initGiveawayPage(root) {
         <optgroup label="${esc(t('gw.pickAnim'))}">${REVEAL_STYLES.map((s) => opt(`classic:${s}`, t(`gw.f.style.${s}`))).join('')}</optgroup>
         <optgroup label="${esc(t('gw.pickGame'))}">${GAME_MODES.map((m) => opt(m, t(`gw.mode.${m}`))).join('')}</optgroup>
       </select></label>
-      ${formHtml('gw.f', GIVEAWAY_SPEC, opts, rest)}`;
+      ${formHtml('gw.f', GIVEAWAY_SPEC, opts, rest)}
+      <p class="auth-small" data-confirm-hint ${opts.confirm ? '' : 'hidden'}>${esc(t('gw.confirmHint'))}</p>`;
   }
 
   function modeHint() {
     $('[data-mode-hint]').textContent = t(`gw.modeHint.${opts.mode}`);
     setTip($('[data-new-panel] > h2'), 'mode', t(`gw.modeHint.${opts.mode}`)); // 0.10.1: no "?" do título
     applyDeps($('[data-form]'), GW_DEPS, opts);
+    const ch = $('[data-confirm-hint]');
+    if (ch) ch.hidden = !opts.confirm; // 0.10.4
   }
   modeHint();
 
@@ -228,6 +234,7 @@ export async function initGiveawayPage(root) {
       if (g.test) text += ` ${t('gw.st.test')}`;
     } else if (running) text = t('gw.st.testGame');
     $('[data-status]').textContent = text;
+    renderConfirm();
     $('[data-seed]').textContent = g ? (g.seed ? t('gw.seedOpen', { h: g.seedHash.slice(0, 16), s: g.seed }) : t('gw.seedHash', { h: g.seedHash.slice(0, 16) })) : '';
     if (g && g.warn) show(t(`gw.warn.${g.warn}`));
     const btn = (act, key, cls = '') => `<button type="button" class="gb-btn small ${cls}" data-act="${act}">${esc(t(key))}</button>`;
@@ -236,6 +243,7 @@ export async function initGiveawayPage(root) {
     if (g && ['open', 'closed'].includes(g.status)) b.push(btn('draw', g.mode === 'classic' ? 'gw.draw' : 'gw.start', 'primary'));
     if (g && g.status === 'done') b.push(btn('draw', g.mode === 'classic' ? 'gw.redraw' : 'gw.restart', 'primary'));
     if (running && game.chatCommands) b.push(btn('test-input', 'gw.testInput'));
+    if (g && g.test && g.confirm && g.confirm.state === 'wait') b.push(btn('confirm-test', 'gw.confirmTest')); // 0.10.4
     if ((g && ACTIVE.includes(g.status)) || running) b.push(btn('cancel', 'gw.cancel', 'danger'));
     if (g && ['done', 'cancelled'].includes(g.status)) b.push(btn('reset', 'gw.reset'));
     $('[data-buttons]').innerHTML = b.join('');
@@ -244,6 +252,26 @@ export async function initGiveawayPage(root) {
     $('[data-act="open"]').disabled = Boolean(busy) || Boolean(running);
     box.querySelectorAll('[data-bots]').forEach((x) => { x.disabled = !g || g.status !== 'open'; });
   }
+
+  // 0.10.4: confirmação de presença (contagem a partir do que o servidor mandou, sem depender do relógio do PC)
+  function renderConfirm() {
+    const el = $('[data-confirm]');
+    const g = state.gw;
+    const c = g && g.confirm;
+    if (!c) { el.hidden = true; return; }
+    el.hidden = false;
+    const past = Date.now() - (state.recvAt || Date.now());
+    const secs = Math.max(0, Math.min(c.secs, Math.ceil((c.left - past) / 1000)));
+    let text = '';
+    if (c.state === 'wait') text = t('gw.cf.wait', { n: c.n, w: c.word, s: secs });
+    else if (c.state === 'ok') text = t('gw.cf.ok', { n: c.n });
+    else text = t('gw.cf.none');
+    if (g.noShows) text += ` ${t('gw.cf.noShows', { x: g.noShows })}`;
+    el.textContent = text;
+    el.className = `notice ${c.state === 'ok' ? 'ok' : ''} gw-confirm`;
+  }
+  const confirmTimer = setInterval(() => { if (state.gw && state.gw.confirm && state.gw.confirm.state === 'wait') renderConfirm(); }, 500);
+  onLeavePage(() => clearInterval(confirmTimer));
 
   function renderList() {
     const g = state.gw;
@@ -278,6 +306,7 @@ export async function initGiveawayPage(root) {
     const r = await api('/api/giveaway');
     if (!r.ok) { show(errorText(r.data.error || 'offline')); return; }
     state = r.data;
+    state.recvAt = Date.now();
     render();
   }
 

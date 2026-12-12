@@ -234,9 +234,10 @@ export async function initAlertsPage(root) {
         <fieldset class="al-group">
           <legend>${esc(t(`al.group.${g}`))}</legend>
           ${formHtml('al.f', ALERT_SPEC, cfg, keys)}
-          ${g === 'text' ? `<p class="auth-small">${esc(t('al.vars'))}</p>` : ''}
+          ${g === 'text' ? `<p class="auth-small">${esc(t('al.vars'))}</p>
+            <p class="auth-small">${esc(t('al.ttsTextHint'))}</p>
+            <button type="button" class="gb-btn small" data-phrase-test>${esc(t('al.ttsPhraseTest'))}</button>` : ''}
           ${g === 'media' ? `<p class="auth-small">${esc(t('al.mediaHint'))}</p>` : ''}
-          ${g === 'voice' ? `<p class="auth-small">${esc(t('al.ttsTextHint'))}</p>` : ''}
         </fieldset>`).join('')}`;
     const hint = VALUE_HINT[type];
     $('[data-var-hint]').textContent = hint ? t(`al.varHint.${hint}`) : t('al.varNone');
@@ -347,7 +348,24 @@ export async function initAlertsPage(root) {
       return;
     }
     if (ttsPlaying) ttsPlaying.stop();
-    const h = speakText(t('al.ttsSample'), voice, g.ttsVolume / 100);
+    const h = speakText(t('al.ttsSample'), voice, g.ttsVolume / 100, g.ttsRate, g.ttsEffect);
+    ttsPlaying = h;
+    await h.done;
+    if (h.failed && ttsPlaying === h) show(t('al.ttsFail'));
+  });
+  // 0.10.4: ouvir a frase falada do alerta, na voz e velocidade dela (variáveis com valores de exemplo)
+  $('[data-type-form]').addEventListener('click', async (ev) => {
+    if (!ev.target.closest('[data-phrase-test]')) return;
+    const g = alerts.global;
+    const cfg = cur()[type];
+    const sample = { nome: 'Ana_Plays', name: 'Ana_Plays' };
+    const text = String(cfg.ttsText || '').replace(/\{(\w+)\}/g, (m, k) => sample[k] || '5').trim();
+    if (!text) { show(t('al.ttsPhraseEmpty')); return; }
+    const own = cfg.ttsVoice && cfg.ttsVoice !== 'default' ? cfg.ttsVoice : '';
+    const voice = own || (g.ttsVoice && g.ttsVoice !== 'auto' ? g.ttsVoice : `sys:${g.ttsLang}`);
+    if (ttsPlaying) ttsPlaying.stop();
+    const fx = cfg.ttsEffect && cfg.ttsEffect !== 'default' ? cfg.ttsEffect : g.ttsEffect; // 0.10.4
+    const h = speakText(text, voice, g.ttsVolume / 100, cfg.ttsRate, fx);
     ttsPlaying = h;
     await h.done;
     if (h.failed && ttsPlaying === h) show(t('al.ttsFail'));

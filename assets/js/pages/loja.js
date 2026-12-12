@@ -17,13 +17,15 @@ const ITEM_KEYS = {
   main: ['enabled', 'name', 'description', 'image', 'cost'],
   limits: ['stock', 'perUser', 'cooldown', 'userCooldown'],
   // 0.10.0: comando de compra direto, voz do TTS e o minigame
-  what: ['action', 'command', 'sound', 'voice', 'game', 'gameKeyword', 'gameMinutes', 'text', 'approval', 'needText'],
+  what: ['action', 'command', 'sound', 'voice', 'rate', 'effect', 'game', 'gameKeyword', 'gameMinutes', 'text', 'approval', 'needText'],
 };
 // 0.10.0: campos que só valem para algumas ações
 const ITEM_DEPS = {
   sound: (o) => o.action === 'alert' || o.action === 'sound',
   text: (o) => o.action === 'alert' || o.action === 'message',
   voice: (o) => o.action === 'tts',
+  rate: (o) => o.action === 'tts', // 0.10.4
+  effect: (o) => o.action === 'tts',
   game: (o) => o.action === 'game',
   gameKeyword: (o) => o.action === 'game',
   gameMinutes: (o) => o.action === 'game',

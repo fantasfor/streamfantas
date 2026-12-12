@@ -142,7 +142,7 @@ export class CanalCore {
   async publicConfig() {
     const c = await this.getConfig();
     // 0.10.0: voz, volume e tamanho do TTS vão para o OBS (nada de preço/comando)
-    return { alerts: c.alerts, points: { name: c.points.name }, tts: { voice: c.tts.voice, volume: c.tts.volume, maxChars: c.tts.maxChars, showText: c.tts.showText } };
+    return { alerts: c.alerts, points: { name: c.points.name }, tts: { voice: c.tts.voice, volume: c.tts.volume, maxChars: c.tts.maxChars, showText: c.tts.showText, rate: c.tts.rate, effect: c.tts.effect } }; // 0.10.4: velocidade e efeito
   }
 
   async setConfig(raw) {
@@ -193,6 +193,7 @@ export class CanalCore {
         if (k === 'tick') await this.tick();
         if (k === 'gwClose') await this.gw.close();
         if (k === 'gwAnnounce') await this.gw.sendAnnounce();
+        if (k === 'gwConfirm') await this.gw.onConfirmAlarm(); // 0.10.4: confirmação de presença
         if (k === 'game') await this.gw.onGameAlarm();
         if (k === 'timers') await this.commands.runTimers();
         if (k === 'viewers') await this.stats.pollViewers();
@@ -821,6 +822,7 @@ export class CanalCore {
       case '/gw/remove': return json(await this.gw.remove(String(body.k || '')));
       case '/gw/test-game': return json(await this.gw.testGame(String(body.mode || ''), body.bots, String(body.bonus || 'normal'), String(body.win || 'survivor'), Number(body.time) || 0));
       case '/gw/test-input': return json(await this.gw.testInput());
+      case '/gw/confirm-test': return json(await this.gw.confirmTest()); // 0.10.4
       // ---- 0.7.0: aba Comandos (testar sem mandar no chat)
       case '/cmd/test': return json(await this.testCommand(body));
       // ---- 0.8.0: simulador, labels, enquete e loja

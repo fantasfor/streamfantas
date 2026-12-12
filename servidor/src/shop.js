@@ -69,6 +69,8 @@ export class Shop {
       return {
         id: `tts-${r.id}`, at: this.core.now(), platform, kind: 'tts', user, item: item.name, text: r.text || '',
         voice: item.voice && item.voice !== 'default' ? item.voice : ((tts && tts.voice) || ''), ...(r.sim ? { sim: true } : {}),
+        rate: Number(item.rate) || 100, // 0.10.4: velocidade da fala do item
+        effect: item.effect && item.effect !== 'default' ? item.effect : ((tts && tts.effect) || 'none'), // 0.10.4
       };
     }
     return {

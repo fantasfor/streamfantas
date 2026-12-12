@@ -108,7 +108,7 @@ test('TTS pelo chat: cobra pontos, escolhe a voz, tira links, respeita as espera
   assert.equal(ev.length, 1, 'nada mais foi falado');
   // o OBS recebe só voz/volume/tamanho (sem preço)
   const pub = await core.publicConfig();
-  assert.deepEqual(Object.keys(pub.tts).sort(), ['maxChars', 'showText', 'voice', 'volume']);
+  assert.deepEqual(Object.keys(pub.tts).sort(), ['effect', 'maxChars', 'rate', 'showText', 'voice', 'volume']);
   // desligado: !tts é só uma mensagem
   await core.setConfig({ points: { perMessage: 0 }, tts: { enabled: false } });
   box.t += 120_000;
@@ -125,7 +125,7 @@ test('loja: comando de compra direto, item de TTS e minigame que começa sozinho
       perMessage: 0,
       cmdLoja: false, // o comando do item vale mesmo com !loja/!resgatar desligados
       store: [
-        { id: 'item-t', name: 'Fala', cost: 20, action: 'tts', command: '!falar', voice: 'default', cooldown: 0 },
+        { id: 'item-t', name: 'Fala', cost: 20, action: 'tts', command: '!falar', voice: 'default', rate: 70, effect: 'eco', cooldown: 0 },
         { id: 'item-g', name: 'Arena', cost: 100, action: 'game', command: '!arena', game: 'arena', gameKeyword: '!entrar', gameMinutes: 1, cooldown: 0 },
       ],
     },
@@ -141,6 +141,8 @@ test('loja: comando de compra direto, item de TTS e minigame que começa sozinho
   assert.equal(tts.length, 1);
   assert.equal(tts[0].text, 'boa noite');
   assert.equal(tts[0].voice, 'g:en-US');
+  assert.equal(tts[0].rate, 70, '0.10.4: a velocidade do item vai junto para o OBS');
+  assert.equal(tts[0].effect, 'eco', '0.10.4: o efeito do item também');
   assert.equal(core.points.get('tw:1').pts, 480);
   // minigame: quem compra entra; ninguém mais entra -> cancela e devolve
   await core.publish([chat('2', 'Beto', '!arena')]);
@@ -235,4 +237,39 @@ test('0.10.2: cada alerta tem a frase falada (ttsText), limpa e com padrão vazi
   assert.equal(a.types.sub.ttsText, '');
   const long = sanitizePart('alerts', { types: { raid: { ttsText: 'x'.repeat(500) } } });
   assert.equal(long.types.raid.ttsText.length, 200);
+});
+test('0.10.4: velocidade da fala (50 a 200%) nos alertas, na aba TTS e nos itens da loja; voz da frase por alerta', () => {
+  const a = sanitizePart('alerts', { global: { ttsRate: 999 }, types: { follow: { ttsVoice: 'g:en-US', ttsRate: 10 }, sub: { ttsVoice: 'hacker' } } });
+  assert.equal(a.global.ttsRate, 200);
+  assert.equal(a.types.follow.ttsVoice, 'g:en-US');
+  assert.equal(a.types.follow.ttsRate, 50);
+  assert.equal(a.types.sub.ttsVoice, 'default');
+  assert.equal(a.types.sub.ttsRate, 100);
+  assert.equal(sanitizePart('tts', { rate: 150 }).rate, 150);
+  assert.equal(sanitizePart('tts', {}).rate, 100);
+});
+test('0.10.4: !tts com efeito (monstro, robô...) sozinho ou junto com a voz, em qualquer ordem', async () => {
+  const { core, box } = setup();
+  await core.rememberUid('u1');
+  await core.setConfig({ points: { perMessage: 0 }, tts: { enabled: true, cost: 0, cooldown: 0, userCooldown: 0, voice: 'g:pt-BR', effect: 'eco' } });
+  await withViewers(core, [['1', 'Ana', 0]]);
+  const dash = (await core.connect({ role: 'dash' })).webSocket;
+  const said = () => dash.messages('event').map((m) => m.e).filter((e) => e.kind === 'tts').at(-1);
+  await core.publish([chat('1', 'Ana', '!tts monstro oi gente')]);
+  assert.deepEqual([said().text, said().voice, said().effect], ['oi gente', 'g:pt-BR', 'monstro']);
+  box.t += 1000;
+  await core.publish([chat('1', 'Ana', '!tts us Robô hello')]);
+  assert.deepEqual([said().text, said().voice, said().effect], ['hello', 'g:en-US', 'robo']);
+  box.t += 1000;
+  await core.publish([chat('1', 'Ana', '!tts rádio uk hi')]);
+  assert.deepEqual([said().text, said().voice, said().effect], ['hi', 'g:en-GB', 'radio']);
+  box.t += 1000;
+  await core.publish([chat('1', 'Ana', '!tts monstro')]);
+  assert.deepEqual([said().text, said().effect], ['monstro', 'eco'], 'só a palavra: vira o texto, com o efeito padrão');
+  box.t += 1000;
+  await core.setConfig({ tts: { enabled: true, cost: 0, cooldown: 0, userCooldown: 0, viewerEffect: false, effect: 'none' } });
+  await core.publish([chat('1', 'Ana', '!tts alien oi')]);
+  assert.deepEqual([said().text, said().effect], ['alien oi', 'none'], 'com a opção desligada, a palavra fica no texto');
+  assert.equal(sanitizePart('tts', { effect: 'xx' }).effect, 'none');
+  assert.equal(sanitizePart('alerts', { types: { follow: { ttsEffect: 'caverna' } } }).types.follow.ttsEffect, 'caverna');
 });

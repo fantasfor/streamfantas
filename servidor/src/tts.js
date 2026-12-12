@@ -8,6 +8,7 @@
 import { randomToken } from './crypto.js';
 import { viewerKey, messageText } from './points.js';
 import { voiceFromWord } from '../../assets/js/tts.js';
+import { effectFromWord } from '../../assets/js/voice-fx.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('pt-BR');
 const LINK_RE = /(https?:\/\/|www\.)\S+/gi;
@@ -34,10 +35,17 @@ export class TtsCmd {
       return { reply: `@${name} o TTS é só para subs e membros.` };
     }
     let voice = t.voice;
+    let effect = t.effect || 'none';
     let words = rest;
-    if (t.viewerVoice && rest.length > 1) {
-      const v = voiceFromWord(rest[0]);
-      if (v) { voice = v; words = rest.slice(1); }
+    // "!tts us texto", "!tts monstro texto", "!tts us monstro texto" ou "!tts monstro us texto" (0.10.4: efeitos).
+    // As palavras de efeito são diferentes das de voz, então a ordem não importa.
+    let gotVoice = false;
+    let gotFx = false;
+    for (let i = 0; i < 2 && words.length > 1; i += 1) {
+      const v = !gotVoice && t.viewerVoice ? voiceFromWord(words[0]) : '';
+      const fx = !v && !gotFx && t.viewerEffect !== false ? effectFromWord(words[0]) : '';
+      if (v) { voice = v; gotVoice = true; } else if (fx) { effect = fx; gotFx = true; } else break;
+      words = words.slice(1);
     }
     const say = words.join(' ').replace(LINK_RE, '').replace(/\s+/g, ' ').trim().slice(0, t.maxChars);
     if (!say) return { reply: `@${name} escreva o texto: ${t.command} sua mensagem` };
@@ -65,7 +73,7 @@ export class TtsCmd {
     return {
       reply: t.cost > 0 ? `@${name} TTS enviado (-${fmt(t.cost)} ${unit}).` : '',
       event: {
-        id: `tts-${randomToken(8)}`, at: now, platform: e.platform, kind: 'tts', user: e.user, text: say, voice,
+        id: `tts-${randomToken(8)}`, at: now, platform: e.platform, kind: 'tts', user: e.user, text: say, voice, effect,
         ...(e.sim ? { sim: true } : {}),
       },
     };

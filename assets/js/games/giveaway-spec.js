@@ -35,6 +35,10 @@ export const GIVEAWAY_SPEC = {
   chatCommands: bool(true),
   announce: bool(true),
   winnerMsg: { type: 'text', max: 200, def: 'Parabéns, {nome}! Você ganhou: {premio}' },
+  // 0.10.4: confirmação de presença. Quem ganha digita a palavra no chat dentro do tempo; se não, sorteia outro.
+  confirm: bool(false),
+  confirmWord: { type: 'text', max: 24, def: '!presente' },
+  confirmSecs: num(60, 10, 600, 5),
 };
 
 /**
@@ -59,6 +63,7 @@ export function cleanKeyword(v) {
 export function cleanGiveaway(raw) {
   const o = cleanBySpec(GIVEAWAY_SPEC, raw);
   o.keyword = cleanKeyword(o.keyword);
+  o.confirmWord = String(o.confirmWord || '').trim().toLowerCase().split(/\s+/)[0].slice(0, 24) || '!presente';
   o.title = o.title.trim() || 'Sorteio';
   return o;
 }

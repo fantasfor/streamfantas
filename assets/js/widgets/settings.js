@@ -6,6 +6,7 @@ import { cleanProp } from './schema.js';
 import { cleanGiveaway } from '../games/giveaway-spec.js';
 import { cleanCommands } from '../commands-spec.js';
 import { TTS_VOICE_IDS, DEFAULT_VOICE, LEGACY_VOICES } from '../tts.js';
+import { TTS_EFFECTS } from '../voice-fx.js'; // 0.10.4
 
 export const ALERT_TYPES = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 // de onde vem cada alerta (para o painel mostrar o ícone certo)
@@ -66,14 +67,18 @@ export const ALERT_SPEC = {
   tts: bool(false),
   // 0.10.2: frase falada no alerta, com as mesmas variáveis do texto (ex.: "{nome} começou a seguir"). Vazia = não fala.
   ttsText: { type: 'text', max: 200, def: '' },
+  // 0.10.4: voz e velocidade da frase ('default' = a voz de "Geral e leitura em voz")
+  ttsVoice: { type: 'select', options: ['default', ...TTS_VOICE_IDS], def: 'default', voices: true, aliases: LEGACY_VOICES },
+  ttsRate: num(100, 50, 200, 5),
+  ttsEffect: { type: 'select', options: ['default', ...TTS_EFFECTS], def: 'default' }, // 0.10.4: efeito na voz da frase
 };
 
 // Fase 6: o formulário de cada alerta separado em grupos
 export const ALERT_GROUPS = {
   media: ['image', 'imageSize', 'sound', 'volume'],
-  text: ['text', 'showMessage', 'font', 'fontSize', 'textColor', 'accentColor', 'textShadow'],
+  // 0.10.4: a frase falada (com voz e velocidade) fica logo abaixo do texto; sem grupo "Voz" separado
+  text: ['text', 'ttsText', 'ttsVoice', 'ttsRate', 'ttsEffect', 'showMessage', 'tts', 'font', 'fontSize', 'textColor', 'accentColor', 'textShadow'],
   anim: ['animIn', 'animOut', 'duration'],
-  voice: ['ttsText', 'tts'],
 };
 
 // variação por valor: vale a partir de "min" (bits, valor do Super Chat, quantidade de presentes, viewers da raid, meses)
@@ -95,6 +100,8 @@ export const ALERTS_GLOBAL_SPEC = {
   ttsMinValue: num(0, 0, 100000000),
   // 0.10.0: voz escolhida ('auto' = voz do computador no idioma acima, como antes)
   ttsVoice: { type: 'select', options: ['auto', ...TTS_VOICE_IDS], def: 'auto', voices: true, aliases: LEGACY_VOICES },
+  ttsRate: num(100, 50, 200, 5), // 0.10.4: velocidade da leitura em %
+  ttsEffect: { type: 'select', options: TTS_EFFECTS, def: 'none' }, // 0.10.4: efeito engraçado na voz
 };
 
 // 0.10.0: aba TTS. TTS pago com pontos pelo chat (!tts texto) e a voz padrão de tudo que fala.
@@ -104,8 +111,11 @@ export const TTS_SPEC = {
   cost: num(100, 0, 1000000000),
   voice: { type: 'select', options: TTS_VOICE_IDS, def: DEFAULT_VOICE, voices: true, aliases: LEGACY_VOICES },
   viewerVoice: bool(true),          // quem manda pode escolher a voz: !tts brian hello
+  viewerEffect: bool(true),         // 0.10.4: quem manda pode escolher o efeito: !tts monstro oi
   who: { type: 'select', options: ['all', 'sub'], def: 'all' },
   volume: num(80, 0, 100, 5),
+  rate: num(100, 50, 200, 5),       // 0.10.4: velocidade da fala em %
+  effect: { type: 'select', options: TTS_EFFECTS, def: 'none' }, // 0.10.4: efeito padrão
   maxChars: num(200, 20, 300),
   cooldown: num(10, 0, 3600),       // segundos entre dois TTS (de qualquer pessoa)
   userCooldown: num(60, 0, 86400),  // segundos entre dois TTS da mesma pessoa
@@ -172,7 +182,9 @@ export const STORE_ITEM_SPEC = {
   // 0.10.0: comando de compra direto (ex.: !arena) e opções das ações novas
   command: { type: 'text', max: 24, def: '' },
   voice: { type: 'select', options: ['default', ...TTS_VOICE_IDS], def: 'default', voices: true, aliases: LEGACY_VOICES },
-  game: { type: 'select', options: ['arena', 'shooter', 'race'], def: 'arena' },
+  rate: num(100, 50, 200, 5),       // 0.10.4: velocidade da fala do item TTS em %
+  effect: { type: 'select', options: ['default', ...TTS_EFFECTS], def: 'default' }, // 0.10.4
+  game:{ type: 'select', options: ['arena', 'shooter', 'race'], def: 'arena' },
   gameKeyword: { type: 'text', max: 24, def: '!entrar' },
   gameMinutes: num(1, 1, 10),
 };

@@ -212,3 +212,12 @@ video.ow-alert-img { display: block; }
 .ow-chat { position: absolute; }
 .ow-chat-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .ow-chat > .ow-chat-list { position: relative; z-index: 1; }
+
+/* 0.10.4: confirmação de presença embaixo do cartão do sorteio */
+.ow-gw { flex-direction: column; gap: .4em; }
+.ow-gw-confirm { box-sizing: border-box; width: 100%; padding: .45em .9em; border: 3px solid; border-radius: 14px; text-align: center;
+  font-weight: 700; font-size: .8em; text-shadow: 0 2px 4px rgba(0,0,0,.6); }
+.ow-gw-confirm[hidden] { display: none; }
+.ow-gw-confirm.ow-gw-urgent { animation: ow-gw-pulse 1s ease-in-out infinite; }
+.ow-gw-confirm.ow-gw-ok { border-color: #3ddc84 !important; }
+@keyframes ow-gw-pulse { 50% { transform: scale(1.04); } }

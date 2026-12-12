@@ -47,6 +47,7 @@ import { makeViewersStore } from './viewers-store.js';
 import { sanitizeSettings, sanitizePart, SETTINGS_PARTS, ALERT_TYPES } from '../../assets/js/widgets/settings.js';
 import { MEDIA_LIMITS, MEDIA_TYPES } from './media.js';
 import { TTS_VOICE_ALL, resolveVoice } from '../../assets/js/tts.js';
+import { TTS_EFFECTS } from '../../assets/js/voice-fx.js';
 
 const WS_TICKET_SECONDS = 60;
 export const TWITCH_READ_SCOPES = ['user:read:chat', 'user:bot', 'channel:bot'];
@@ -400,6 +401,9 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
           // 0.10.0: TTS de teste (página TTS): o OBS fala o texto na voz escolhida
           const text = String(body.text || '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 300) || 'Teste de voz do StreamFantas';
           e = { ...testEvent('chat', body.platform, now()), kind: 'tts', text, voice: TTS_VOICE_ALL.includes(body.voice) ? resolveVoice(body.voice).id : '' };
+          const rate = Math.round(Number(body.rate)); // 0.10.4: velocidade escolhida na página
+          if (rate >= 50 && rate <= 200) e.rate = rate;
+          if (TTS_EFFECTS.includes(body.effect)) e.effect = body.effect; // 0.10.4: efeito escolhido na página
           delete e.parts;
         } else {
           const type = TEST_TYPES.includes(body.type) ? body.type : 'chat';
@@ -477,7 +481,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       'POST /api/giveaway/action': async (uid) => {
         const body = await readBody(request);
         const action = String(body.action || '');
-        const allowed = ['open', 'close', 'draw', 'cancel', 'reset', 'bots', 'remove', 'test-game', 'test-input'];
+        const allowed = ['open', 'close', 'draw', 'cancel', 'reset', 'bots', 'remove', 'test-game', 'test-input', 'confirm-test'];
         if (!allowed.includes(action)) throw new AppError('bad_action', 400);
         const r = await callCanal(uid, `/gw/${action}`, {
           opts: body.opts && typeof body.opts === 'object' ? body.opts : {},

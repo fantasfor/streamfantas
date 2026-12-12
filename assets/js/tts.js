@@ -6,6 +6,9 @@
 //    ("No API key was found"), então esses nomes viraram apelidos da voz do mesmo idioma (configs antigas e
 //    "!tts brian ..." continuam valendo). Não aparecem mais na lista.
 import { API_BASE } from './config.js';
+import { TTS_EFFECTS, FX_SPEED, FX_SYS_PITCH, attachEffect } from './voice-fx.js';
+
+export { TTS_EFFECTS, effectFromWord } from './voice-fx.js';
 
 export const TTS_VOICES = [
   { id: 'g:pt-BR', name: 'Português (Brasil)', en: 'Portuguese (Brazil)', lang: 'pt-BR', word: 'br' },
@@ -92,12 +95,20 @@ export function onlineVoiceUrl(id, text) {
  * Fala um texto. -> { ms (tempo estimado), stop(), done (promessa que termina quando a fala acaba) }
  * volume 0..1. Sem som disponível, devolve ms 0.
  */
-export function speakText(text, voiceId, volume = 0.8) {
+export const TTS_RATE = { def: 100, min: 50, max: 200 }; // 0.10.4: velocidade da fala em % (100 = normal)
+/** Velocidade em % -> multiplicador (0,5 a 2). */
+export const rateOf = (pct) => Math.max(TTS_RATE.min, Math.min(TTS_RATE.max, Number(pct) || TTS_RATE.def)) / 100;
+
+export function speakText(text, voiceId, volume = 0.8, ratePct = TTS_RATE.def, effect = 'none') {
   const v = resolveVoice(voiceId || DEFAULT_VOICE);
   const clean = String(text || '').trim();
   const nothing = { ms: 0, stop() {}, done: Promise.resolve() };
   if (!clean) return nothing;
-  const est = Math.min(60_000, 1500 + clean.length * 75);
+  const fx = TTS_EFFECTS.includes(effect) ? effect : 'none';
+  const online = v.id.startsWith('g:');
+  // 0.10.4: efeitos de tom aceleram/desaceleram o áudio online (sem segurar o tom)
+  const rate = rateOf(ratePct) * (online ? (FX_SPEED[fx] || 1) : 1);
+  const est = Math.min(60_000, 1500 + (clean.length * 75) / rate);
   const vol = Math.max(0, Math.min(1, Number(volume) || 0));
   try {
     if (v.id.startsWith('g:')) {
@@ -105,8 +116,15 @@ export function speakText(text, voiceId, volume = 0.8) {
       const parts = splitForVoice(clean).map((p) => {
         const a = new Audio();
         a.preload = 'auto';
+        // 0.10.4: efeito com Web Audio (precisa pedir o áudio com CORS antes de definir o src)
+        if (fx !== 'none') a.crossOrigin = 'anonymous';
         a.src = onlineVoiceUrl(v.id, p);
         a.volume = vol;
+        if (fx !== 'none') attachEffect(a, fx, vol);
+        // 0.10.4: velocidade sem mudar o tom da voz (os efeitos de tom mudam de propósito)
+        a.preservesPitch = !FX_SPEED[fx];
+        a.playbackRate = rate;
+        a.defaultPlaybackRate = rate;
         return a;
       });
       let stopped = false;
@@ -139,6 +157,8 @@ export function speakText(text, voiceId, volume = 0.8) {
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = v.lang;
     u.volume = vol;
+    u.rate = rate; // 0.10.4
+    if (FX_SYS_PITCH[fx]) u.pitch = FX_SYS_PITCH[fx]; // voz do computador: o efeito só muda o tom
     const voice = speechSynthesis.getVoices().find((x) => x.lang === v.lang)
       || speechSynthesis.getVoices().find((x) => x.lang.slice(0, 2) === v.lang.slice(0, 2));
     if (voice) u.voice = voice;
