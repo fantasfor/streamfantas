@@ -7,6 +7,7 @@ import { SOON } from './sections.js';
 import { SECTION } from './icons.js';
 import { setupTips } from './tips.js';
 import { runPageCleanup } from './page-life.js';
+import { withVersion } from './site-version.js';
 
 const lazy = (file, fn) => (root, params, page) => import(`./pages/${file}.js`).then((m) => m[fn](root, params, page));
 const PAGE_INIT = {
@@ -36,7 +37,8 @@ const MOVED = { minigames: '#sorteio?aba=jogos' };
 const initSoonPage = lazy('em-breve', 'initSoonPage');
 
 async function fetchHTML(path) {
-  const r = await fetch(path, { cache: 'no-store' });
+  // 0.10.3: com a versão do site no endereço (o menu e as páginas novas chegam junto com a versão nova)
+  const r = await fetch(withVersion(path), { cache: 'no-cache' });
   if (!r.ok) throw new Error(`fetch ${path} ${r.status}`);
   return r.text();
 }

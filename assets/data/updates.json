@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.10.3",
+    "date": "2026-12-12",
+    "pt": {
+      "fixed": [
+        "Depois de uma versão nova, o menu e as páginas às vezes continuavam com o jeito antigo até recarregar. Agora o menu, as páginas e as notas de atualização vêm sempre da versão nova"
+      ]
+    },
+    "en": {
+      "fixed": [
+        "After a new version, the menu and pages sometimes kept the old layout until you reloaded. Now the menu, the pages and the update notes always come from the new version"
+      ]
+    }
+  },  {
     "version": "0.10.2",
     "date": "2026-12-12",
     "pt": {

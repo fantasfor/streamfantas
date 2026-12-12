@@ -2,11 +2,12 @@
 // Mesmo formato das wikis: { version, date, pt: { added: [], changed: [], fixed: [] }, en: {...} }
 import { t, getLang, locale } from './i18n.js';
 import { esc } from './util.js';
+import { withVersion } from './site-version.js';
 
 export async function renderUpdates(list) {
   if (!list) return;
   try {
-    const r = await fetch('assets/data/updates.json', { cache: 'no-store' });
+    const r = await fetch(withVersion('assets/data/updates.json'), { cache: 'no-cache' }); // 0.10.3: com a versão
     // versões ainda sem nenhuma novidade (a próxima, recém-aberta) não aparecem
     const updates = (await r.json()).filter((u) => {
       const n = u.pt || u.en || {};
