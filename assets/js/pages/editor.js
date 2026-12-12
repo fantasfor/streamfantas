@@ -91,7 +91,7 @@ export async function initEditorPage(root, params) {
   box.innerHTML = `
     <div class="ed-top">
       <div class="ed-top-title">
-        <h1>${esc(t('ed.title'))}</h1>
+        <h1>${esc(t('ed.title'))}<span class="tip"><button type="button" class="tip-btn" aria-label="${esc(t('tip.open', { t: t('ed.title') }))}" aria-expanded="false" aria-controls="tip-ed-keys">?</button><span class="tip-pop" id="tip-ed-keys" role="note" hidden><p>${esc(t('ed.keys2'))}</p></span></span></h1>
         <span class="rt-pill" data-rt>${esc(t('rt.connecting'))}</span>
         <span class="ed-save" data-save-state aria-live="polite"></span>
       </div>
@@ -204,6 +204,13 @@ export async function initEditorPage(root, params) {
     if (text && kind === 'ok') noticeTimer = setTimeout(() => { noticeBox.innerHTML = ''; }, 4000);
   };
   const work = $('[data-main]');
+  // 0.10.0: a área do editor ocupa o resto da tela (sem rolar a página), mesmo se a barra de cima quebrar linha
+  const topBar = box.querySelector('.ed-top');
+  const fitHeight = () => { box.style.setProperty('--ed-top', `${Math.round(topBar.getBoundingClientRect().bottom + window.scrollY + 26)}px`); };
+  const topRo = new ResizeObserver(fitHeight);
+  topRo.observe(topBar);
+  window.addEventListener('resize', fitHeight);
+  onLeavePage(() => { topRo.disconnect(); window.removeEventListener('resize', fitHeight); });
   const wrap = $('[data-wrap]');
   const board = $('[data-board]');
   const stage = $('[data-stage]');

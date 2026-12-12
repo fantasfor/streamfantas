@@ -1,6 +1,7 @@
 // Partes comuns das páginas da Fase 3 (Alertas, Metas, Pontos, Moderação):
 // login, configurações do canal (ler e salvar com atraso), formulário gerado pelo esquema e o WebSocket do painel.
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
+import { TTS_VOICE_IDS, voiceLabel } from '../tts.js';
 import { loadMe, api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { connectRealtime } from '../realtime.js';
@@ -26,6 +27,75 @@ export function headHtml(titleKey, leadKey) {
       <p>${esc(t(leadKey))}</p>
     </div>
     <div class="lv-notice" aria-live="polite"></div>`;
+}
+
+/**
+ * 0.10.0: abas internas de uma página, como links (cada uma tem endereço próprio, o voltar do navegador funciona).
+ * tabs: [{ href, key, icon? }]; current: href da aba aberta.
+ */
+export function pageTabsHtml(labelKey, tabs, current) {
+  return `<nav class="page-tabs" aria-label="${esc(t(labelKey))}">${tabs.map((x) => `
+    <a class="page-tab" href="${esc(x.href)}"${x.href === current ? ' aria-current="page"' : ''}>${x.icon || ''}<span>${esc(t(x.key))}</span></a>`).join('')}</nav>`;
+}
+
+/**
+ * 0.10.0: abas dentro da página (sem trocar o endereço). tabs: [{ id, label }]; o conteúdo de cada uma fica em
+ * [data-tabpanel="id"]. Teclado: setas esquerda/direita, Home e End (padrão WAI-ARIA). A aba aberta é lembrada.
+ */
+export function inPageTabsHtml(labelKey, tabs, prefix) {
+  return `<div class="page-tabs" role="tablist" aria-label="${esc(t(labelKey))}">${tabs.map((x, i) => `
+    <button type="button" class="page-tab" role="tab" id="${prefix}-tab-${x.id}" aria-controls="${prefix}-panel-${x.id}"
+      aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${x.id}">${esc(x.label)}</button>`).join('')}</div>`;
+}
+export function wireInPageTabs(box, prefix, storeKey) {
+  const list = box.querySelector('[role="tablist"]');
+  const tabs = [...list.querySelectorAll('[role="tab"]')];
+  box.querySelectorAll('[data-tabpanel]').forEach((p) => {
+    p.id = `${prefix}-panel-${p.dataset.tabpanel}`;
+    p.setAttribute('role', 'tabpanel');
+    p.setAttribute('aria-labelledby', `${prefix}-tab-${p.dataset.tabpanel}`);
+  });
+  function select(id, focus) {
+    for (const b of tabs) {
+      const on = b.dataset.tab === id;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    }
+    box.querySelectorAll('[data-tabpanel]').forEach((p) => { p.hidden = p.dataset.tabpanel !== id; });
+    try { localStorage.setItem(storeKey, id); } catch (e) { /* sem armazenamento */ }
+  }
+  list.addEventListener('click', (ev) => { const b = ev.target.closest('[role="tab"]'); if (b) select(b.dataset.tab); });
+  list.addEventListener('keydown', (ev) => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const go = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[ev.key];
+    if (go === undefined) return;
+    ev.preventDefault();
+    select(tabs[(go + tabs.length) % tabs.length].dataset.tab, true);
+  });
+  let saved = '';
+  try { saved = localStorage.getItem(storeKey) || ''; } catch (e) { /* sem armazenamento */ }
+  select(tabs.some((b) => b.dataset.tab === saved) ? saved : tabs[0].dataset.tab);
+  return { select };
+}
+
+/** Abas do Sorteio: o sorteio de verdade e o teste dos minigames. */
+export const GIVEAWAY_TABS = [
+  { href: '#sorteio', key: 'gw.tab.draw' },
+  { href: '#sorteio?aba=jogos', key: 'gw.tab.games' },
+];
+
+/**
+ * Mostra só os campos que valem para as opções escolhidas. deps: { chave: (obj) => boolean }.
+ * Usa o atributo hidden no rótulo do campo (some da tela e do teclado).
+ */
+export function applyDeps(container, deps, obj) {
+  for (const [k, ok] of Object.entries(deps)) {
+    const input = container.querySelector(`[data-k="${k}"]`);
+    const label = input && input.closest('label');
+    if (label) label.hidden = !ok(obj);
+  }
 }
 
 export function noticer(box) {
@@ -99,8 +169,11 @@ export function fieldHtml(prefix, key, spec, value, extra = '') {
       return `<label class="ed-field ed-color"><span>${label}</span><input type="color" id="${id}" ${data} value="${esc(value)}"></label>`;
     case 'number':
       return `<label class="ed-field"><span>${label}</span><input type="number" id="${id}" ${data} value="${esc(value)}" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}"></label>`;
-    case 'select':
-      return `<label class="ed-field"><span>${label}</span><select id="${id}" ${data}>${spec.options.map((o) => `<option value="${esc(o)}" ${o === value ? 'selected' : ''}>${esc(t(`${prefix}.${key}.${o}`))}</option>`).join('')}</select></label>`;
+    case 'select': {
+      // 0.10.0: lista de vozes (nomes vêm de tts.js; só "automática"/"padrão" usam a tradução)
+      const optLabel = (o) => (spec.voices && TTS_VOICE_IDS.includes(o) ? voiceLabel(o, getLang()) : t(`${prefix}.${key}.${o}`));
+      return `<label class="ed-field"><span>${label}</span><select id="${id}" ${data}>${spec.options.map((o) => `<option value="${esc(o)}" ${o === value ? 'selected' : ''}>${esc(optLabel(o))}</option>`).join('')}</select></label>`;
+    }
     case 'font':
       return `<label class="ed-field"><span>${label}</span><select id="${id}" ${data}>${FONTS.map((f) => `<option ${f === value ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>`;
     case 'datetime':

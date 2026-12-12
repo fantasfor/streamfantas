@@ -5,16 +5,18 @@
  * Cloudflare). Não precisa criar bucket R2 nem cadastrar cartão.
  *  - cada arquivo vira pedaços de 120 KB (mchunk:<id>:<nnn>), abaixo do limite de um valor do storage;
  *  - o índice (media:index) guarda nome, tipo, tamanho e data;
- *  - limites: 5 MB por arquivo, 40 MB e 60 arquivos por conta;
+ *  - limites: 5 MB por imagem ou som, 20 MB por vídeo (0.10.0), 100 MB e 60 arquivos por conta;
  *  - o tipo vem dos primeiros bytes do arquivo ("número mágico"), não do nome nem do navegador:
- *    só PNG, JPG, GIF, WEBP, MP3, OGG e WAV. Nada de SVG/HTML (poderiam rodar código).
+ *    só PNG, JPG, GIF, WEBP, MP3, OGG, WAV e (0.10.0) vídeo MP4 e WEBM. Nada de SVG/HTML (poderiam rodar código).
  *
  * Endereço público (para o OBS): /m/<dono cifrado>/<id>.<ext>. O dono vai cifrado pelo cofre (src/crypto.js),
  * então o endereço não mostra o uid e não dá para "chutar" arquivos de outra pessoa.
  */
 export const MEDIA_LIMITS = {
   fileBytes: 5 * 1024 * 1024,
-  totalBytes: 40 * 1024 * 1024,
+  videoBytes: 20 * 1024 * 1024, // 0.10.0: vídeo nos alertas
+  maxBytes: 20 * 1024 * 1024,   // o maior dos dois (conferido antes de ler o envio)
+  totalBytes: 100 * 1024 * 1024,
   files: 60,
   chunk: 120 * 1024,
 };
@@ -27,7 +29,11 @@ export const MEDIA_TYPES = {
   mp3: 'audio/mpeg',
   ogg: 'audio/ogg',
   wav: 'audio/wav',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
 };
+
+export const VIDEO_EXT = ['mp4', 'webm'];
 
 export const MEDIA_ID_RE = /^[a-z0-9]{12}$/;
 
@@ -43,6 +49,9 @@ export function sniffMedia(bytes) {
   if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') return 'webp';
   if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WAVE') return 'wav';
   if (ascii(b, 0, 4) === 'OggS') return 'ogg';
+  // 0.10.0: vídeo. MP4: caixa 'ftyp' no byte 4 (marcas comuns de vídeo); WEBM: cabeçalho EBML + 'webm'
+  if (ascii(b, 4, 4) === 'ftyp' && /^(isom|iso2|iso4|iso5|iso6|mp41|mp42|avc1|dash|M4V |MSNV)$/.test(ascii(b, 8, 4))) return 'mp4';
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 && ascii(b, 0, Math.min(b.length, 64)).includes('webm')) return 'webm';
   if (ascii(b, 0, 3) === 'ID3') return 'mp3';
   if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x06) !== 0) return 'mp3'; // quadro MPEG sem etiqueta ID3
   return '';
@@ -80,9 +89,10 @@ export class Media {
   async put(bytes, name) {
     const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     if (!b.length) return { ok: false, error: 'empty_file' };
-    if (b.length > MEDIA_LIMITS.fileBytes) return { ok: false, error: 'file_too_big' };
+    if (b.length > MEDIA_LIMITS.maxBytes) return { ok: false, error: 'file_too_big' };
     const ext = sniffMedia(b);
     if (!ext) return { ok: false, error: 'file_type' };
+    if (b.length > (VIDEO_EXT.includes(ext) ? MEDIA_LIMITS.videoBytes : MEDIA_LIMITS.fileBytes)) return { ok: false, error: 'file_too_big' };
     const files = await this.index();
     if (files.length >= MEDIA_LIMITS.files) return { ok: false, error: 'media_full' };
     const used = files.reduce((s, f) => s + f.size, 0);
@@ -94,7 +104,11 @@ export class Media {
       chunks[`mchunk:${id}:${String(n).padStart(3, '0')}`] = b.slice(i, i + MEDIA_LIMITS.chunk);
       n += 1;
     }
-    await this.storage.put(chunks); // até 128 chaves por vez: 5 MB / 120 KB = 43
+    // até 128 chaves por vez (um vídeo de 20 MB tem 171 pedaços): grava em lotes
+    const keys = Object.keys(chunks);
+    for (let i = 0; i < keys.length; i += 100) {
+      await this.storage.put(Object.fromEntries(keys.slice(i, i + 100).map((k) => [k, chunks[k]])));
+    }
     const file = { id, ext, type: MEDIA_TYPES[ext], name: cleanFileName(name), size: b.length, at: this.now() };
     files.unshift(file);
     await this.storage.put('media:index', files);

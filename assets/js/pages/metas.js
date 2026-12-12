@@ -1,5 +1,6 @@
 // Página Metas: seguidores, subs, bits, Super Chat, membros ou manual. Barra ao vivo, ajuste manual, zerar
 // e teste da comemoração. O desenho no OBS é o widget "Meta" do editor.
+import { mountObsBar } from './obs-bar.js';
 import { t } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
@@ -18,6 +19,7 @@ export async function initGoalsPage(root) {
   const settings = await loadSettings();
   box.innerHTML = headHtml('gl.title', 'gl.lead');
   const show = noticer(box);
+  mountObsBar(box, { types: ['goal'], template: 'goal', name: t('gl.overlayName'), show }); // 0.10.0: URL do OBS no topo
   if (settings.error) {
     show(errorText(settings.error));
     return;

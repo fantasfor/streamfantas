@@ -64,7 +64,10 @@ test('arquivos: pedaços no storage, limites de tamanho e de quantidade, apagar'
   const back = await m.get(r.file.id);
   assert.equal(back.bytes.length, big.length);
   assert.deepEqual(back.bytes.subarray(0, 8), PNG.subarray(0, 8));
-  assert.equal((await m.put(new Uint8Array(MEDIA_LIMITS.fileBytes + 1), 'x.png')).error, 'file_too_big');
+  const huge = new Uint8Array(MEDIA_LIMITS.fileBytes + 1);
+  huge.set(PNG);
+  assert.equal((await m.put(huge, 'x.png')).error, 'file_too_big');
+  assert.equal((await m.put(new Uint8Array(MEDIA_LIMITS.maxBytes + 1), 'x.mp4')).error, 'file_too_big');
   assert.equal((await m.put(new TextEncoder().encode('<html>nada de html</html>'), 'x.html')).error, 'file_type');
   assert.equal((await m.remove(r.file.id)).ok, true);
   assert.equal([...ctx.data.keys()].filter((k) => k.startsWith('mchunk:')).length, 0);

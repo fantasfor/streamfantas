@@ -10,6 +10,7 @@ import { LOGO } from '../icons.js';
 import { WIDGETS } from '../widgets/schema.js';
 import { fieldHtml, readField } from './live-common.js';
 import { overlayUrl } from './editor.js';
+import { mountObsBar } from './obs-bar.js';
 
 // Fase 6: opções do chat em grupos na seção "Aparência no OBS"
 const CHAT_GROUPS = {
@@ -131,8 +132,8 @@ export async function initMultichatPage(root, params) {
         <h2 data-look-title></h2>
         <span class="ed-save" data-look-save></span>
       </div>
-      <div class="lv-grid">
-        <div class="lv-col lv-wide">
+      <div class="mc-look-body">
+        <div class="mc-look-side">
           <div class="mc-look-preview" data-look-wrap><div data-look-stage></div></div>
           <div class="lv-row">
             <button type="button" class="gb-btn small primary" data-look-copy>${esc(t('ed.copyUrl'))}</button>
@@ -140,7 +141,7 @@ export async function initMultichatPage(root, params) {
             <button type="button" class="gb-btn small" data-look-close>${esc(t('md.close'))}</button>
           </div>
         </div>
-        <div class="lv-col" data-look-form></div>
+        <div class="mc-look-form" data-look-form></div>
       </div>
     </div>`;
 
@@ -152,6 +153,7 @@ export async function initMultichatPage(root, params) {
   const show = (text, kind = 'error') => {
     noticeBox.innerHTML = `<div class="notice ${kind}" role="${kind === 'error' ? 'alert' : 'status'}">${esc(text)}</div>`;
   };
+  const obsBar = mountObsBar(box, { types: ['chat'], template: 'chat', name: 'Chat', show }); // 0.10.0: URL do OBS no topo
 
   // ---------------------------------------------------------------- lista de mensagens
   const seen = new Set();
@@ -354,14 +356,30 @@ export async function initMultichatPage(root, params) {
       <fieldset class="al-group"><legend>${esc(t(`mc.group.${g}`))}</legend>
         <div class="ed-props-grid">${keys.map((k) => fieldHtml('p', k, CHAT_SPEC[k], widget.props[k])).join('')}</div>
       </fieldset>`).join('');
+    lookDeps();
     lookRo.observe(box.querySelector('[data-look-wrap]'));
     fitLook();
     loadVersions();
     lookBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // 0.10.0: campos que só valem com outra opção ligada ficam escondidos (menos poluição)
+  const LOOK_DEPS = {
+    nameColor: (p) => p.nameColorMode === 'custom',
+    bgColor: (p) => p.bgOpacity > 0,
+    botNames: (p) => p.hideBots,
+  };
+  function lookDeps() {
+    if (!look) return;
+    for (const [k, ok] of Object.entries(LOOK_DEPS)) {
+      const input = box.querySelector(`[data-look-form] [data-k="${k}"]`);
+      if (input) input.closest('label').hidden = !ok(look.widget.props);
+    }
+  }
+
   function lookChanged(ev) {
     if (!look || !readField(ev.target, CHAT_SPEC, look.widget.props)) return;
+    lookDeps();
     look.view.update({ widgets: [{ ...look.widget, x: 0, y: 0 }] });
     box.querySelector('[data-look-save]').textContent = t('ed.saving');
     clearTimeout(look.timer);
@@ -400,6 +418,7 @@ export async function initMultichatPage(root, params) {
     }
     box.querySelector('[data-version-name]').value = '';
     show(t('mc.versionCreated', { name }), 'ok');
+    obsBar.reload(r.data.overlay.id);
     await openLook(r.data.overlay.id);
   });
   loadVersions();

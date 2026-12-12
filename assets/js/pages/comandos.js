@@ -8,7 +8,7 @@ import { POINTS_SPEC, cleanBySpec } from '../widgets/settings.js';
 import {
   BUILTIN, BUILTIN_KEYS, CUSTOM_SPEC, TIMER_SPEC, COMMANDS_GLOBAL_SPEC, MAX_CUSTOM, MAX_TIMERS, cleanCommands,
 } from '../commands-spec.js';
-import { requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, randomId, dashRealtime } from './live-common.js';
+import { requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, randomId, dashRealtime, inPageTabsHtml, wireInPageTabs } from './live-common.js';
 
 const POINT_CMDS = ['cmdPontos', 'cmdTop', 'cmdDar', 'cmdLoja', 'allowUnite'];
 const EXAMPLES = ['discord', 'redes', 'lurk', 'regras'];
@@ -28,71 +28,89 @@ export async function initCommandsPage(root) {
   const points = settings.points;
 
   const plat = (p) => (p === 'both' ? ['twitch', 'youtube'] : [p]).map((x) => `<span class="lv-plat ${x}">${LOGO[x]}</span>`).join('');
+  // 0.10.0: a página virou uma lista organizada: testar no topo e abas (meus, prontos, de pontos, temporizadores, geral)
+  const TABS = [
+    { id: 'mine', label: t('cmd.tab.mine') },
+    { id: 'ready', label: t('cmd.tab.ready') },
+    { id: 'points', label: t('cmd.tab.points') },
+    { id: 'timers', label: t('cmd.tab.timers') },
+    { id: 'general', label: t('cmd.general') },
+  ];
   box.insertAdjacentHTML('beforeend', `
-    <div class="lv-grid">
-      <div class="lv-col">
-        <div class="panel">
-          <div class="lv-row lv-between"><h2>${esc(t('cmd.general'))}</h2><span class="ed-save" data-save-state></span></div>
-          <div data-global>${formHtml('cmd.g', COMMANDS_GLOBAL_SPEC, cmds)}</div>
-          <p class="auth-small">${esc(t('cmd.ytHint'))}</p>
-          <p class="auth-small">${esc(t('cmd.sendHint'))}</p>
+    <div class="panel cmd-test-bar">
+      <h2>${esc(t('cmd.test'))}</h2>
+      <p class="auth-small">${esc(t('cmd.testHint'))}</p>
+      <div class="lv-row">
+        <label class="ed-field cmd-test-text"><span class="sr-only">${esc(t('cmd.test'))}</span><input type="text" data-test-text maxlength="300" placeholder="!discord"></label>
+        <label class="ed-field lv-small"><span>${esc(t('cmd.testAs'))}</span>
+          <select data-test-as>${['mod', 'sub', 'all'].map((x) => `<option value="${x}">${esc(t(`cmd.c.perm.${x}`))}</option>`).join('')}</select></label>
+        <label class="ed-field lv-small"><span>${esc(t('cmd.testPlat'))}</span>
+          <select data-test-plat><option value="twitch">Twitch</option><option value="youtube">YouTube</option></select></label>
+        <button type="button" class="gb-btn small primary" data-test-run>${esc(t('cmd.testRun'))}</button>
+        <p class="cmd-test-out" data-test-out aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="cmd-tabs-row">${inPageTabsHtml('cmd.tabs', TABS, 'cmd')}<span class="ed-save" data-save-state aria-live="polite"></span></div>
+    <div data-tabpanel="mine">
+      <div class="panel">
+        <div class="lv-row lv-between">
+          <h2>${esc(t('cmd.custom'))} <span class="auth-small" data-custom-count></span></h2>
+          <button type="button" class="gb-btn small primary" data-add-cmd>+ ${esc(t('cmd.addCmd'))}</button>
         </div>
-        <div class="panel">
-          <h2>${esc(t('cmd.builtin'))}</h2>
-          <p class="auth-small">${esc(t('cmd.builtinHint'))}</p>
-          <div class="cmd-builtin" data-builtin>
-            ${BUILTIN_KEYS.map((k) => `
-              <div class="cmd-b-row" data-b="${k}">
-                <label class="ed-check"><input type="checkbox" data-bk="enabled" ${cmds.builtin[k].enabled ? 'checked' : ''}>
-                  <code>${esc(BUILTIN[k].names.join(' '))}</code></label>
-                <span class="lv-plat-pair" title="${esc(t(`cmd.plat.${BUILTIN[k].platform}`))}">${plat(BUILTIN[k].platform)}</span>
-                <p class="auth-small">${esc(t(`cmd.b.${k}`))}${BUILTIN[k].perm === 'mod' ? ` <strong>${esc(t('cmd.modOnly'))}</strong>` : ''}</p>
-                <label class="ed-field lv-small"><span>${esc(t('cmd.c.cooldown'))}</span><input type="number" min="0" max="3600" data-bk="cooldown" value="${cmds.builtin[k].cooldown}"></label>
-              </div>`).join('')}
-          </div>
-        </div>
-        <div class="panel">
-          <div class="lv-row lv-between"><h2>${esc(t('cmd.points'))}</h2><span class="ed-save" data-save-points></span></div>
-          <p class="auth-small">${esc(t('cmd.pointsHint'))}</p>
-          <div data-points>${formHtml('pt.f', POINTS_SPEC, points, POINT_CMDS)}</div>
-          <a class="gb-btn small" href="#pontos">${esc(t('cmd.openPoints'))}</a>
+        <div class="lv-row cmd-examples">${esc(t('cmd.examples'))} ${EXAMPLES.map((x) => `<button type="button" class="lv-link" data-example="${x}">!${x}</button>`).join(' ')}</div>
+        <div data-custom></div>
+        <details class="cmd-vars"><summary>${esc(t('cmd.varsTitle'))}</summary>
+          <ul class="lv-cmds">${['usuario', 'alvo', 'n', 'todos', 'pontos', 'nomepontos', 'contador', 'uptime', 'aleatorio'].map((v) => `<li>${esc(t(`cmd.var.${v}`))}</li>`).join('')}</ul>
+        </details>
+      </div>
+    </div>
+    <div data-tabpanel="ready" hidden>
+      <div class="panel">
+        <h2>${esc(t('cmd.builtin'))}</h2>
+        <p class="auth-small">${esc(t('cmd.builtinHint'))}</p>
+        <div class="lv-table-wrap">
+          <table class="lv-table cmd-table" data-builtin>
+            <thead><tr><th scope="col">${esc(t('cmd.list.on'))}</th><th scope="col">${esc(t('cmd.list.name'))}</th><th scope="col">${esc(t('cmd.list.what'))}</th><th scope="col">${esc(t('cmd.list.cd'))}</th></tr></thead>
+            <tbody>${BUILTIN_KEYS.map((k) => {
+              const name = BUILTIN[k].names.join(' ');
+              return `<tr data-b="${k}">
+                <td><input type="checkbox" data-bk="enabled" ${cmds.builtin[k].enabled ? 'checked' : ''} aria-label="${esc(`${t('cmd.list.on')}: ${name}`)}"></td>
+                <td><code>${esc(name)}</code> <span class="lv-plat-pair" title="${esc(t(`cmd.plat.${BUILTIN[k].platform}`))}">${plat(BUILTIN[k].platform)}</span></td>
+                <td>${esc(t(`cmd.b.${k}`))}${BUILTIN[k].perm === 'mod' ? ` <strong>${esc(t('cmd.modOnly'))}</strong>` : ''}</td>
+                <td><input type="number" class="cmd-cd" min="0" max="3600" data-bk="cooldown" value="${cmds.builtin[k].cooldown}" aria-label="${esc(`${t('cmd.c.cooldown')}: ${name}`)}"></td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>
         </div>
       </div>
-      <div class="lv-col lv-wide">
-        <div class="panel">
-          <h2>${esc(t('cmd.test'))}</h2>
-          <p class="auth-small">${esc(t('cmd.testHint'))}</p>
-          <div class="lv-row">
-            <label class="ed-field cmd-test-text"><span class="sr-only">${esc(t('cmd.test'))}</span><input type="text" data-test-text maxlength="300" placeholder="!discord"></label>
-            <label class="ed-field lv-small"><span>${esc(t('cmd.testAs'))}</span>
-              <select data-test-as>${['mod', 'sub', 'all'].map((x) => `<option value="${x}">${esc(t(`cmd.c.perm.${x}`))}</option>`).join('')}</select></label>
-            <label class="ed-field lv-small"><span>${esc(t('cmd.testPlat'))}</span>
-              <select data-test-plat><option value="twitch">Twitch</option><option value="youtube">YouTube</option></select></label>
-            <button type="button" class="gb-btn small primary" data-test-run>${esc(t('cmd.testRun'))}</button>
-          </div>
-          <p class="cmd-test-out" data-test-out aria-live="polite"></p>
+    </div>
+    <div data-tabpanel="points" hidden>
+      <div class="panel">
+        <div class="lv-row lv-between"><h2>${esc(t('cmd.points'))}</h2><span class="ed-save" data-save-points></span></div>
+        <p class="auth-small">${esc(t('cmd.pointsHint'))}</p>
+        <div data-points>${formHtml('pt.f', POINTS_SPEC, points, POINT_CMDS)}</div>
+        <a class="gb-btn small" href="#pontos">${esc(t('cmd.openPoints'))}</a>
+      </div>
+    </div>
+    <div data-tabpanel="timers" hidden>
+      <div class="panel">
+        <div class="lv-row lv-between">
+          <h2>${esc(t('cmd.timers'))}</h2>
+          <button type="button" class="gb-btn small primary" data-add-timer>+ ${esc(t('cmd.addTimer'))}</button>
         </div>
-        <div class="panel">
-          <div class="lv-row lv-between">
-            <h2>${esc(t('cmd.custom'))} <span class="auth-small" data-custom-count></span></h2>
-            <button type="button" class="gb-btn small primary" data-add-cmd>+ ${esc(t('cmd.addCmd'))}</button>
-          </div>
-          <p class="auth-small">${esc(t('cmd.examples'))} ${EXAMPLES.map((x) => `<button type="button" class="lv-link" data-example="${x}">!${x}</button>`).join(' ')}</p>
-          <div data-custom></div>
-          <details class="cmd-vars"><summary>${esc(t('cmd.varsTitle'))}</summary>
-            <ul class="lv-cmds">${['usuario', 'alvo', 'n', 'todos', 'pontos', 'nomepontos', 'contador', 'uptime', 'aleatorio'].map((v) => `<li>${esc(t(`cmd.var.${v}`))}</li>`).join('')}</ul>
-          </details>
-        </div>
-        <div class="panel">
-          <div class="lv-row lv-between">
-            <h2>${esc(t('cmd.timers'))}</h2>
-            <button type="button" class="gb-btn small primary" data-add-timer>+ ${esc(t('cmd.addTimer'))}</button>
-          </div>
-          <p class="auth-small">${esc(t('cmd.timersHint'))}</p>
-          <div data-timers></div>
-        </div>
+        <p class="auth-small">${esc(t('cmd.timersHint'))}</p>
+        <div data-timers></div>
+      </div>
+    </div>
+    <div data-tabpanel="general" hidden>
+      <div class="panel">
+        <h2>${esc(t('cmd.general'))}</h2>
+        <div data-global>${formHtml('cmd.g', COMMANDS_GLOBAL_SPEC, cmds)}</div>
+        <p class="auth-small">${esc(t('cmd.ytHint'))}</p>
+        <p class="auth-small">${esc(t('cmd.sendHint'))}</p>
       </div>
     </div>`);
+  wireInPageTabs(box, 'cmd', 'ovl.cmdTab');
 
   const $ = (s) => box.querySelector(s);
   const saver = autoSaver('commands', () => cmds, $('[data-save-state]'), show);

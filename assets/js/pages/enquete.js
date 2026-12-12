@@ -4,6 +4,7 @@ import { t } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { requireLogin, headHtml, noticer, dashRealtime, createOverlay } from './live-common.js';
+import { mountObsBar } from './obs-bar.js';
 import { onLeavePage } from '../page-life.js';
 
 const MAX_OPTIONS = 6;
@@ -16,6 +17,7 @@ export async function initPollPage(root) {
   if (!me) return;
   box.innerHTML = headHtml('poll.title', 'poll.lead');
   const show = noticer(box);
+  mountObsBar(box, { types: ['poll'], template: 'poll', name: t('poll.overlayName'), show }); // 0.10.0: URL do OBS no topo
   let draft = { question: '', options: ['', ''], duration: 120, platforms: 'both', announce: true };
   try { draft = { ...draft, ...JSON.parse(localStorage.getItem(DRAFT) || '{}') }; } catch (e) { /* ignora */ }
   let poll = null;

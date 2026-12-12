@@ -271,6 +271,12 @@ export class Points {
       // 0.8.0: estoque, limite por pessoa, fila de aprovação etc. ficam em shop.js (precisa do storage)
       return { shop: { item, k: me.k, name, n: items.indexOf(item) + 1, text: byNumber ? args.slice(1).join(' ').slice(0, 200) : '' } };
     }
+    // 0.10.0: comando de compra do próprio item (ex.: !arena, !grito texto). Vale mesmo com !loja desligado.
+    const direct = c.length > 1 ? cfg.store.find((i) => i.enabled && i.command && i.command === c) : null;
+    if (direct) {
+      const items = cfg.store.filter((i) => i.enabled);
+      return { shop: { item: direct, k: me.k, name, n: items.indexOf(direct) + 1, cmd: direct.command, text: args.join(' ').slice(0, 200) } };
+    }
     if (cfg.allowUnite && (c === '!unir' || c === '!link')) {
       for (const [code, v] of this.codes) if (v.exp < now) this.codes.delete(code);
       if (!args[0]) {

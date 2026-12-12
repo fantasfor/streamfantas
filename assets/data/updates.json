@@ -1,5 +1,61 @@
 [
   {
+    "version": "0.10.0",
+    "date": "2026-12-11",
+    "pt": {
+      "added": [
+        "Ícones em todas as abas do menu",
+        "Barra \"URL para o OBS\" no topo das páginas Multichat, Alertas, Metas, Pontos, Enquete e Sorteio: copiar, abrir no editor e criar o overlay se ainda não existir. A chave secreta fica escondida até clicar em \"Mostrar\"",
+        "Dicas em \"?\": os textos de ajuda saíram da página e aparecem ao passar o mouse no \"?\" ao lado do título (no celular, ao tocar; no teclado, ao chegar no botão)",
+        "Alertas com vídeo: no lugar da imagem, envie um vídeo MP4 ou WEBM (até 20 MB). O espaço de arquivos passou para 100 MB",
+        "Aba TTS: os espectadores pagam com pontos para o OBS falar uma mensagem (!tts texto), com preço, esperas, quem pode usar e limite de letras. Quem manda pode escolher a voz (ex.: !tts brian hello)",
+        "15 vozes novas (português, espanhol, inglês e alemão) para o TTS pago, os itens da Loja e a leitura dos Alertas. Dá para ouvir cada voz na aba TTS",
+        "Loja: itens que falam o texto de quem comprou (TTS) e itens que abrem um minigame (arena medieval, arena de tiro ou corrida). O minigame abre as inscrições, quem comprou já entra e ele começa sozinho; com menos de 2 pessoas é cancelado e os pontos voltam",
+        "Loja: comando de compra próprio para cada item (ex.: !arena), além do !resgatar número"
+      ],
+      "changed": [
+        "Sorteio e Sorteio com minigame viraram uma aba só, com duas abas internas: Sorteio e Testar minigames",
+        "Sorteio: as opções dependem do modo escolhido. No sorteio comum aparecem a animação e a duração (some a duração em \"Mostrar de uma vez\"); nos minigames aparecem o bônus, os comandos do chat e as opções da arena de tiro",
+        "Comandos: página em lista organizada, com o teste no topo e abas (Meus comandos, Prontos, De pontos, Temporizadores e Geral). Os comandos prontos viraram uma tabela",
+        "Multichat: a aparência do chat ficou compacta, com a prévia ao lado e os grupos (Texto, Nomes e selos, Fundo, Comportamento) lado a lado. Campos que não valem para a opção escolhida ficam escondidos",
+        "Editor de overlays: cabe na tela sem rolar a página; os atalhos de teclado foram para o \"?\" ao lado do título",
+        "Loja: no painel, os itens viraram cartões iguais aos da vitrine; \"Editar\" abre o formulário do item embaixo, só com os campos da ação escolhida",
+        "Alertas: a leitura em voz pode usar uma das vozes novas (Configurações gerais > Voz)"
+      ],
+      "fixed": [
+        "Multichat: a prévia da aparência não some mais ao trocar as plataformas ou ao usar \"esconder após\"; ela fica sempre à vista enquanto você mexe",
+        "Barra lateral: o nome e os ícones das redes não pedem mais rolagem para os lados",
+        "Painel lateral do editor não rola mais para os lados"
+      ]
+    },
+    "en": {
+      "added": [
+        "Icons on every menu tab",
+        "\"OBS URL\" bar at the top of Multichat, Alerts, Goals, Points, Poll and Giveaway: copy, open in the editor, or create the overlay if it does not exist yet. The secret key stays hidden until you click \"Show\"",
+        "\"?\" tips: help texts left the page and show up when you hover the \"?\" next to the title (tap on phones; focus with the keyboard)",
+        "Video alerts: upload an MP4 or WEBM video (up to 20 MB) in place of the image. File space is now 100 MB",
+        "TTS tab: viewers pay with points to have OBS read a message (!tts text), with price, cooldowns, who can use it and a letter limit. Viewers can pick the voice (e.g. !tts brian hello)",
+        "15 new voices (Portuguese, Spanish, English and German) for paid TTS, Store items and Alerts reading. You can hear each voice on the TTS tab",
+        "Store: items that read the buyer's text (TTS) and items that start a minigame (medieval arena, shooting arena or kart race). The minigame opens entries, the buyer joins right away and it starts by itself; with fewer than 2 people it is cancelled and the points go back",
+        "Store: each item can have its own buy command (e.g. !arena), besides !redeem number"
+      ],
+      "changed": [
+        "Giveaway and Giveaway with minigame are now one tab, with two inner tabs: Giveaway and Test minigames",
+        "Giveaway: options depend on the chosen mode. Classic shows the animation and its length (length hides for \"Show at once\"); minigames show the bonus, chat commands and shooting arena options",
+        "Commands: an organized list, with the tester on top and tabs (My commands, Built-in, Points, Timers and General). Built-in commands are now a table",
+        "Multichat: the chat appearance editor is compact, with the preview beside it and the groups (Text, Names and badges, Background, Behavior) side by side. Fields that do not apply are hidden",
+        "Overlay editor: fits the screen without page scrolling; keyboard shortcuts moved to the \"?\" next to the title",
+        "Store: in the dashboard, items are now cards like the public store; \"Edit\" opens the item form below, showing only the fields for the chosen action",
+        "Alerts: message reading can use one of the new voices (General settings > Voice)"
+      ],
+      "fixed": [
+        "Multichat: the appearance preview no longer goes empty after changing platforms or using \"hide after\"; it stays in view while you edit",
+        "Sidebar: the site name and social icons no longer cause sideways scrolling",
+        "The editor side panel no longer scrolls sideways"
+      ]
+    }
+  },
+  {
     "version": "0.9.1",
     "date": "2026-12-11",
     "pt": {

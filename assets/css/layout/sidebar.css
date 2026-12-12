@@ -254,6 +254,13 @@ a.sidebar-brand-text:focus-visible .site-name { color: var(--accent); }
 }
 
 .nav-label { flex: 1; min-width: 0; }
+/* 0.10.0: ícone de cada aba */
+.nav-icon {
+  flex: none; width: 18px; height: 18px;
+  fill: none; stroke: #b9a7d6; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+  transition: stroke 160ms ease;
+}
+.nav-link:hover .nav-icon, .nav-link:focus-visible .nav-icon, .nav-link.active .nav-icon { stroke: #fff; }
 
 /* seções futuras: texto mais apagado + selo vermelho "em breve" */
 .nav-link.is-soon { color: var(--muted); }

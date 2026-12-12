@@ -21,7 +21,7 @@ const chat = (id, name, text, platform = 'twitch', extra = {}) => ({
 // ------------------------------------------------------------------ configurações
 test('configurações: padrões, limpeza, variações em ordem e listas', () => {
   const s = sanitizeSettings({});
-  assert.deepEqual(Object.keys(s), ['alerts', 'goals', 'points', 'moderation', 'presets', 'commands']); // commands: 0.7.0
+  assert.deepEqual(Object.keys(s), ['alerts', 'goals', 'points', 'moderation', 'presets', 'commands', 'tts']); // commands: 0.7.0; tts: 0.10.0
   assert.deepEqual(Object.keys(s.alerts.types), ALERT_TYPES);
   assert.match(s.alerts.types.follow.text, /\{nome\}/);
   assert.equal(s.points.name, 'pontos');

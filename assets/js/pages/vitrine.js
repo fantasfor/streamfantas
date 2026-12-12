@@ -43,7 +43,8 @@ export async function initStorefrontPage(root, params) {
             <h2>${esc(it.name)}</h2>
             ${it.description ? `<p>${esc(it.description)}</p>` : ''}
             <p class="vit-price"><strong>${esc(fmt(it.cost))}</strong> ${esc(unit)}</p>
-            <p class="vit-cmd"><code>!resgatar ${it.n}${it.needText ? ` ${esc(t('vit.yourText'))}` : ''}</code></p>
+            <p class="vit-cmd"><code>${esc(it.command || `!resgatar ${it.n}`)}${it.needText || it.action === 'tts' ? ` ${esc(t('vit.yourText'))}` : ''}</code></p>
+            ${it.action === 'game' || it.action === 'tts' ? `<p class="auth-small">${esc(t(`vit.act.${it.action}`))}</p>` : ''}
             ${notes.length ? `<p class="auth-small">${notes.map(esc).join(' · ')}</p>` : ''}
           </div>
         </article>`;

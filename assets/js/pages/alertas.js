@@ -1,5 +1,7 @@
 // Página Alertas: como cada tipo de alerta aparece (vale para todos os overlays), fila (pausar/pular),
 // leitura em voz e a ligação dos avisos da Twitch (EventSub). Prévia ao vivo com o mesmo desenho do OBS.
+import { mountObsBar } from './obs-bar.js';
+import { speakText } from '../tts.js';
 import { t, getLang } from '../i18n.js';
 import { api, startOAuth } from '../session.js';
 import { esc, errorText } from '../util.js';
@@ -28,6 +30,7 @@ export async function initAlertsPage(root) {
   const settings = await loadSettings();
   box.innerHTML = headHtml('al.title', 'al.lead');
   const show = noticer(box);
+  mountObsBar(box, { types: ['alert'], template: 'alerts', name: t('al.overlayName'), show }); // 0.10.0: URL do OBS no topo
   if (settings.error) {
     show(errorText(settings.error));
     return;
@@ -308,6 +311,11 @@ export async function initAlertsPage(root) {
     a.play().catch(() => show(t('al.soundFail')));
   });
   $('[data-tts-test]').addEventListener('click', () => {
+    // 0.10.0: voz escolhida (online ou do computador)
+    if (alerts.global.ttsVoice && alerts.global.ttsVoice !== 'auto') {
+      speakText(t('al.ttsSample'), alerts.global.ttsVoice, alerts.global.ttsVolume / 100);
+      return;
+    }
     if (!('speechSynthesis' in window)) {
       show(t('al.ttsNo'));
       return;

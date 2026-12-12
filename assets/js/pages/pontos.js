@@ -1,5 +1,6 @@
 // Página Pontos: quanto cada coisa vale, comandos do chat, loja de resgates, ranking (ajustar, unir contas)
 // e o botão "estou ao vivo" (pontos por tempo assistindo).
+import { mountObsBar } from './obs-bar.js';
 import { t } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
@@ -21,6 +22,7 @@ export async function initPointsPage(root) {
   const settings = await loadSettings();
   box.innerHTML = headHtml('pt.title', 'pt.lead');
   const show = noticer(box);
+  mountObsBar(box, { types: ['points'], template: 'top', name: t('pt.overlayName'), show }); // 0.10.0: URL do OBS no topo
   if (settings.error) {
     show(errorText(settings.error));
     return;

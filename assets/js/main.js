@@ -4,6 +4,8 @@ import { t, getLang, setLang, applyI18n } from './i18n.js';
 import { loadMe, logout } from './session.js';
 import { esc, avatarHtml } from './util.js';
 import { SOON } from './sections.js';
+import { SECTION } from './icons.js';
+import { setupTips } from './tips.js';
 import { runPageCleanup } from './page-life.js';
 
 const lazy = (file, fn) => (root, params, page) => import(`./pages/${file}.js`).then((m) => m[fn](root, params, page));
@@ -16,6 +18,7 @@ const PAGE_INIT = {
   alertas: lazy('alertas', 'initAlertsPage'),
   metas: lazy('metas', 'initGoalsPage'),
   pontos: lazy('pontos', 'initPointsPage'),
+  tts: lazy('tts', 'initTtsPage'), // 0.10.0
   comandos: lazy('comandos', 'initCommandsPage'),
   // 0.8.0
   simulador: lazy('simulador', 'initSimulatorPage'),
@@ -23,9 +26,13 @@ const PAGE_INIT = {
   loja: lazy('loja', 'initStorePage'),
   vitrine: lazy('vitrine', 'initStorefrontPage'),
   moderacao: lazy('moderacao', 'initModerationPage'),
-  sorteio: lazy('sorteio', 'initGiveawayPage'),
-  minigames: lazy('minigames', 'initMinigamesPage'),
+  // 0.10.0: "Sorteio" e "Sorteio com minigame" viraram uma aba só, com duas abas internas (#sorteio?aba=jogos)
+  sorteio: (root, params, page) => (params.get('aba') === 'jogos'
+    ? lazy('minigames', 'initMinigamesPage')(root, params, page)
+    : lazy('sorteio', 'initGiveawayPage')(root, params, page)),
 };
+/** Endereços antigos que agora abrem outra página. */
+const MOVED = { minigames: '#sorteio?aba=jogos' };
 const initSoonPage = lazy('em-breve', 'initSoonPage');
 
 async function fetchHTML(path) {
@@ -46,6 +53,9 @@ function hashParams() {
 function decorateSidebar() {
   document.querySelectorAll('#site-sidebar a.nav-link[data-page]').forEach((a) => {
     if (SOON[a.dataset.page]) a.classList.add('is-soon');
+    // 0.10.0: ícone de cada aba (decorativo; o nome continua escrito ao lado)
+    const icon = SECTION[a.dataset.page];
+    if (icon && !a.querySelector('.nav-icon')) a.insertAdjacentHTML('afterbegin', icon.replace('class="home-nav-icon"', 'class="nav-icon"'));
   });
 }
 
@@ -163,6 +173,7 @@ let loadToken = 0;
 async function loadPageFromHash(opts = {}) {
   const token = ++loadToken;
   runPageCleanup();
+  if (MOVED[currentPageName()]) history.replaceState(null, '', MOVED[currentPageName()]);
   let page = currentPageName();
   const file = SOON[page] ? 'em-breve' : page;
   let view;
@@ -213,6 +224,7 @@ async function init() {
     console.error('barra lateral', e);
   }
   decorateSidebar();
+  setupTips(document.querySelector('#page-content'));
   renderFooter();
   setupLangSwitch();
   setupMobileMenu();

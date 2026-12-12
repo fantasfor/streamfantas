@@ -1,0 +1,151 @@
+/* 0.10.0: menos poluição. Dicas no "?", barra da URL do OBS, abas internas, aparência do multichat compacta,
+   comandos em lista. Carregado depois de ui.css e wide.css. */
+
+/* ---------------------------------------------------------------- dica "?" */
+.tip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.tip-btn {
+  width: 22px; height: 22px; min-height: 22px; padding: 0; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  font: 700 13px/1 Inter, sans-serif; color: #d9ccef;
+  background: #2a2433; border: 1px solid #5b4b75; cursor: help;
+}
+.tip-btn:hover, .tip-btn[aria-expanded="true"] { background: var(--accent-bg, #2d2140); border-color: var(--accent, #9146ff); color: #fff; }
+.tip-pop {
+  position: absolute; z-index: 60; top: calc(100% + 8px); left: -8px;
+  width: max-content; max-width: min(340px, 78vw);
+  padding: 10px 12px; border: 1px solid #5b4b75; border-radius: 6px;
+  background: #17141c; color: #e6def2; box-shadow: 0 8px 24px rgba(0, 0, 0, .55);
+  font: 400 13.5px/1.55 Inter, sans-serif; text-transform: none; letter-spacing: 0; text-align: left; white-space: normal;
+}
+.tip-pop[hidden] { display: none; }
+.tip-pop p { margin: 0; }
+.tip-pop p + p { margin-top: 6px; }
+/* mostra ao passar o mouse ou com o foco do teclado; no toque, o clique abre (aria-expanded) */
+@media (hover: hover) {
+  .tip:hover .tip-pop[hidden] { display: block; }
+}
+.tip:focus-within .tip-pop[hidden] { display: block; }
+.page-head h1 .tip-btn { width: 26px; height: 26px; font-size: 15px; }
+.tip-right .tip-pop { left: auto; right: -8px; }
+
+/* ---------------------------------------------------------------- barra da URL do OBS (topo das páginas) */
+.obs-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  margin: 0 0 16px; padding: 10px 12px;
+  border: 1px solid var(--accent, #9146ff); border-radius: 6px;
+  background: linear-gradient(90deg, rgba(145, 70, 255, .16), rgba(145, 70, 255, .05));
+}
+.obs-bar-label { font-weight: 700; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+.obs-bar-label svg { width: 18px; height: 18px; fill: none; stroke: #d9ccef; stroke-width: 1.8; }
+.obs-bar select { max-width: 220px; }
+.obs-bar-url {
+  flex: 1 1 260px; min-width: 0; font: 13px/1.3 ui-monospace, Consolas, monospace;
+  color: #e6def2; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px;
+}
+.obs-bar-url.is-hidden { -webkit-text-security: disc; color: #bdb3cb; }
+.obs-bar .gb-btn { flex: none; }
+.obs-bar-empty { color: #d9ccef; flex: 1 1 200px; }
+/* com a barra no topo, o antigo "Criar overlay" das caixas some (e a caixa que só tinha isso também) */
+#lv-root:has(.obs-bar) [data-create] { display: none; }
+#lv-root:has(.obs-bar) .panel:has([data-create]):not(:has(button:not([data-create]), input, select, textarea)) { display: none !important; }
+
+/* ---------------------------------------------------------------- abas internas da página (Sorteio, Comandos) */
+.page-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+.page-tab {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 8px 14px;
+  color: var(--muted, #bdb3cb); border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0;
+  background: transparent; font: 600 14px Inter, sans-serif; cursor: pointer; margin-bottom: -1px;
+}
+.page-tab:hover { color: #fff; background: #221f28; }
+.page-tab[aria-current="page"], .page-tab[aria-selected="true"] {
+  color: #fff; background: var(--panel-bg, #1a1720); border-color: var(--line); border-bottom: 1px solid var(--panel-bg, #1a1720);
+}
+.page-tab svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+/* ---------------------------------------------------------------- comandos em lista */
+.cmd-tabs-row { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.cmd-tabs-row .page-tabs { margin: 0; border-bottom: 0; flex: 1; }
+.cmd-tabs-row .ed-save { padding-bottom: 8px; }
+.cmd-test-bar { margin-bottom: 16px; }
+.cmd-test-bar .lv-row { align-items: end; }
+.cmd-test-bar .cmd-test-text { flex: 1 1 220px; }
+.cmd-test-bar .cmd-test-out { flex: 1 1 100%; margin: 0; }
+.cmd-test-bar .cmd-test-out:empty { display: none; }
+.cmd-table td { vertical-align: middle; }
+.cmd-table td:first-child, .cmd-table th:first-child { width: 64px; text-align: center; }
+.cmd-table td:last-child, .cmd-table th:last-child { width: 110px; }
+.cmd-table .cmd-cd {
+  width: 90px; min-height: 34px; padding: 6px 8px; color: var(--text);
+  background: rgba(0, 0, 0, .3); border: 1px solid var(--btn-line, #3a3345); border-radius: 3px; font: inherit;
+}
+.cmd-table input[type="checkbox"] { width: 18px; height: 18px; }
+.cmd-table code { color: var(--text); font-weight: 700; }
+.cmd-examples { gap: 6px; color: var(--muted, #bdb3cb); font-size: 13px; margin-bottom: 10px; }
+[data-tabpanel] > .panel + .panel { margin-top: 16px; }
+
+/* ---------------------------------------------------------------- multichat: aparência compacta */
+.mc-look-body { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.mc-look-side { position: sticky; top: 12px; }
+.mc-look-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; align-items: start; }
+.mc-look-form .al-group { margin: 0; padding: 4px 12px 10px; }
+.mc-look-form .ed-props-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px 10px; }
+.mc-look-form .ed-props-grid > * { grid-column: auto; }
+.mc-look-form .ed-props-grid > .ed-wide, .mc-look-form .ed-props-grid > label:has(select),
+.mc-look-form .ed-props-grid > .ed-check { grid-column: 1 / -1; }
+.mc-look-form .ed-check { min-height: 28px; }
+.mc-look-form label[hidden] { display: none; }
+@media (max-width: 900px) {
+  .mc-look-body { grid-template-columns: 1fr; }
+  .mc-look-side { position: static; }
+}
+
+/* ---------------------------------------------------------------- barra lateral sem rolagem para os lados */
+.sidebar-brand { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
+.sidebar-brand-text { min-width: 0; }
+.sidebar-brand-text .site-name { font-size: 22px; }
+.sidebar-inner, .sidebar-top, .sidebar-body, .nav-list, .nav-link { min-width: 0; max-width: 100%; }
+.nav-label { overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- editor de overlay: cabe na tela, sem rolar */
+@media (min-width: 901px) {
+  body:has(section.editor-page) #site-footer { display: none; }
+  body:has(section.editor-page) #page-content { min-height: 0; }
+  .editor-page .ed-work { height: max(420px, calc(100vh - var(--ed-top, 150px))); height: max(420px, calc(100dvh - var(--ed-top, 150px))); }
+  .editor-page .ed-keys { display: none !important; } /* os atalhos ficam no "?" ao lado do título */
+}
+.ed-panel-body { overflow-x: hidden; }
+.ed-panel-body * { min-width: 0; max-width: 100%; }
+
+/* campos escondidos por dependerem de outra opção */
+.ed-props-grid > [hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- 0.10.0 parte 2: loja em cartões, TTS, vídeo */
+.shop-cards { margin-top: 10px; }
+.shop-card .vit-body h3 { margin: 0 0 6px; font-size: 1.1em; }
+.shop-card .vit-img { aspect-ratio: 16 / 9; }
+.shop-card .shop-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.shop-card .vit-body > .gb-btn { margin-top: 6px; }
+.shop-card.is-sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.shop-card.is-out { opacity: .6; }
+.shop-card.is-sel.is-out { opacity: .85; }
+.shop-editor { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--accent); }
+.shop-editor > .lv-row h3 { margin: 0; font-size: 1.05em; overflow-wrap: anywhere; }
+.tts-voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.tts-voice { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; }
+.tts-voice code { font-size: .85em; overflow-wrap: anywhere; }
+.md-item video { width: 100%; height: 90px; object-fit: contain; background: #000; border-radius: 6px; display: block; }/* Loja: a grade de cartões precisa de largura (a coluna larga vem primeiro, as caixas pequenas ao lado) */
+@media (min-width: 901px) {
+  .live-page.loja-page .lv-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); column-width: auto; }
+  .live-page.loja-page .lv-grid > .lv-col.lv-col { display: flex; flex-direction: column; gap: 18px; }
+  .live-page.loja-page .lv-grid > .lv-col.lv-col > .panel { margin: 0; }
+  /* TTS: configurações à esquerda, teste e vozes à direita */
+  .live-page.tts-page .lv-grid { display: grid; grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); column-width: auto; }
+  .live-page.tts-page .lv-grid > .lv-col.lv-col { display: flex; flex-direction: column; gap: 18px; }
+  .live-page.tts-page .lv-grid > .lv-col.lv-col > .panel { margin: 0; }
+}
+.shop-cards { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.shop-card .vit-img { aspect-ratio: 16 / 7; }
+.shop-card .vit-noimg { font-size: 1.8em; }
+@media (min-width: 901px) {
+  .shop-editor .ed-props-grid > .ed-wide:has(> input[type="text"]) { grid-column: span 2; }
+}

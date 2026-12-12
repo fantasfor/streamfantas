@@ -9,6 +9,7 @@ import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor
 import { createGameView } from '../games/view.js';
 import { revealMs } from '../games/giveaway-spec.js';
 import { mountPoll, mountEmotes, mountViewers, mountLabel, LABEL_TYPES } from './render-fase8.js';
+import { speakText, TTS_VOICE_IDS } from '../tts.js';
 
 /** Clareia (k > 0) ou escurece (k < 0) uma cor #rrggbb. */
 function shadeHex(hex, k) {
@@ -162,10 +163,21 @@ function mountChat(root, ctx) {
       text.appendChild(document.createTextNode(e.text));
     }
     row.appendChild(text);
-    if (p.hideAfter > 0) {
+    // 0.10.0: as mensagens de exemplo da prévia não somem (senão a prévia fica vazia ao mexer na aparência)
+    if (p.hideAfter > 0 && !isSample(e)) {
       row.dataset.hideAt = String(Date.now() + p.hideAfter * 1000);
     }
     return row;
+  }
+
+  const isSample = (e) => String(e.id).startsWith('sample-');
+  function samples() {
+    const L = TEXT[ctx.lang] || TEXT.pt;
+    return L.sample.map((s, i) => ({
+      id: `sample-${i}`, at: 0, platform: i === 1 ? 'youtube' : 'twitch', kind: 'chat',
+      user: { name: L.sampleNames[i], color: '', badges: i === 0 ? ['moderator'] : (i === 1 ? ['member'] : []) },
+      parts: [{ t: 'text', v: s }],
+    }));
   }
 
   function accepts(e) {
@@ -219,18 +231,13 @@ function mountChat(root, ctx) {
       list.style.gap = `${p.gap}px`;
       list.classList.toggle('ow-top', p.direction === 'top');
       items = items.filter(accepts).slice(-p.maxMessages);
+      // 0.10.0: na prévia sem mensagens de verdade, os exemplos voltam (ex.: trocou "Só YouTube" e depois "Os dois")
+      if (ctx.preview && !items.some((x) => !isSample(x))) items = samples().filter(accepts).slice(-p.maxMessages);
       draw();
     },
     history(events) {
       for (const e of events) add(e, false);
-      if (ctx.preview && !items.length) {
-        const L = TEXT[ctx.lang] || TEXT.pt;
-        L.sample.forEach((s, i) => add({
-          id: `sample-${i}`, at: 0, platform: i === 1 ? 'youtube' : 'twitch', kind: 'chat',
-          user: { name: L.sampleNames[i], color: '', badges: i === 0 ? ['moderator'] : (i === 1 ? ['member'] : []) },
-          parts: [{ t: 'text', v: s }],
-        }, false));
-      }
+      if (ctx.preview && !items.length) samples().forEach((e) => add(e, false));
     },
     event(e) {
       items = items.filter((x) => !String(x.id).startsWith('sample-'));
@@ -403,7 +410,23 @@ function mountClock(root) {
 // A fila fica em cada widget de alerta (no OBS). O servidor só manda os eventos e os comandos pausar/pular.
 const ANIM_MS = 600;
 
-function speak(text, g, volume = 1) {
+/**
+ * Fala o texto. -> { ms, stop } (ms 0 = não falou)
+ * 0.10.0: voz escolhida (voice do evento, senão a dos alertas); 'auto' = voz do computador no idioma, como antes.
+ */
+function speak(text, g, volume = 1, voice = '') {
+  const v = TTS_VOICE_IDS.includes(voice) ? voice : (TTS_VOICE_IDS.includes(g.ttsVoice) ? g.ttsVoice : '');
+  if (v) {
+    const h = speakText(String(text || '').slice(0, g.ttsMaxChars), v, (g.ttsVolume / 100) * volume);
+    return { ms: h.ms, stop: h.stop };
+  }
+  const ms = speakSystem(text, g, volume);
+  return { ms, stop() { try { speechSynthesis.cancel(); } catch (e) { /* ignora */ } } };
+}
+
+const VIDEO_RE = /\.(mp4|webm)(\?|#|$)/i;
+
+function speakSystem(text, g, volume = 1) {
   try {
     if (!text || !('speechSynthesis' in window)) return 0;
     const u = new SpeechSynthesisUtterance(text.slice(0, g.ttsMaxChars));
@@ -444,6 +467,8 @@ function mountAlert(root, ctx) {
 
   function wants(e) {
     if (!e || e.noAlert || e.old || e.kind === 'chat' || e.kind === 'deleted') return false;
+    // 0.10.0: TTS pago com pontos (!tts ou item da loja): sai no widget que tem "ler em voz alta" ligado
+    if (e.kind === 'tts') return p.tts !== false && Boolean(e.text);
     if (!p[e.kind]) return false;
     const cfg = alertTypesFor(settings(), p.profile)[e.kind];
     if (!cfg || !cfg.enabled) return false;
@@ -459,9 +484,20 @@ function mountAlert(root, ctx) {
     // 0.8.0: resgate da loja mostra a imagem do item (se tiver)
     const img = safeImageUrl(e.kind === 'redeem' && e.image ? e.image : cfg.image);
     if (img && p.layout !== 'textOnly') {
-      const i = el('img', 'ow-alert-img');
+      // 0.10.0: vídeo (MP4/WEBM) no lugar da imagem
+      const isVideo = VIDEO_RE.test(img);
+      const i = el(isVideo ? 'video' : 'img', 'ow-alert-img');
       i.src = img;
-      i.alt = '';
+      if (isVideo) {
+        i.autoplay = true;
+        i.playsInline = true;
+        i.loop = true;
+        i.muted = !p.sounds || (ctx.preview && !ctx.previewSound);
+        i.volume = Math.max(0, Math.min(1, cfg.volume / 100));
+        i.play().catch(() => { i.muted = true; i.play().catch(() => {}); });
+      } else {
+        i.alt = '';
+      }
       i.referrerPolicy = 'no-referrer';
       if (cfg.imageSize > 0) {
         i.style.width = `${cfg.imageSize}px`;
@@ -496,7 +532,7 @@ function mountAlert(root, ctx) {
     c.ending = true;
     clearTimeout(c.timer);
     if (c.audio) try { c.audio.pause(); } catch (err) { /* ignora */ }
-    if (c.spoke) try { speechSynthesis.cancel(); } catch (err) { /* ignora */ }
+    if (c.voice) c.voice.stop();
     const out = c.cfg.animOut;
     if (out !== 'none') c.node.classList.add(`ow-al-out-${out}`);
     setTimeout(() => {
@@ -515,6 +551,10 @@ function mountAlert(root, ctx) {
     if (ctx.shared.alertctl && ctx.shared.alertctl.paused) return;
     const e = queue.shift();
     const g = settings().global;
+    if (e.kind === 'tts') {
+      playTts(e, g);
+      return;
+    }
     const base = alertTypesFor(settings(), p.profile)[e.kind];
     const cfg = pickVariation(base, Number(e.value) || 0);
     // resgate só de som: toca e passa para o próximo
@@ -529,17 +569,50 @@ function mountAlert(root, ctx) {
     if (cfg.animIn !== 'none') node.classList.add(`ow-al-in-${cfg.animIn}`);
     root.appendChild(node);
     let audio = null;
-    let speakMs = 0;
+    let voice = null;
     if (!ctx.preview || ctx.previewSound) { // 0.9.0: o botão de som do editor liga os sons na prévia
       if (p.sounds) audio = playSound(e.kind === 'redeem' && e.sound ? e.sound : cfg.sound, cfg.volume);
       const value = Number(e.value) || 0;
       if (p.tts && g.ttsEnabled && cfg.tts && e.text && value >= g.ttsMinValue) {
         // fala depois do som começar
-        speakMs = speak(e.text, g);
+        voice = speak(e.text, g);
       }
     }
-    const ms = Math.max(cfg.duration * 1000, speakMs + 500);
-    current = { node, cfg, audio, spoke: speakMs > 0, timer: setTimeout(() => finish(), ms) };
+    const ms = Math.max(cfg.duration * 1000, (voice ? voice.ms : 0) + 500);
+    current = { node, cfg, audio, voice, timer: setTimeout(() => finish(), ms) };
+  }
+
+  /** 0.10.0: TTS pago (!tts / item da loja): fala o texto e mostra quem mandou (se ligado na aba TTS). */
+  function playTts(e, g) {
+    const t = (ctx.shared.config && ctx.shared.config.tts) || {};
+    const cfg = alertTypesFor(settings(), p.profile).redeem; // usa o visual do alerta de resgate
+    if (sample) sample.hidden = true;
+    busy = true;
+    const box = el('div', `ow-alert-box ow-al-textOnly ow-alert-tts`);
+    box.style.setProperty('--al-accent', cfg.accentColor);
+    box.style.fontFamily = `'${cfg.font}', sans-serif`;
+    box.style.color = cfg.textColor;
+    const body = el('div', 'ow-alert-body');
+    const title = el('div', 'ow-alert-title');
+    title.style.fontSize = `${Math.round(cfg.fontSize * 0.7)}px`;
+    title.appendChild(el('span', 'ow-alert-var', (e.user && e.user.name) || '?'));
+    title.appendChild(el('span', '', ':'));
+    body.appendChild(title);
+    const msg = el('div', 'ow-alert-msg', e.text);
+    msg.style.fontSize = `${Math.round(cfg.fontSize * 0.55)}px`;
+    body.appendChild(msg);
+    box.appendChild(body);
+    if (t.showText === false) box.hidden = true;
+    if (cfg.animIn !== 'none') box.classList.add(`ow-al-in-${cfg.animIn}`);
+    root.appendChild(box);
+    let voice = null;
+    if (!ctx.preview || ctx.previewSound) {
+      // volume e voz padrão da aba TTS (a voz do evento, se tiver, ganha)
+      const tg = { ...g, ttsVolume: Number(t.volume ?? 80), ttsVoice: t.voice || g.ttsVoice, ttsMaxChars: t.maxChars || 200 };
+      voice = speak(String(e.text), tg, 1, e.voice);
+    }
+    const ms = Math.max(3000, (voice ? voice.ms : 0) + 500);
+    current = { node: box, cfg, audio: null, voice, timer: setTimeout(() => finish(), ms) };
   }
 
   function showSample() {
@@ -577,7 +650,7 @@ function mountAlert(root, ctx) {
     },
     destroy() {
       if (current) clearTimeout(current.timer);
-      try { if (current && current.spoke) speechSynthesis.cancel(); } catch (e) { /* ignora */ }
+      if (current && current.voice) current.voice.stop();
       queue.length = 0;
     },
   };

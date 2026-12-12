@@ -27,6 +27,7 @@ import { Media } from './media.js';
 import { Stats } from './stats.js';
 import { Polls } from './poll.js';
 import { Shop } from './shop.js';
+import { TtsCmd } from './tts.js';
 import { ThirdPartyEmotes } from './emotes3p.js';
 import { sanitizeSettings, censor } from '../../assets/js/widgets/settings.js';
 
@@ -95,6 +96,7 @@ export class CanalCore {
     this.stats = new Stats(this);
     this.polls = new Polls(this);
     this.shop = new Shop(this);
+    this.tts = new TtsCmd(this); // 0.10.0: !tts pago com pontos
     this.emotes = new ThirdPartyEmotes(this);
     this.simReplies = null;
   }
@@ -139,7 +141,8 @@ export class CanalCore {
   /** Parte das configurações que o OBS pode ver (sem a lista de bloqueados). */
   async publicConfig() {
     const c = await this.getConfig();
-    return { alerts: c.alerts, points: { name: c.points.name } };
+    // 0.10.0: voz, volume e tamanho do TTS vão para o OBS (nada de preço/comando)
+    return { alerts: c.alerts, points: { name: c.points.name }, tts: { voice: c.tts.voice, volume: c.tts.volume, maxChars: c.tts.maxChars, showText: c.tts.showText } };
   }
 
   async setConfig(raw) {
@@ -481,6 +484,17 @@ export class CanalCore {
     for (const e of real) {
       if (e.kind !== 'chat' || e.blocked || e.old) continue;
       this.commands.countLine();
+      // 0.10.0: !tts (aba TTS) antes da enquete e dos comandos
+      const tts = pointsCmd.has(e.id) ? null : await this.tts.handle(e, cfg).catch((err) => { console.error('OVL_TTS', err && err.message); return null; });
+      if (tts) {
+        pointsCmd.add(e.id);
+        if (tts.event) {
+          extra.push(tts.event);
+          await this.ensureTick();
+          this.pushTop();
+        }
+        if (tts.reply) await say(e, tts.reply, cfg.commands.replyYouTube);
+      }
       if (!pointsCmd.has(e.id) && !(await this.polls.onChat(e))) {
         const r = await this.commands.handle(e, cfg).catch((err) => { console.error('OVL_CMD', err && err.message); return null; });
         if (r && r.reply) await say(e, r.reply, cfg.commands.replyYouTube);

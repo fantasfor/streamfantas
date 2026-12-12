@@ -19,5 +19,13 @@ export const SECTION = {
   minigames: svg('<path d="M5 19l9-9"/><path d="M14 4l6 6-3 1-4-4z"/><path d="M4 16l4 4"/><path d="M19 19l-9-9"/><path d="M10 4L4 10l3 1 4-4z"/><path d="M20 16l-4 4"/>'),
   ajuda: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.5"/><path d="M12 17h.01"/>'),
   extras: svg('<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'),
+  // 0.10.0: ícones para todas as abas do menu
+  home: svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>'),
+  simulador: svg('<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>'),
+  loja: svg('<path d="M4 8h16l-1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+  comandos: svg('<rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3"/><path d="M12 15h5"/>'),
+  enquete: svg('<path d="M4 20h16"/><rect x="5" y="11" width="3" height="7"/><rect x="10.5" y="5" width="3" height="13"/><rect x="16" y="8" width="3" height="10"/>'),
+  moderacao: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 9l6 6M15 9l-6 6"/>'),
+  tts: svg('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>'),
   privacidade: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
 };

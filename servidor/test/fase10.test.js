@@ -1,0 +1,188 @@
+/** 0.10.0: vídeo nos arquivos, TTS pago com pontos, vozes, comando de compra e minigame pela loja. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sniffMedia, Media, MEDIA_LIMITS } from '../src/media.js';
+import { sanitizePart, cleanCmdWord } from '../../assets/js/widgets/settings.js';
+import { voiceFromWord, TTS_VOICE_IDS, DEFAULT_VOICE } from '../../assets/js/tts.js';
+import { makeCore, fakeCtx, fakeNamespace } from './fakes.js';
+import { createApp } from '../src/worker.js';
+import { MemoryStore } from '../src/memory-store.js';
+import { ENV, SITE } from './helpers.js';
+
+let seq = 0;
+const chat = (id, name, text, platform = 'twitch', badges = []) => ({
+  id: `c10-${(seq += 1)}`, at: 0, platform, kind: 'chat', user: { id, name, color: '', badges }, parts: [{ t: 'text', v: text }],
+});
+
+function setup() {
+  const box = { t: Date.parse('2026-12-11T20:00:00Z') };
+  const sent = { twitch: [], youtube: [] };
+  const { core, ctx } = makeCore({ now: () => box.t, twitchSend: async (uid, text) => { sent.twitch.push(text); return true; } });
+  core.ytSend = async (text) => { sent.youtube.push(text); return { ok: true }; };
+  return { core, ctx, box, sent };
+}
+
+async function withViewers(core, list) {
+  await core.points.load();
+  for (const [id, n, pts] of list) {
+    core.points.touch(`tw:${id}`, 'twitch', id, n);
+    core.points.add(`tw:${id}`, pts);
+  }
+}
+
+const MP4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 2, 0, 1, 2, 3]); // ....ftypisom
+const WEBM = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d, 0x42, 0x87]); // EBML ... webm
+
+test('arquivos: vídeo MP4 e WEBM aceitos (até 20 MB, em lotes de pedaços); imagem continua até 5 MB', async () => {
+  assert.equal(sniffMedia(MP4), 'mp4');
+  assert.equal(sniffMedia(WEBM), 'webm');
+  assert.equal(sniffMedia(new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])), '', 'HEIC (ftypheic) não é vídeo');
+  assert.equal(sniffMedia(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0x6d, 0x61, 0x74, 0x72])), '', 'MKV sem "webm" não entra');
+  const ctx = fakeCtx();
+  const m = new Media(ctx.storage, () => 1000);
+  const vid = new Uint8Array(18 * 1024 * 1024); // 154 pedaços de 120 KB
+  vid.set(MP4);
+  const r = await m.put(vid, 'alerta.mp4');
+  assert.equal(r.ok, true);
+  assert.equal(r.file.ext, 'mp4');
+  assert.equal(r.file.type, 'video/mp4');
+  assert.ok([...ctx.data.keys()].filter((k) => k.startsWith('mchunk:')).length > 128, 'mais de 128 pedaços (gravados em lotes)');
+  assert.equal((await m.get(r.file.id)).bytes.length, vid.length);
+  const tooBig = new Uint8Array(MEDIA_LIMITS.videoBytes + 1);
+  tooBig.set(WEBM);
+  assert.equal((await m.put(tooBig, 'x.webm')).error, 'file_too_big');
+});
+
+test('configurações: aba TTS, voz nos alertas e campos novos dos itens da loja', () => {
+  const t = sanitizePart('tts', { enabled: true, command: 'Falar Agora', cost: -5, voice: 'se:Nope', maxChars: 9999 });
+  assert.equal(t.command, '!falar');
+  assert.equal(t.cost, 0);
+  assert.equal(t.voice, DEFAULT_VOICE);
+  assert.equal(t.maxChars, 300);
+  assert.equal(sanitizePart('tts', {}).command, '!tts');
+  const a = sanitizePart('alerts', { global: { ttsVoice: 'se:Brian' } });
+  assert.equal(a.global.ttsVoice, 'se:Brian');
+  assert.equal(sanitizePart('alerts', { global: { ttsVoice: 'x' } }).global.ttsVoice, 'auto');
+  const p = sanitizePart('points', { store: [
+    { id: 'item1', name: 'Arena', action: 'game', command: 'ARENA agora', game: 'race', gameKeyword: 'Entra' },
+    { id: 'item2', name: 'Fala', action: 'tts', needText: false, voice: 'se:Ricardo' },
+  ] });
+  assert.equal(p.store[0].command, '!arena');
+  assert.equal(p.store[0].gameKeyword, '!entra');
+  assert.equal(p.store[0].game, 'race');
+  assert.equal(p.store[1].needText, true, 'TTS sempre pede texto');
+  assert.equal(p.store[1].voice, 'se:Ricardo');
+  assert.equal(cleanCmdWord('!', ''), '');
+  assert.equal(voiceFromWord('Vitória'), 'se:Vitoria');
+  assert.equal(voiceFromWord('pt-BR'), '');
+  assert.ok(TTS_VOICE_IDS.every((v) => /^(se|sys):/.test(v)));
+});
+
+test('TTS pelo chat: cobra pontos, escolhe a voz, tira links, respeita as esperas e o saldo', async () => {
+  const { core, box, sent } = setup();
+  await core.rememberUid('u1');
+  await core.setConfig({ points: { perMessage: 0 }, tts: { enabled: true, cost: 50, cooldown: 10, userCooldown: 60, voice: 'se:Vitoria' } });
+  await withViewers(core, [['1', 'Ana', 120], ['2', 'Beto', 10]]);
+  const dash = (await core.connect({ role: 'dash' })).webSocket;
+  await core.publish([chat('1', 'Ana', '!tts brian hello https://x.com/a chat')]);
+  let ev = dash.messages('event').map((m) => m.e).filter((e) => e.kind === 'tts');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].text, 'hello chat');
+  assert.equal(ev[0].voice, 'se:Brian');
+  assert.equal(core.points.get('tw:1').pts, 70);
+  assert.match(sent.twitch.at(-1), /TTS enviado/);
+  // espera geral, depois espera da mesma pessoa, depois saldo
+  await core.publish([chat('1', 'Ana', '!tts de novo')]);
+  assert.match(sent.twitch.at(-1), /agora há pouco/);
+  box.t += 11_000;
+  await core.publish([chat('1', 'Ana', '!tts de novo')]);
+  assert.match(sent.twitch.at(-1), /de novo em/);
+  await core.publish([chat('2', 'Beto', '!tts oi')]);
+  assert.match(sent.twitch.at(-1), /faltam 40/);
+  await core.publish([chat('2', 'Beto', '!tts')]);
+  assert.match(sent.twitch.at(-1), /escreva o texto/);
+  ev = dash.messages('event').map((m) => m.e).filter((e) => e.kind === 'tts');
+  assert.equal(ev.length, 1, 'nada mais foi falado');
+  // o OBS recebe só voz/volume/tamanho (sem preço)
+  const pub = await core.publicConfig();
+  assert.deepEqual(Object.keys(pub.tts).sort(), ['maxChars', 'showText', 'voice', 'volume']);
+  // desligado: !tts é só uma mensagem
+  await core.setConfig({ points: { perMessage: 0 }, tts: { enabled: false } });
+  box.t += 120_000;
+  const n = sent.twitch.length;
+  await core.publish([chat('1', 'Ana', '!tts alguma coisa')]);
+  assert.equal(sent.twitch.length, n);
+});
+
+test('loja: comando de compra direto, item de TTS e minigame que começa sozinho (ou devolve os pontos)', async () => {
+  const { core, box, sent } = setup();
+  await core.rememberUid('u1');
+  await core.setConfig({
+    points: {
+      perMessage: 0,
+      cmdLoja: false, // o comando do item vale mesmo com !loja/!resgatar desligados
+      store: [
+        { id: 'item-t', name: 'Fala', cost: 20, action: 'tts', command: '!falar', voice: 'default', cooldown: 0 },
+        { id: 'item-g', name: 'Arena', cost: 100, action: 'game', command: '!arena', game: 'arena', gameKeyword: '!entrar', gameMinutes: 1, cooldown: 0 },
+      ],
+    },
+    tts: { voice: 'se:Matthew' },
+  });
+  await withViewers(core, [['1', 'Ana', 500], ['2', 'Beto', 500], ['3', 'Caio', 500]]);
+  const dash = (await core.connect({ role: 'dash' })).webSocket;
+  // TTS pela loja: voz padrão da aba TTS
+  await core.publish([chat('1', 'Ana', '!falar')]);
+  assert.match(sent.twitch.at(-1), /!falar seu texto/);
+  await core.publish([chat('1', 'Ana', '!falar boa noite')]);
+  const tts = dash.messages('event').map((m) => m.e).filter((e) => e.kind === 'tts');
+  assert.equal(tts.length, 1);
+  assert.equal(tts[0].text, 'boa noite');
+  assert.equal(tts[0].voice, 'se:Matthew');
+  assert.equal(core.points.get('tw:1').pts, 480);
+  // minigame: quem compra entra; ninguém mais entra -> cancela e devolve
+  await core.publish([chat('2', 'Beto', '!arena')]);
+  assert.equal(core.points.get('tw:2').pts, 400);
+  assert.equal(core.gw.gw.status, 'open');
+  assert.deepEqual(core.gw.gw.entries.map((e) => e.n), ['Beto']);
+  assert.match(sent.twitch.at(-1), /digite !entrar/);
+  await core.publish([chat('3', 'Caio', '!arena')]);
+  assert.match(sent.twitch.at(-1), /já tem um sorteio/);
+  assert.equal(core.points.get('tw:3').pts, 500, 'não cobra quando já tem jogo');
+  box.t += 61_000;
+  await core.alarm();
+  assert.equal(core.gw.gw.status, 'cancelled');
+  assert.equal(core.points.get('tw:2').pts, 500, 'pontos devolvidos');
+  assert.match(sent.twitch.at(-1), /pelo menos 2/);
+  // de novo, agora com mais gente: o jogo começa sozinho
+  await core.gw.reset();
+  await core.publish([chat('2', 'Beto', '!arena')]);
+  await core.publish([chat('1', 'Ana', '!entrar'), chat('3', 'Caio', '!entrar')]);
+  assert.equal(core.gw.gw.entries.length, 3);
+  box.t += 61_000;
+  await core.alarm();
+  assert.equal(core.gw.gw.status, 'game');
+  assert.equal(core.gw.game.status, 'running');
+  assert.equal(core.gw.game.mode, 'arena');
+  // vitrine mostra o comando e a ação
+  const pub = await core.shop.publicItems();
+  assert.deepEqual(pub.map((i) => [i.command, i.action]), [['!falar', 'tts'], ['!arena', 'game']]);
+});
+
+test('arquivos: vídeo enviado pela API abre no endereço público com o tipo certo', async () => {
+  const HOST = 'http://localhost:8787';
+  const app = createApp({ env: { ...ENV, CANAL: fakeNamespace(), DEV_LOGIN: '1' }, store: new MemoryStore(), storeKind: 'memory', fetchFn: async () => new Response('{}') });
+  const token = (await (await app.fetch(new Request(`${HOST}/api/auth/dev-login`, { method: 'POST', headers: { Origin: SITE } }))).json()).token;
+  const vid = new Uint8Array(6 * 1024 * 1024); // maior que o limite de imagem
+  vid.set(MP4);
+  const up = await app.fetch(new Request(`${HOST}/api/media/upload?name=alerta.mp4`, {
+    method: 'POST', body: vid,
+    headers: { Origin: SITE, Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'Content-Length': String(vid.length) },
+  }));
+  assert.equal(up.status, 200);
+  const { file } = await up.json();
+  assert.match(file.url, /\.mp4$/);
+  const pub = await app.fetch(new Request(file.url));
+  assert.equal(pub.status, 200);
+  assert.equal(pub.headers.get('Content-Type'), 'video/mp4');
+  assert.equal((await pub.arrayBuffer()).byteLength, vid.length);
+});

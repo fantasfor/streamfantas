@@ -78,7 +78,7 @@ export async function initSimulatorPage(root) {
             <li><a href="#alertas">${esc(t('nav.alerts'))}</a>: ${esc(t('sim.where.alerts'))}</li>
             <li><a href="#metas">${esc(t('nav.goals'))}</a>: ${esc(t('sim.where.goals'))}</li>
             <li><a href="#editor">${esc(t('nav.editor'))}</a>: ${esc(t('sim.where.editor'))}</li>
-            <li><a href="#minigames">${esc(t('nav.minigames'))}</a>: ${esc(t('sim.where.games'))}</li>
+            <li><a href="#sorteio?aba=jogos">${esc(t('nav.minigames'))}</a>: ${esc(t('sim.where.games'))}</li>
           </ul>
         </div>
       </div>

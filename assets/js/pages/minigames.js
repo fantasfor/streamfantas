@@ -6,7 +6,8 @@ import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { newWidget } from '../widgets/schema.js';
 import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
-import { requireLogin, headHtml, noticer, dashRealtime, createOverlay } from './live-common.js';
+import { requireLogin, headHtml, noticer, dashRealtime, createOverlay, pageTabsHtml, GIVEAWAY_TABS } from './live-common.js';
+import { mountObsBar } from './obs-bar.js';
 import { onLeavePage } from '../page-life.js';
 import { SHOOTER_WIN, SHOOTER_TIME } from '../games/logic.js';
 
@@ -28,8 +29,9 @@ export async function initMinigamesPage(root) {
   const box = root.querySelector('#lv-root');
   const me = await requireLogin(box, 'mg.title', 'mg.needLogin', () => initMinigamesPage(root));
   if (!me) return;
-  box.innerHTML = headHtml('mg.title', 'mg.lead');
+  box.innerHTML = headHtml('gw.title', 'mg.lead') + pageTabsHtml('gw.tabs', GIVEAWAY_TABS, '#sorteio?aba=jogos');
   const show = noticer(box);
+  mountObsBar(box, { types: ['giveaway', 'minigame'], template: 'giveaway', name: t('gw.overlayName'), show }); // 0.10.0: URL do OBS no topo
   let bots = 10;
   const snd = loadSound();
 

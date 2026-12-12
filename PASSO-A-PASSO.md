@@ -439,6 +439,29 @@ No computador, as páginas agora ocupam a largura toda: as caixas ficam em 2 col
 colunas (tela de 1920 px), e é preciso rolar bem menos. No celular continua tudo em uma coluna. Se alguma
 página parecer igual à antiga, aperte Ctrl+F5.
 
+## 17. Versão 0.10.0: menu com ícones, TTS, vídeo nos alertas e loja nova
+
+O que você precisa fazer: **publicar o servidor de novo**. Não tem segredo novo nem permissão nova da Twitch.
+
+1. Abra o terminal na pasta `servidor` e rode:
+
+   ```powershell
+   npx.cmd wrangler deploy
+   ```
+
+2. Abra `https://streamfantas-api.gdmbot-loja.workers.dev/api/health` e confira se aparece `"fase": 10`.
+3. Espere o site novo ser publicado (o gestor faz isso), aperte Ctrl+F5 e teste:
+   - **TTS** (menu Espectadores): marque "Ligar o TTS pago pelo chat", escreva um texto em "Testar" e clique em
+     "Mandar para o OBS". O widget de Alertas fala a mensagem. Em "Vozes", o ▶ toca cada voz.
+   - **Alertas**: em "Imagem, GIF ou vídeo", clique em "Enviar do computador" e escolha um vídeo MP4 (até 20 MB).
+     Clique em "Testar". Em "Configurações gerais > Voz" dá para escolher a voz da leitura das mensagens.
+   - **Loja**: clique no modelo "Abrir a arena". No chat, quem digitar `!arena` paga e abre a arena; os outros
+     entram com `!entrar` durante 1 minuto e o jogo começa sozinho.
+
+Sobre as vozes: as vozes com nome (Vitória, Ricardo, Brian...) são online. O texto da mensagem vai para o
+serviço de voz da StreamElements, que devolve o áudio para o OBS. Se preferir que nada saia do computador, use
+uma voz "Computador" (usa as vozes instaladas no PC do OBS).
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

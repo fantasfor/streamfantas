@@ -155,7 +155,42 @@ export class Giveaways {
     await this.core.unschedule('gwClose');
     this.pushGw(true);
     if (this.gw.opts.announce && !this.gw.test) await this.announce(`Inscrições encerradas: ${this.gw.entries.length} participante(s).`);
+    // 0.10.0: minigame comprado na loja começa sozinho quando acaba o tempo de entrada
+    if (this.gw.shop) return this.autoDraw();
     return { ok: true, gw: this.ownerGw() };
+  }
+
+  /** 0.10.0: nada rodando (sorteio aberto ou minigame) = a loja pode abrir um minigame. */
+  async isFree() {
+    await this.load();
+    return !(this.gw && ['open', 'closed', 'game'].includes(this.gw.status)) && !(this.game && this.game.status === 'running');
+  }
+
+  /**
+   * 0.10.0: item da loja com ação "minigame" (ex.: !arena). Abre as inscrições por alguns minutos, já com quem
+   * comprou dentro, e depois começa o jogo sozinho. rid = resgate da loja (devolve os pontos se ninguém mais entrar).
+   */
+  async openFromShop(item, buyer, rid) {
+    const r = await this.open({
+      title: item.name, keyword: item.gameKeyword, mode: item.game, duration: item.gameMinutes,
+      announce: true, cost: 0, chatCommands: true, gameBonus: 'off', winnerMsg: 'Parabéns, {nome}! Você venceu: {premio}',
+    });
+    if (!r.ok) return r;
+    this.gw.shop = { rid: rid || '', by: buyer ? buyer.user.name : '' };
+    if (buyer) await this.enter(buyer, await this.core.getConfig(), 0);
+    await this.saveGw();
+    return { ok: true };
+  }
+
+  async autoDraw() {
+    const r = await this.draw();
+    if (r.ok) return r;
+    // menos de 2 pessoas: cancela e devolve os pontos de quem comprou
+    const rid = this.gw.shop.rid;
+    await this.cancel();
+    if (rid) await this.core.shop.refundId(rid).catch(() => {});
+    await this.announce(`"${this.gw.opts.title}" cancelado: precisa de pelo menos 2 participantes.${rid ? ' Os pontos foram devolvidos.' : ''}`);
+    return r;
   }
 
   async refund(entries) {

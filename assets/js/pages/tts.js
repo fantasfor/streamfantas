@@ -1,0 +1,128 @@
+// 0.10.0: página TTS. Espectadores pagam com pontos para o OBS falar uma mensagem (!tts texto),
+// a voz padrão de tudo que fala e um teste de voz (aqui no navegador e no OBS).
+import { mountObsBar } from './obs-bar.js';
+import { t, getLang } from '../i18n.js';
+import { api } from '../session.js';
+import { esc, errorText } from '../util.js';
+import { TTS_SPEC } from '../widgets/settings.js';
+import { TTS_VOICES, voiceLabel, speakText } from '../tts.js';
+import {
+  requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, applyDeps, dashRealtime,
+} from './live-common.js';
+
+const GROUPS = {
+  chat: ['enabled', 'command', 'cost', 'who', 'viewerVoice'],
+  voice: ['voice', 'volume', 'maxChars', 'showText'],
+  wait: ['cooldown', 'userCooldown'],
+};
+const DEPS = { viewerVoice: (o) => o.enabled, cost: (o) => o.enabled, who: (o) => o.enabled, command: (o) => o.enabled };
+
+export async function initTtsPage(root) {
+  const box = root.querySelector('#lv-root');
+  const me = await requireLogin(box, 'tts.title', 'tts.needLogin', () => initTtsPage(root));
+  if (!me) return;
+  const settings = await loadSettings();
+  box.innerHTML = headHtml('tts.title', 'tts.lead');
+  const show = noticer(box);
+  mountObsBar(box, { types: ['alert'], template: 'alerts', name: t('al.overlayName'), show });
+  if (settings.error) {
+    show(errorText(settings.error));
+    return;
+  }
+  const tts = settings.tts;
+  const unit = (settings.points && settings.points.name) || 'pontos';
+  const lang = getLang();
+  const online = TTS_VOICES.filter((v) => v.id.startsWith('se:'));
+
+  box.insertAdjacentHTML('beforeend', `
+    <div class="lv-grid">
+      <div class="lv-col">
+        <div class="panel">
+          <div class="lv-row lv-between"><h2>${esc(t('tts.chat'))}</h2><span class="ed-save" data-save-state></span></div>
+          <p class="auth-small">${esc(t('tts.chatHint', { unit }))}</p>
+          <div data-form>${formHtml('tts.f', TTS_SPEC, tts, GROUPS.chat)}</div>
+          <p class="auth-small" data-points-off hidden>${esc(t('tts.pointsOff'))}</p>
+        </div>
+        <div class="panel">
+          <h2>${esc(t('tts.voice'))}</h2>
+          <div data-form>${formHtml('tts.f', TTS_SPEC, tts, GROUPS.voice)}</div>
+          <p class="auth-small">${esc(t('tts.voiceHint'))}</p>
+        </div>
+        <div class="panel">
+          <h2>${esc(t('tts.wait'))}</h2>
+          <div data-form>${formHtml('tts.f', TTS_SPEC, tts, GROUPS.wait)}</div>
+        </div>
+      </div>
+      <div class="lv-col lv-wide">
+        <div class="panel">
+          <h2>${esc(t('tts.test'))}</h2>
+          <label class="ed-field ed-wide"><span>${esc(t('tts.testText'))}</span>
+            <input type="text" data-test-text maxlength="300" value="${esc(t('tts.sample'))}"></label>
+          <div class="lv-row">
+            <button type="button" class="gb-btn small" data-test-here>${esc(t('tts.testHere'))}</button>
+            <button type="button" class="gb-btn small primary" data-test-obs>${esc(t('tts.testObs'))}</button>
+          </div>
+          <p class="auth-small">${esc(t('tts.testHint'))}</p>
+        </div>
+        <div class="panel">
+          <h2>${esc(t('tts.voices'))}</h2>
+          <p class="auth-small">${esc(t('tts.voicesHint', { cmd: tts.command }))}</p>
+          <div class="tts-voices">
+            ${online.map((v) => `
+              <div class="tts-voice">
+                <span><strong>${esc(voiceLabel(v.id, lang))}</strong><br><code>${esc(tts.command)} ${esc(v.id.slice(3).toLowerCase())} ...</code></span>
+                <button type="button" class="gb-btn small" data-hear="${esc(v.id)}" aria-label="${esc(t('tts.hear', { n: v.name }))}">▶</button>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div class="panel">
+          <h2>${esc(t('tts.where'))}</h2>
+          <ul class="lv-cmds">
+            <li>${esc(t('tts.where1'))}</li>
+            <li>${esc(t('tts.where2'))}</li>
+            <li>${esc(t('tts.where3'))}</li>
+          </ul>
+          <p class="auth-small">${esc(t('tts.privacy'))}</p>
+        </div>
+      </div>
+    </div>`);
+
+  const $ = (s) => box.querySelector(s);
+  dashRealtime(box, () => {}); // só o aviso "conectado" do topo
+  const saver = autoSaver('tts', () => tts, $('[data-save-state]'), show);
+  const deps = () => {
+    applyDeps(box, DEPS, tts);
+    $('[data-points-off]').hidden = !(tts.enabled && tts.cost > 0 && settings.points && !settings.points.enabled);
+  };
+  deps();
+  box.querySelectorAll('[data-form]').forEach((f) => f.addEventListener('input', (ev) => {
+    if (readField(ev.target, TTS_SPEC, tts)) {
+      if (ev.target.dataset.k === 'command') return; // o servidor limpa (minúsculas, com !) ao gravar
+      deps();
+      saver.schedule();
+    }
+  }));
+  box.querySelectorAll('[data-form] [data-k="command"]').forEach((i) => i.addEventListener('change', () => {
+    let v = String(i.value || '').trim().toLowerCase().split(/\s+/)[0] || '!tts';
+    if (!v.startsWith('!')) v = `!${v}`;
+    i.value = v;
+    tts.command = v;
+    saver.schedule();
+  }));
+
+  let playing = null;
+  const hear = (text, voice) => {
+    if (playing) playing.stop();
+    playing = speakText(text, voice, tts.volume / 100);
+  };
+  $('[data-test-here]').addEventListener('click', () => hear($('[data-test-text]').value || t('tts.sample'), tts.voice));
+  box.querySelectorAll('[data-hear]').forEach((b) => b.addEventListener('click', () => hear(t('tts.sample'), b.dataset.hear)));
+  $('[data-test-obs]').addEventListener('click', async (ev) => {
+    ev.target.disabled = true;
+    await saver.flush();
+    const r = await api('/api/test-event', { method: 'POST', body: { type: 'tts', text: $('[data-test-text]').value, voice: tts.voice } });
+    ev.target.disabled = false;
+    if (!r.ok) show(errorText(r.data.error || 'offline'));
+    else show(t('tts.testSent'), 'ok');
+  });
+}

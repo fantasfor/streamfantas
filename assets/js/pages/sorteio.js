@@ -8,13 +8,29 @@ import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js'
 import { newWidget } from '../widgets/schema.js';
 import { GIVEAWAY_SPEC, cleanGiveaway } from '../games/giveaway-spec.js';
 import { verifyRecord } from '../games/verify.js';
-import { requireLogin, headHtml, noticer, formHtml, readField, dashRealtime, createOverlay, loadSettings } from './live-common.js';
+import { requireLogin, headHtml, noticer, formHtml, readField, dashRealtime, createOverlay, loadSettings, pageTabsHtml, GIVEAWAY_TABS, applyDeps } from './live-common.js';
+import { mountObsBar } from './obs-bar.js';
 import { MAX_PRESETS } from '../widgets/settings.js';
 import { onLeavePage } from '../page-life.js';
 
 const OPTS_KEY = 'ovl.gwOpts';
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 const ACTIVE = ['open', 'closed', 'game'];
+
+const classic = (o) => o.mode === 'classic';
+/** Quando cada campo do sorteio vale (os outros ficam escondidos). */
+const GW_DEPS = {
+  style: classic,
+  revealTime: (o) => classic(o) && o.style !== 'instant',
+  gameBonus: (o) => !classic(o),
+  shooterWin: (o) => o.mode === 'shooter',
+  shooterTime: (o) => o.mode === 'shooter' && o.shooterWin === 'kills',
+  chatCommands: (o) => o.mode === 'arena' || o.mode === 'race',
+  onlyFollowers: (o) => o.platforms !== 'youtube',
+  subWeight: (o) => o.platforms !== 'youtube',
+  memberWeight: (o) => o.platforms !== 'twitch',
+  winnerMsg: (o) => o.announce,
+};
 
 function loadOpts() {
   try { return cleanGiveaway(JSON.parse(localStorage.getItem(OPTS_KEY) || '{}')); } catch (e) { return cleanGiveaway({}); }
@@ -41,8 +57,9 @@ export async function initGiveawayPage(root) {
   const box = root.querySelector('#lv-root');
   const me = await requireLogin(box, 'gw.title', 'gw.needLogin', () => initGiveawayPage(root));
   if (!me) return;
-  box.innerHTML = headHtml('gw.title', 'gw.lead');
+  box.innerHTML = headHtml('gw.title', 'gw.lead') + pageTabsHtml('gw.tabs', GIVEAWAY_TABS, '#sorteio');
   const show = noticer(box);
+  mountObsBar(box, { types: ['giveaway', 'minigame'], template: 'giveaway', name: t('gw.overlayName'), show }); // 0.10.0: URL do OBS no topo
   let opts = loadOpts();
   // Fase 6: predefinições com nome, salvas na conta (servem em qualquer computador)
   const settings = await loadSettings();
@@ -111,7 +128,11 @@ export async function initGiveawayPage(root) {
   ]);
 
   // ---------------------------------------------------------------- formulário
-  function modeHint() { $('[data-mode-hint]').textContent = t(`gw.modeHint.${opts.mode}`); }
+  // 0.10.0: cada opção só aparece quando vale para o modo e a animação escolhidos
+  function modeHint() {
+    $('[data-mode-hint]').textContent = t(`gw.modeHint.${opts.mode}`);
+    applyDeps($('[data-form]'), GW_DEPS, opts);
+  }
   modeHint();
 
   // ---------------------------------------------------------------- predefinições

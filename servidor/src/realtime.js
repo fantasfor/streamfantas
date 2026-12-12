@@ -46,6 +46,7 @@ import { providerConfigured } from './oauth.js';
 import { makeViewersStore } from './viewers-store.js';
 import { sanitizeSettings, sanitizePart, SETTINGS_PARTS, ALERT_TYPES } from '../../assets/js/widgets/settings.js';
 import { MEDIA_LIMITS, MEDIA_TYPES } from './media.js';
+import { TTS_VOICE_IDS } from '../../assets/js/tts.js';
 
 const WS_TICKET_SECONDS = 60;
 export const TWITCH_READ_SCOPES = ['user:read:chat', 'user:bot', 'channel:bot'];
@@ -342,9 +343,9 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       const lenHeader = request.headers.get('Content-Length');
       if (lenHeader === null || lenHeader === '') throw new AppError('length_required', 411);
       const size = Number(lenHeader);
-      if (!Number.isFinite(size) || size > MEDIA_LIMITS.fileBytes) throw new AppError('file_too_big', 413);
+      if (!Number.isFinite(size) || size > MEDIA_LIMITS.maxBytes) throw new AppError('file_too_big', 413);
       const bytes = new Uint8Array(await request.arrayBuffer());
-      if (bytes.length > MEDIA_LIMITS.fileBytes) throw new AppError('file_too_big', 413);
+      if (bytes.length > MEDIA_LIMITS.maxBytes) throw new AppError('file_too_big', 413);
       const res = await canal(uid).fetch(`https://canal/media/put?name=${encodeURIComponent(String(url.searchParams.get('name') || '').slice(0, 200))}`, {
         method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Ovl-Uid': uid }, body: bytes,
       });
@@ -365,7 +366,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       if (!r.ok) throw new AppError(r.error || 'not_found', 404);
       return json({ ok: true });
     }
-    const media = /^\/m\/([A-Za-z0-9_-]{20,400})\/([a-z0-9]{12})\.(png|jpg|gif|webp|mp3|ogg|wav)$/.exec(path);
+    const media = /^\/m\/([A-Za-z0-9_-]{20,400})\/([a-z0-9]{12})\.(png|jpg|gif|webp|mp3|ogg|wav|mp4|webm)$/.exec(path);
     if (media && (m === 'GET' || m === 'HEAD')) return serveMedia(request, media[1], media[2]);
 
     // 0.8.0: vitrine pública da loja (sem login). c = dono cifrado (como os arquivos enviados)
@@ -393,9 +394,17 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       'POST /api/realtime/ticket': async (uid) => json({ ok: true, ticket: await wsTicket({ uid, role: 'dash' }), realtime: Boolean(env.CANAL) }),
       'POST /api/test-event': async (uid) => {
         const body = await readBody(request);
-        const type = TEST_TYPES.includes(body.type) ? body.type : 'chat';
         const value = Number(body.value);
-        const e = testEvent(type, body.platform, now(), Number.isFinite(value) && value > 0 ? Math.min(value, 1e8) : undefined);
+        let e;
+        if (body.type === 'tts') {
+          // 0.10.0: TTS de teste (página TTS): o OBS fala o texto na voz escolhida
+          const text = String(body.text || '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 300) || 'Teste de voz do StreamFantas';
+          e = { ...testEvent('chat', body.platform, now()), kind: 'tts', text, voice: TTS_VOICE_IDS.includes(body.voice) ? body.voice : '' };
+          delete e.parts;
+        } else {
+          const type = TEST_TYPES.includes(body.type) ? body.type : 'chat';
+          e = testEvent(type, body.platform, now(), Number.isFinite(value) && value > 0 ? Math.min(value, 1e8) : undefined);
+        }
         const r = await callCanal(uid, '/event', { events: [e] });
         return json({ ok: true, event: e, sent: r.sent || 0 });
       },
@@ -544,7 +553,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
         return json(r);
       },
     };
-    const sp = /^\/api\/settings\/(alerts|goals|points|moderation|presets|commands)$/.exec(path);
+    const sp = /^\/api\/settings\/(alerts|goals|points|moderation|presets|commands|tts)$/.exec(path);
     if (sp && m === 'POST') {
       const uid = await sessionUid(request);
       return json(await saveSettings(uid, sp[1], await readBody(request, 300_000))); // perfis de alerta deixam maior

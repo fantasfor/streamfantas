@@ -5,18 +5,29 @@ import { t } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { LOGO } from '../icons.js';
-import { STORE_ITEM_SPEC, MAX_STORE, cleanBySpec } from '../widgets/settings.js';
+import { STORE_ITEM_SPEC, MAX_STORE, cleanBySpec, cleanCmdWord } from '../widgets/settings.js';
 import { safeImageUrl } from '../widgets/schema.js';
 import { wireMediaButtons } from './media-picker.js';
-import { requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, randomId } from './live-common.js';
+import { requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, randomId, applyDeps } from './live-common.js';
 
-// ordem dos campos no cartão do item
+// ordem dos campos no editor do item
 const ITEM_KEYS = {
   main: ['enabled', 'name', 'description', 'image', 'cost'],
   limits: ['stock', 'perUser', 'cooldown', 'userCooldown'],
-  what: ['action', 'sound', 'text', 'approval', 'needText'],
+  // 0.10.0: comando de compra direto, voz do TTS e o minigame
+  what: ['action', 'command', 'sound', 'voice', 'game', 'gameKeyword', 'gameMinutes', 'text', 'approval', 'needText'],
 };
-const TEMPLATES = ['hydrate', 'song', 'sound', 'vip'];
+// 0.10.0: campos que só valem para algumas ações
+const ITEM_DEPS = {
+  sound: (o) => o.action === 'alert' || o.action === 'sound',
+  text: (o) => o.action === 'alert' || o.action === 'message',
+  voice: (o) => o.action === 'tts',
+  game: (o) => o.action === 'game',
+  gameKeyword: (o) => o.action === 'game',
+  gameMinutes: (o) => o.action === 'game',
+  needText: (o) => o.action !== 'tts' && o.action !== 'game',
+};
+const TEMPLATES = ['hydrate', 'song', 'sound', 'vip', 'tts', 'arena'];
 
 export async function initStorePage(root) {
   const box = root.querySelector('#lv-root');
@@ -42,7 +53,10 @@ export async function initStorePage(root) {
           </div>
           <p class="auth-small">${esc(t('shop.itemsHint', { u: points.name }))}</p>
           <p class="auth-small">${esc(t('shop.templates'))} ${TEMPLATES.map((k) => `<button type="button" class="lv-link" data-tpl="${k}">${esc(t(`shop.tpl.${k}`))}</button>`).join(' · ')}</p>
-          <div data-items></div>
+          <div data-items>
+            <div class="vit-grid shop-cards" data-cards></div>
+            <div data-editor></div>
+          </div>
         </div>
       </div>
       <div class="lv-col">
@@ -89,44 +103,76 @@ export async function initStorePage(root) {
     return out.join(' ');
   }
 
-  function summary(it, i) {
+  // 0.10.0: cada item é um cartão igual ao da vitrine; "Editar" abre o formulário embaixo da grade
+  const buyCmd = (it, i) => `${it.command || `!resgatar ${i + 1}`}${it.needText || it.action === 'tts' ? ` ${t('vit.yourText')}` : ''}`;
+  function card(it, i) {
     const img = safeImageUrl(it.image);
-    return `${img ? `<img class="shop-thumb" src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : '<span class="shop-thumb shop-noimg" aria-hidden="true">?</span>'}
-      <span class="shop-sum"><code>${i + 1}</code> <strong>${esc(it.name)}</strong> · ${esc(fmt(it.cost))} ${esc(points.name)} ${badges(it)}</span>`;
+    const sel = it.id === openId;
+    return `
+      <article class="vit-card shop-card ${sel ? 'is-sel' : ''} ${it.enabled ? '' : 'is-out'} ${stockOf(it.id).left === 0 ? 'is-out' : ''}">
+        ${img ? `<img class="vit-img" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="vit-img vit-noimg" aria-hidden="true">★</div>'}
+        <div class="vit-body">
+          <h3>${esc(it.name)}</h3>
+          ${it.description ? `<p>${esc(it.description)}</p>` : ''}
+          <p class="vit-price"><strong>${esc(fmt(it.cost))}</strong> ${esc(points.name)}</p>
+          <p class="vit-cmd"><code>${esc(buyCmd(it, i))}</code></p>
+          <p class="shop-tags"><span class="tag">${esc(t(`pt.i.action.${it.action}`))}</span> ${badges(it)}</p>
+          <button type="button" class="gb-btn small ${sel ? 'primary' : ''}" data-edit="${i}" aria-expanded="${sel}">${esc(t(sel ? 'shop.editing' : 'shop.edit'))}</button>
+        </div>
+      </article>`;
+  }
+
+  function renderCards() {
+    $('[data-count]').textContent = `(${points.store.length}/${MAX_STORE})`;
+    $('[data-add]').disabled = points.store.length >= MAX_STORE;
+    $('[data-cards]').innerHTML = points.store.length ? points.store.map(card).join('') : `<p>${esc(t('pt.storeEmpty'))}</p>`;
+  }
+
+  function renderEditor() {
+    const i = points.store.findIndex((x) => x.id === openId);
+    const ed = $('[data-editor]');
+    if (i < 0) { ed.innerHTML = ''; return; }
+    const it = points.store[i];
+    const st = stockOf(it.id);
+    ed.innerHTML = `
+      <div class="lv-item shop-editor" data-item="${i}">
+        <div class="lv-row lv-between">
+          <h3>${esc(t('shop.editTitle', { n: it.name }))}</h3>
+          <button type="button" class="gb-btn small" data-close-edit>${esc(t('md.close'))}</button>
+        </div>
+        <h3 class="shop-sub">${esc(t('shop.sec.main'))}</h3>
+        ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.main)}
+        <h3 class="shop-sub">${esc(t('shop.sec.what'))}</h3>
+        ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.what)}
+        <p class="auth-small">${esc(t('shop.cmdHint'))}</p>
+        <p class="auth-small" data-hint-text>${esc(t('shop.textHint'))}</p>
+        <p class="auth-small" data-hint-game>${esc(t('shop.gameHint'))}</p>
+        <h3 class="shop-sub">${esc(t('shop.sec.limits'))}</h3>
+        ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.limits)}
+        <p class="auth-small"><span data-sold>${esc(t('shop.sold', { n: st.sold }))}</span> <button type="button" class="lv-link" data-restock="${esc(it.id)}">${esc(t('shop.restock'))}</button></p>
+        <div class="lv-row">
+          <button type="button" class="gb-btn small" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('shop.moveLeft'))}">◀</button>
+          <button type="button" class="gb-btn small" data-move="${i}" data-dir="1" ${i === points.store.length - 1 ? 'disabled' : ''} aria-label="${esc(t('shop.moveRight'))}">▶</button>
+          <button type="button" class="gb-btn small danger" data-del="${i}">${esc(t('ed.remove'))}</button>
+        </div>
+      </div>`;
+    editorDeps();
+  }
+
+  function editorDeps() {
+    const ed = $('[data-editor] [data-item]');
+    const it = ed && points.store[Number(ed.dataset.item)];
+    if (!it) return;
+    applyDeps(ed, ITEM_DEPS, it);
+    ed.querySelector('[data-hint-text]').hidden = !ITEM_DEPS.text(it);
+    ed.querySelector('[data-hint-game]').hidden = it.action !== 'game';
   }
 
   function renderItems() {
-    $('[data-count]').textContent = `(${points.store.length}/${MAX_STORE})`;
-    $('[data-add]').disabled = points.store.length >= MAX_STORE;
-    $('[data-items]').innerHTML = points.store.length ? points.store.map((it, i) => {
-      const st = stockOf(it.id);
-      return `
-      <details class="lv-item shop-item" data-item="${i}" ${it.id === openId ? 'open' : ''}>
-        <summary>${summary(it, i)}</summary>
-        <h3 class="shop-sub">${esc(t('shop.sec.main'))}</h3>
-        ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.main)}
-        <h3 class="shop-sub">${esc(t('shop.sec.limits'))}</h3>
-        ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.limits)}
-        <p class="auth-small">${esc(t('shop.sold', { n: st.sold }))} <button type="button" class="lv-link" data-restock="${esc(it.id)}">${esc(t('shop.restock'))}</button></p>
-        <h3 class="shop-sub">${esc(t('shop.sec.what'))}</h3>
-        ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.what)}
-        <p class="auth-small">${esc(t('shop.textHint'))}</p>
-        <div class="lv-row">
-          <button type="button" class="gb-btn small" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>▲</button>
-          <button type="button" class="gb-btn small" data-move="${i}" data-dir="1" ${i === points.store.length - 1 ? 'disabled' : ''}>▼</button>
-          <button type="button" class="gb-btn small danger" data-del="${i}">${esc(t('ed.remove'))}</button>
-        </div>
-      </details>`;
-    }).join('') : `<p>${esc(t('pt.storeEmpty'))}</p>`;
+    renderCards();
+    renderEditor();
   }
-
-  function refreshSummaries() {
-    box.querySelectorAll('[data-item]').forEach((row) => {
-      const i = Number(row.dataset.item);
-      const it = points.store[i];
-      if (it) row.querySelector('summary').innerHTML = summary(it, i);
-    });
-  }
+  const refreshSummaries = renderCards;
 
   const who = (r) => `<span class="lv-plat ${r.p === 'youtube' ? 'youtube' : 'twitch'}">${LOGO[r.p === 'youtube' ? 'youtube' : 'twitch']}</span> <strong>${esc(r.n)}</strong>`;
 
@@ -153,13 +199,23 @@ export async function initStorePage(root) {
     if (!row) return;
     const it = points.store[Number(row.dataset.item)];
     if (!readField(ev.target, STORE_ITEM_SPEC, it)) return;
+    if (ev.target.dataset.k === 'command' || ev.target.dataset.k === 'gameKeyword') return; // limpa ao sair do campo (abaixo)
+    if (ev.target.dataset.k === 'action') editorDeps();
     refreshSummaries();
     saver.schedule();
   });
-  $('[data-items]').addEventListener('toggle', (ev) => {
-    const row = ev.target.closest && ev.target.closest('[data-item]');
-    if (row && row.open) openId = points.store[Number(row.dataset.item)].id;
-  }, true);
+  // comando: uma palavra, minúscula, com ! (igual ao servidor)
+  $('[data-items]').addEventListener('change', (ev) => {
+    const k = ev.target.dataset && ev.target.dataset.k;
+    if (k !== 'command' && k !== 'gameKeyword') return;
+    const row = ev.target.closest('[data-item]');
+    const it = row && points.store[Number(row.dataset.item)];
+    if (!it) return;
+    it[k] = cleanCmdWord(ev.target.value, k === 'command' ? '' : '!entrar');
+    ev.target.value = it[k];
+    refreshSummaries();
+    saver.schedule();
+  });
 
   function addItem(base) {
     if (points.store.length >= MAX_STORE) return;
@@ -180,8 +236,32 @@ export async function initStorePage(root) {
         song: { name: t('shop.tpl.song'), description: t('shop.tplDesc.song'), cost: 500, action: 'alert', approval: true, needText: true, userCooldown: 600 },
         sound: { name: t('shop.tpl.sound'), description: t('shop.tplDesc.sound'), cost: 100, action: 'sound', cooldown: 30 },
         vip: { name: t('shop.tpl.vip'), description: t('shop.tplDesc.vip'), cost: 20000, action: 'alert', approval: true, stock: 3, perUser: 1 },
+        // 0.10.0
+        tts: { name: t('shop.tpl.tts'), description: t('shop.tplDesc.tts'), cost: 300, action: 'tts', command: '!falar', needText: true, cooldown: 15 },
+        arena: { name: t('shop.tpl.arena'), description: t('shop.tplDesc.arena'), cost: 1000, action: 'game', command: '!arena', game: 'arena', gameKeyword: '!entrar', gameMinutes: 1, cooldown: 300 },
       }[k];
       addItem(base);
+      return;
+    }
+    const edit = ev.target.closest('[data-edit]');
+    if (edit) {
+      const it = points.store[Number(edit.dataset.edit)];
+      openId = openId === it.id ? '' : it.id;
+      renderItems();
+      const ed = $('[data-editor] [data-item]');
+      if (ed) {
+        ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const first = ed.querySelector('input, select');
+        if (first) first.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (ev.target.closest('[data-close-edit]')) {
+      const i = points.store.findIndex((x) => x.id === openId);
+      openId = '';
+      renderItems();
+      const b = box.querySelector(`[data-edit="${i}"]`);
+      if (b) b.focus();
       return;
     }
     const del = ev.target.closest('[data-del]');
@@ -254,11 +334,9 @@ export async function initStorePage(root) {
     shop = m.shop;
     renderQueue();
     refreshSummaries();
-    box.querySelectorAll('[data-item]').forEach((row) => {
-      const it = points.store[Number(row.dataset.item)];
-      const sold = row.querySelector('[data-restock]');
-      if (it && sold) sold.parentElement.firstChild.textContent = `${t('shop.sold', { n: stockOf(it.id).sold })} `;
-    });
+    const row = box.querySelector('[data-editor] [data-item]');
+    const it = row && points.store[Number(row.dataset.item)];
+    if (it) row.querySelector('[data-sold]').textContent = t('shop.sold', { n: stockOf(it.id).sold });
     if (shop.queue.length > before) show(t('shop.newInQueue'), 'ok');
   });
 }

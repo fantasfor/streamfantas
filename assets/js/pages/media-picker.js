@@ -8,8 +8,11 @@ import { esc, errorText } from '../util.js';
 const ACCEPT = {
   image: 'image/png,image/jpeg,image/gif,image/webp',
   audio: 'audio/mpeg,audio/ogg,audio/wav,audio/x-wav,.mp3,.ogg,.wav',
+  // 0.10.0: imagem ou vídeo (alertas)
+  visual: 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,.mp4,.webm',
 };
 const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_VIDEO = 20 * 1024 * 1024; // 0.10.0
 
 /** Botões que vão logo depois do campo de link. */
 export function mediaButtonsHtml(media) {
@@ -22,6 +25,10 @@ export function mediaButtonsHtml(media) {
 
 const kb = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const isImage = (f) => ['png', 'jpg', 'gif', 'webp'].includes(f.ext);
+const isVideo = (f) => ['mp4', 'webm'].includes(f.ext);
+const isAudio = (f) => !isImage(f) && !isVideo(f);
+/** Quais arquivos aparecem em "Meus arquivos" para cada tipo de campo. */
+const FITS = { image: isImage, audio: isAudio, visual: (f) => isImage(f) || isVideo(f) };
 
 /** Põe o endereço no campo e avisa o formulário (como se a pessoa tivesse digitado). */
 function setField(input, url) {
@@ -37,7 +44,8 @@ function fieldFor(btn) {
 }
 
 export async function uploadFile(file) {
-  if (file.size > MAX_BYTES) return { ok: false, error: 'file_too_big' };
+  const video = /^video\//.test(file.type) || /\.(mp4|webm)$/i.test(file.name);
+  if (file.size > (video ? MAX_VIDEO : MAX_BYTES)) return { ok: false, error: 'file_too_big' };
   const bytes = await file.arrayBuffer();
   const r = await api(`/api/media/upload?name=${encodeURIComponent(file.name.slice(0, 120))}`, { method: 'POST', raw: bytes });
   return r.ok ? { ok: true, file: r.data.file } : { ok: false, error: r.data.error || 'offline' };
@@ -96,7 +104,7 @@ export async function openLibrary(media, onPick, show) {
       dlg.innerHTML = `<p>${esc(errorText(r.data.error || 'offline'))}</p><button type="button" class="gb-btn" data-close>${esc(t('md.close'))}</button>`;
       return;
     }
-    const files = r.data.files.filter((f) => !media || (media === 'image' ? isImage(f) : !isImage(f)));
+    const files = r.data.files.filter((f) => !media || !FITS[media] || FITS[media](f));
     const lim = r.data.limits;
     dlg.innerHTML = `
       <div class="md-head">
@@ -108,12 +116,12 @@ export async function openLibrary(media, onPick, show) {
       <div class="md-grid">
         ${files.length ? files.map((f) => `
           <div class="md-item">
-            ${isImage(f) ? `<img src="${esc(f.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="md-audio" aria-hidden="true">♪</span>'}
+            ${isImage(f) ? `<img src="${esc(f.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : isVideo(f) ? `<video src="${esc(f.url)}" muted preload="metadata" playsinline></video>` : '<span class="md-audio" aria-hidden="true">♪</span>'}
             <span class="md-name" title="${esc(f.name)}">${esc(f.name)}</span>
             <small>${esc(kb(f.size))}</small>
             <span class="md-actions">
               ${onPick ? `<button type="button" class="gb-btn small primary" data-pick="${esc(f.url)}">${esc(t('md.use'))}</button>` : ''}
-              ${!isImage(f) ? `<button type="button" class="gb-btn small" data-play="${esc(f.url)}" aria-label="${esc(t('md.play'))}">▶</button>` : ''}
+              ${isAudio(f) ? `<button type="button" class="gb-btn small" data-play="${esc(f.url)}" aria-label="${esc(t('md.play'))}">▶</button>` : ''}
               <button type="button" class="gb-btn small danger" data-del="${esc(f.id)}" aria-label="${esc(t('md.delete'))}">✕</button>
             </span>
           </div>`).join('') : `<p class="auth-small">${esc(t('md.empty'))}</p>`}

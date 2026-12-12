@@ -5,6 +5,7 @@
 import { cleanProp } from './schema.js';
 import { cleanGiveaway } from '../games/giveaway-spec.js';
 import { cleanCommands } from '../commands-spec.js';
+import { TTS_VOICE_IDS, DEFAULT_VOICE } from '../tts.js';
 
 export const ALERT_TYPES = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 // de onde vem cada alerta (para o painel mostrar o ícone certo)
@@ -50,7 +51,7 @@ export const ALERT_SPEC = {
   enabled: bool(true),
   text: { type: 'text', max: 200, def: '' },
   showMessage: bool(true),
-  image: { type: 'url', max: 600, def: '', media: 'image' },
+  image: { type: 'url', max: 600, def: '', media: 'visual' }, // 0.10.0: imagem ou vídeo (MP4/WEBM)
   imageSize: num(0, 0, 800, 10), // 0 = tamanho automático
   sound: { type: 'url', max: 600, def: '', media: 'audio' },
   volume: num(70, 0, 100, 5),
@@ -78,7 +79,7 @@ export const ALERT_GROUPS = {
 export const VARIATION_SPEC = {
   min: num(1000, 1, 100000000),
   text: { type: 'text', max: 200, def: '' },
-  image: { type: 'url', max: 600, def: '', media: 'image' },
+  image: { type: 'url', max: 600, def: '', media: 'visual' },
   sound: { type: 'url', max: 600, def: '', media: 'audio' },
   accentColor: { type: 'color', def: '#ffd166' },
 };
@@ -90,6 +91,23 @@ export const ALERTS_GLOBAL_SPEC = {
   ttsVolume: num(80, 0, 100, 5),
   ttsMaxChars: num(150, 20, 300),
   ttsMinValue: num(0, 0, 100000000),
+  // 0.10.0: voz escolhida ('auto' = voz do computador no idioma acima, como antes)
+  ttsVoice: { type: 'select', options: ['auto', ...TTS_VOICE_IDS], def: 'auto', voices: true },
+};
+
+// 0.10.0: aba TTS. TTS pago com pontos pelo chat (!tts texto) e a voz padrão de tudo que fala.
+export const TTS_SPEC = {
+  enabled: bool(false),
+  command: { type: 'text', max: 24, def: '!tts' },
+  cost: num(100, 0, 1000000000),
+  voice: { type: 'select', options: TTS_VOICE_IDS, def: DEFAULT_VOICE, voices: true },
+  viewerVoice: bool(true),          // quem manda pode escolher a voz: !tts brian hello
+  who: { type: 'select', options: ['all', 'sub'], def: 'all' },
+  volume: num(80, 0, 100, 5),
+  maxChars: num(200, 20, 300),
+  cooldown: num(10, 0, 3600),       // segundos entre dois TTS (de qualquer pessoa)
+  userCooldown: num(60, 0, 86400),  // segundos entre dois TTS da mesma pessoa
+  showText: bool(true),             // mostra o texto na tela (no widget de alertas) enquanto fala
 };
 
 export const GOAL_SPEC = {
@@ -125,7 +143,8 @@ export const STORE_ITEM_SPEC = {
   enabled: bool(true),
   name: { type: 'text', max: 40, def: 'Recompensa' },
   cost: num(100, 1, 1000000000),
-  action: { type: 'select', options: ['sound', 'alert', 'message'], def: 'alert' },
+  // 0.10.0: 'tts' (fala o texto de quem comprou) e 'game' (abre um minigame no chat)
+  action: { type: 'select', options: ['alert', 'sound', 'message', 'tts', 'game'], def: 'alert' },
   sound: { type: 'url', max: 600, def: '', media: 'audio' },
   text: { type: 'text', max: 200, def: '' },
   cooldown: num(30, 0, 3600),
@@ -137,6 +156,12 @@ export const STORE_ITEM_SPEC = {
   userCooldown: num(0, 0, 86400),   // segundos entre resgates da mesma pessoa
   approval: bool(false),            // vai para a fila: o streamer aprova (toca o alerta) ou recusa (devolve os pontos)
   needText: bool(false),            // pede um texto junto (ex.: "!resgatar 2 nome da música")
+  // 0.10.0: comando de compra direto (ex.: !arena) e opções das ações novas
+  command: { type: 'text', max: 24, def: '' },
+  voice: { type: 'select', options: ['default', ...TTS_VOICE_IDS], def: 'default', voices: true },
+  game: { type: 'select', options: ['arena', 'shooter', 'race'], def: 'arena' },
+  gameKeyword: { type: 'text', max: 24, def: '!entrar' },
+  gameMinutes: num(1, 1, 10),
 };
 
 export const MOD_SPEC = {
@@ -245,14 +270,31 @@ function cleanPoints(raw) {
     const id = cleanId(it && it.id, `item${i + 1}`);
     if (seen.has(id)) continue;
     seen.add(id);
-    store.push({ id, ...cleanBySpec(STORE_ITEM_SPEC, it) });
+    const item = { id, ...cleanBySpec(STORE_ITEM_SPEC, it) };
+    item.command = cleanCmdWord(item.command, '');
+    item.gameKeyword = cleanCmdWord(item.gameKeyword, '!entrar');
+    if (item.action === 'tts') item.needText = true; // TTS sem texto não tem o que falar
+    store.push(item);
   }
   const out = cleanBySpec(POINTS_SPEC, src);
   out.name = out.name.trim() || 'pontos';
   return { ...out, store };
 }
 
-export const SETTINGS_PARTS = ['alerts', 'goals', 'points', 'moderation', 'presets', 'commands'];
+/** Comando de uma palavra, minúsculo, começando com ! (vazio = sem comando). */
+export function cleanCmdWord(v, fallback) {
+  const w = String(v || '').trim().toLowerCase().split(/\s+/)[0].replace(/[^\p{L}\p{N}!_-]/gu, '').slice(0, 24);
+  if (!w || w === '!') return fallback;
+  return w.startsWith('!') ? w : `!${w}`;
+}
+
+function cleanTts(raw) {
+  const o = cleanBySpec(TTS_SPEC, raw);
+  o.command = cleanCmdWord(o.command, '!tts');
+  return o;
+}
+
+export const SETTINGS_PARTS = ['alerts', 'goals', 'points', 'moderation', 'presets', 'commands', 'tts'];
 
 export function sanitizePart(part, raw) {
   switch (part) {
@@ -262,6 +304,7 @@ export function sanitizePart(part, raw) {
     case 'moderation': return cleanBySpec(MOD_SPEC, raw);
     case 'presets': return cleanPresets(raw);
     case 'commands': return cleanCommands(raw); // 0.7.0: aba Comandos
+    case 'tts': return cleanTts(raw); // 0.10.0: aba TTS
     default: return null;
   }
 }
