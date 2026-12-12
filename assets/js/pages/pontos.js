@@ -12,7 +12,7 @@ import {
 
 const GROUPS = {
   earn: ['enabled', 'name', 'perMinute', 'perMessage', 'messageCooldown', 'follow', 'sub', 'member', 'bitsPer100', 'superchatPerUnit'],
-  cmds: ['cmdPontos', 'cmdTop', 'cmdDar', 'cmdLoja', 'allowUnite', 'replyYouTube'],
+  cmds: ['cmdPontos', 'cmdTop', 'cmdLoja', 'allowUnite', 'replyYouTube'], // 0.10.1: sem o !dar
 };
 
 export async function initPointsPage(root) {
@@ -48,7 +48,7 @@ export async function initPointsPage(root) {
         <div class="panel">
           <h2>${esc(t('pt.cmds'))}</h2>
           <div data-form="cmds">${formHtml('pt.f', POINTS_SPEC, points, GROUPS.cmds)}</div>
-          <ul class="lv-cmds">${['pontos', 'top', 'dar', 'loja', 'resgatar', 'unir'].map((c) => `<li><code>!${c}</code> ${esc(t(`pt.cmd.${c}`))}</li>`).join('')}</ul>
+          <ul class="lv-cmds">${['pontos', 'top', 'loja', 'resgatar', 'unir'].map((c) => `<li><code>!${c}</code> ${esc(t(`pt.cmd.${c}`))}</li>`).join('')}</ul>
           <p class="auth-small">${esc(t('pt.cmdsHint'))}</p>
         </div>
         <div class="panel">
@@ -73,7 +73,8 @@ export async function initPointsPage(root) {
             <h2>${esc(t('pt.ranking'))} <span class="auth-small" data-total></span></h2>
             <label class="ed-field lv-small"><span>${esc(t('pt.search'))}</span><input type="search" data-search maxlength="40"></label>
           </div>
-          <p class="auth-small" data-merge-hint>${esc(t('pt.mergeHint'))}</p>
+          <p class="auth-small">${esc(t('pt.mergeHint'))}</p>
+          <p class="auth-small" data-merge-hint hidden></p>
           <div class="lv-table-wrap"><table class="lv-table">
             <thead><tr><th>#</th><th>${esc(t('pt.col.name'))}</th><th>${esc(t('pt.col.pts'))}</th><th>${esc(t('pt.col.actions'))}</th></tr></thead>
             <tbody data-rows></tbody>
@@ -176,14 +177,15 @@ export async function initPointsPage(root) {
     } else if (b.dataset.act === 'merge') {
       if (!mergeFrom || mergeFrom === key) {
         mergeFrom = mergeFrom === key ? null : key;
-        $('[data-merge-hint]').textContent = t(mergeFrom ? 'pt.mergeNext' : 'pt.mergeHint');
+        $('[data-merge-hint]').textContent = mergeFrom ? t('pt.mergeNext') : '';
+        $('[data-merge-hint]').hidden = !mergeFrom; // 0.10.1: à vista só durante a união
         loadRanking();
         return;
       }
       if (!window.confirm(t('pt.confirmMerge'))) return;
       r = await api('/api/points/merge', { method: 'POST', body: { a: mergeFrom, b: key } });
       mergeFrom = null;
-      $('[data-merge-hint]').textContent = t('pt.mergeHint');
+      $('[data-merge-hint]').hidden = true;
     }
     if (r && !r.ok) show(errorText(r.data.error || 'offline'));
     loadRanking();

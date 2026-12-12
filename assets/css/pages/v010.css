@@ -149,3 +149,33 @@
 @media (min-width: 901px) {
   .shop-editor .ed-props-grid > .ed-wide:has(> input[type="text"]) { grid-column: span 2; }
 }
+
+/* ---------------------------------------------------------------- 0.10.1 */
+/* ajustes em %: barra de arrastar com o valor ao lado */
+.ed-slider-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.ed-field input[type="range"] { flex: 1 1 auto; min-width: 0; min-height: 0 !important; height: 24px; padding: 0; border: 0; background: transparent; accent-color: var(--accent, #a970ff); cursor: pointer; box-shadow: none; }
+.ed-slider-val { flex: none; min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+/* multichat: a lista usa a aparência do chat do OBS */
+.mc-list-wrap { position: relative; box-sizing: border-box; overflow: hidden; }
+.mc-list-wrap > .mc-list { position: relative; z-index: 1; }
+.mc-list.mc-looked { background: transparent; border-color: transparent; }
+.mc-list.mc-looked .mc-row { margin: 0; }
+.mc-list.mc-looked .mc-row:hover { filter: brightness(1.15); }
+.mc-list.mc-looked .mc-time { color: inherit; opacity: .55; text-shadow: none; }
+/* vitrine com o visual escolhido na Loja */
+.vit-custom { position: relative; isolation: isolate; padding: 18px; border-radius: 6px; background: var(--vit-bg); color: var(--vit-text); font-family: var(--vit-font); }
+.vit-custom::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--vit-img) center / cover no-repeat; opacity: var(--vit-img-op); pointer-events: none; }
+.vit-custom h1, .vit-custom h2, .vit-custom h3, .vit-custom p, .vit-custom .auth-small { color: inherit; font-family: inherit; }
+.vit-custom .page-head p, .vit-custom .auth-small { opacity: .85; }
+.vit-custom .panel, .vit-custom .vit-card { background: var(--vit-card); border-color: color-mix(in srgb, var(--vit-accent) 35%, transparent); color: var(--vit-text); }
+.vit-custom .vit-price strong, .vit-custom .vit-noimg { color: var(--vit-accent); }
+.vit-custom code { border-color: color-mix(in srgb, var(--vit-accent) 45%, transparent); color: inherit; }
+.shop-look-preview { margin-top: 12px; }
+.shop-look-preview .vit-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+/* editor: atalhos e dica do celular só no "?" do título, em qualquer largura */
+.editor-page .ed-keys { display: none !important; }
+/* editor: alertas configurados no painel */
+.ed-alert-cfg { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--btn-line); }
+.ed-alert-cfg .ed-props-title { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
+/* barras deslizantes: no celular ocupam a linha inteira da grade */
+@media (max-width: 560px) { .ed-props-grid > .ed-slider { grid-column: 1 / -1; } }

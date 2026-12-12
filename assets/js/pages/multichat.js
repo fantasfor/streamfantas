@@ -5,7 +5,10 @@ import { esc, errorText, PROVIDER_LABEL } from '../util.js';
 import { connectRealtime } from '../realtime.js';
 import { onLeavePage } from '../page-life.js';
 import { needLoginHtml, wireDevLogin } from './need-login.js';
-import { eventPhrase, safeEmote, nameColor, platformIcon, badgeLabel, renderOverlay } from '../widgets/render.js';
+import {
+  eventPhrase, safeEmote, nameColor, platformIcon, badgeLabel, renderOverlay, paintChatRow, paintChatName, paintChatBox,
+} from '../widgets/render.js';
+import { wireMediaButtons } from './media-picker.js';
 import { LOGO } from '../icons.js';
 import { WIDGETS } from '../widgets/schema.js';
 import { fieldHtml, readField } from './live-common.js';
@@ -16,12 +19,15 @@ import { mountObsBar } from './obs-bar.js';
 const CHAT_GROUPS = {
   text: ['font', 'fontSize', 'textColor', 'lineHeight', 'textOutline', 'shadow'],
   names: ['nameColorMode', 'nameColor', 'nameBold', 'showPlatform', 'showBadges'],
-  box: ['msgBgColor', 'msgBgOpacity', 'radius', 'padding', 'gap', 'platformBorder', 'inline', 'bgColor', 'bgOpacity'],
+  box: ['msgBgColor', 'msgBgOpacity', 'radius', 'padding', 'gap', 'msgBorderWidth', 'msgBorderColor', 'msgBorderOpacity', 'platformBorder', 'inline'],
+  // 0.10.1: a caixa inteira do chat (fundo, imagem de fundo e borda)
+  panel: ['bgColor', 'bgOpacity', 'bgImage', 'bgImageFit', 'bgImageOpacity', 'boxRadius', 'boxPadding', 'boxBorderWidth', 'boxBorderColor', 'boxBorderImage', 'boxBorderSlice'],
   behavior: ['platforms', 'maxMessages', 'hideAfter', 'direction', 'animation', 'hideCommands', 'hideBots', 'botNames'],
 };
 const CHAT_SPEC = WIDGETS.chat.props;
 
 const MAX_ROWS = 300;
+const LOOK_KEY = 'sf.mcLook'; // 0.10.1: último chat aberto em "Aparência no OBS"
 const TESTS = ['chat', 'follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'member'];
 
 function el(tag, cls, text) {
@@ -31,8 +37,8 @@ function el(tag, cls, text) {
   return n;
 }
 
-/** Uma linha do chat no painel (texto só por textContent). */
-function rowNode(e) {
+/** Uma linha do chat no painel (texto só por textContent). p = aparência do chat do OBS (0.10.1) ou null. */
+function rowNode(e, p = null) {
   const lang = getLang();
   const row = el('div', `mc-row ${e.kind === 'chat' ? '' : 'mc-event'} ${e.test ? 'mc-test' : ''}`);
   row.dataset.id = e.id;
@@ -47,6 +53,10 @@ function rowNode(e) {
   }
   const name = el('span', 'mc-name', (e.user && e.user.name) || '?');
   name.style.color = nameColor(e.user);
+  if (p) {
+    paintChatRow(row, e, p);
+    paintChatName(name, e, p);
+  }
   row.appendChild(name);
   const text = el('span', 'mc-text');
   if (e.kind === 'chat') {
@@ -94,10 +104,11 @@ export async function initMultichatPage(root, params) {
     <div class="mc-notice" aria-live="polite">${notice}</div>
     <div class="mc-grid">
       <div class="panel mc-chat">
-        <h2>${esc(t('mc.chat'))}</h2>
-        <div class="mc-list" data-list role="log" aria-live="polite">
+        <h2>${esc(t('mc.chat'))} <span class="tag" data-list-look hidden></span></h2>
+        <p class="auth-small">${esc(t('mc.listLookHint'))}</p>
+        <div class="mc-list-wrap" data-list-wrap><div class="mc-list" data-list role="log" aria-live="polite">
           <p class="mc-empty" data-empty>${esc(t('mc.empty'))}</p>
-        </div>
+        </div></div>
         <form class="mc-send" data-send autocomplete="off">
           <label class="sr-only" for="mc-platform">${esc(t('mc.sendTo'))}</label>
           <select id="mc-platform" data-platform></select>
@@ -157,20 +168,56 @@ export async function initMultichatPage(root, params) {
 
   // ---------------------------------------------------------------- lista de mensagens
   const seen = new Set();
+  const rows = []; // eventos mostrados (para redesenhar quando a aparência muda)
+  let listLook = null; // 0.10.1: aparência do chat do OBS aplicada na lista daqui
+  const listWrap = box.querySelector('[data-list-wrap]');
   function addEvent(e, scroll = true) {
     if (!e || !e.id) return;
     if (e.kind === 'deleted') {
       const n = list.querySelector(`[data-id="${CSS.escape(e.target || '')}"]`);
       if (n) n.classList.add('mc-deleted');
+      const r = rows.find((x) => x.id === e.target);
+      if (r) r.deleted = true;
       return;
     }
     if (seen.has(e.id)) return;
     seen.add(e.id);
+    rows.push(e);
+    if (rows.length > MAX_ROWS) rows.shift();
     empty.hidden = true;
     const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-    list.appendChild(rowNode(e));
+    list.appendChild(rowNode(e, listLook));
     while (list.querySelectorAll('.mc-row').length > MAX_ROWS) list.querySelector('.mc-row').remove();
     if (scroll && nearBottom) list.scrollTop = list.scrollHeight;
+  }
+
+  /** 0.10.1: a lista do chat usa a mesma aparência do chat do OBS (fonte, cores, fundos, bordas). */
+  function applyListLook(p, name) {
+    listLook = p ? { ...p } : null;
+    list.classList.toggle('mc-looked', Boolean(p));
+    if (p) {
+      list.style.fontFamily = `'${p.font}', sans-serif`;
+      list.style.fontSize = `${Math.min(22, Math.max(12, p.fontSize))}px`;
+      list.style.color = p.textColor;
+      list.style.lineHeight = String((p.lineHeight || 130) / 100);
+      list.style.gap = `${Math.min(p.gap, 16)}px`;
+      list.style.textShadow = p.shadow ? '0 1px 2px rgba(0,0,0,.85)' : 'none';
+      paintChatBox(listWrap, p);
+    } else {
+      ['fontFamily', 'fontSize', 'color', 'lineHeight', 'gap', 'textShadow'].forEach((k) => { list.style[k] = ''; });
+      paintChatBox(listWrap, { bgOpacity: 0 });
+    }
+    const note = box.querySelector('[data-list-look]');
+    note.hidden = !p;
+    note.textContent = p ? t('mc.listLookTag', { name }) : '';
+    const keepBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    list.querySelectorAll('.mc-row').forEach((n) => n.remove());
+    for (const e of rows) {
+      const n = rowNode(e, listLook);
+      if (e.deleted) n.classList.add('mc-deleted');
+      list.appendChild(n);
+    }
+    if (keepBottom) list.scrollTop = list.scrollHeight;
   }
 
   // ---------------------------------------------------------------- fontes (Twitch / YouTube)
@@ -336,7 +383,7 @@ export async function initMultichatPage(root, params) {
   }
   const lookRo = new ResizeObserver(fitLook);
 
-  async function openLook(id) {
+  async function openLook(id, scroll = true) {
     const r = await api(`/api/overlays/${encodeURIComponent(id)}`);
     if (!r.ok) { show(errorText(r.data.error || 'offline')); return; }
     const overlay = r.data.overlay;
@@ -360,7 +407,9 @@ export async function initMultichatPage(root, params) {
     lookRo.observe(box.querySelector('[data-look-wrap]'));
     fitLook();
     loadVersions();
-    lookBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    applyListLook(widget.props, overlay.name);
+    try { localStorage.setItem(LOOK_KEY, overlay.id); } catch (e) { /* ignora */ }
+    if (scroll) lookBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   // 0.10.0: campos que só valem com outra opção ligada ficam escondidos (menos poluição)
@@ -368,6 +417,13 @@ export async function initMultichatPage(root, params) {
     nameColor: (p) => p.nameColorMode === 'custom',
     bgColor: (p) => p.bgOpacity > 0,
     botNames: (p) => p.hideBots,
+    msgBorderColor: (p) => p.msgBorderWidth > 0,
+    msgBorderOpacity: (p) => p.msgBorderWidth > 0,
+    bgImageFit: (p) => Boolean(p.bgImage),
+    bgImageOpacity: (p) => Boolean(p.bgImage),
+    boxBorderColor: (p) => p.boxBorderWidth > 0 && !p.boxBorderImage,
+    boxBorderImage: (p) => p.boxBorderWidth > 0,
+    boxBorderSlice: (p) => p.boxBorderWidth > 0 && Boolean(p.boxBorderImage),
   };
   function lookDeps() {
     if (!look) return;
@@ -381,6 +437,7 @@ export async function initMultichatPage(root, params) {
     if (!look || !readField(ev.target, CHAT_SPEC, look.widget.props)) return;
     lookDeps();
     look.view.update({ widgets: [{ ...look.widget, x: 0, y: 0 }] });
+    applyListLook(look.widget.props, look.overlay.name);
     box.querySelector('[data-look-save]').textContent = t('ed.saving');
     clearTimeout(look.timer);
     look.timer = setTimeout(saveLook, 700);
@@ -394,7 +451,7 @@ export async function initMultichatPage(root, params) {
   box.querySelector('[data-look-close]').addEventListener('click', () => {
     lookBox.hidden = true;
     if (look) { clearTimeout(look.timer); saveLook(); look.view.destroy(); }
-    look = null;
+    look = null; // a lista continua com a aparência (só fecha o formulário)
     loadVersions();
   });
   box.querySelector('[data-look-copy]').addEventListener('click', async () => {
@@ -421,7 +478,15 @@ export async function initMultichatPage(root, params) {
     obsBar.reload(r.data.overlay.id);
     await openLook(r.data.overlay.id);
   });
-  loadVersions();
+  // 0.10.1: ao abrir a página, a aparência do último chat usado (ou do primeiro) já aparece na prévia e na lista
+  wireMediaButtons(box, show);
+  loadVersions().then(() => {
+    if (look || !versions.length) return;
+    let last = '';
+    try { last = localStorage.getItem(LOOK_KEY) || ''; } catch (e) { /* ignora */ }
+    const v = versions.find((o) => o.id === last) || versions[0];
+    openLook(v.id, false);
+  });
 
   // ---------------------------------------------------------------- tempo real
   const conn = connectRealtime({

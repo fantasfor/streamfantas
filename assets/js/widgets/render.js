@@ -9,7 +9,7 @@ import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor
 import { createGameView } from '../games/view.js';
 import { revealMs } from '../games/giveaway-spec.js';
 import { mountPoll, mountEmotes, mountViewers, mountLabel, LABEL_TYPES } from './render-fase8.js';
-import { speakText, TTS_VOICE_IDS } from '../tts.js';
+import { speakText, TTS_VOICE_ALL } from '../tts.js';
 
 /** Clareia (k > 0) ou escurece (k < 0) uma cor #rrggbb. */
 function shadeHex(hex, k) {
@@ -113,6 +113,51 @@ function plainText(e) {
 }
 
 // ------------------------------------------------------------------ chat
+/** Fundo, cantos, espaço e bordas de uma mensagem do chat (OBS e lista do Multichat). */
+export function paintChatRow(row, e, p) {
+  row.style.background = rgba(p.msgBgColor, p.msgBgOpacity);
+  row.style.borderRadius = `${p.radius}px`;
+  row.style.padding = `${Math.round(p.padding * 0.5)}px ${p.padding}px`;
+  // 0.10.1: borda em volta da mensagem
+  row.style.border = p.msgBorderWidth > 0 ? `${p.msgBorderWidth}px solid ${rgba(p.msgBorderColor, p.msgBorderOpacity ?? 60)}` : '';
+  row.style.boxShadow = p.platformBorder ? `inset 4px 0 0 ${PLATFORM_COLOR[e.platform] || PLATFORM_COLOR.twitch}` : '';
+}
+
+/** Cor e peso do nome. */
+export function paintChatName(name, e, p) {
+  name.style.color = p.nameColorMode === 'custom' ? p.nameColor
+    : p.nameColorMode === 'platform' ? (PLATFORM_COLOR[e.platform] || PLATFORM_COLOR.twitch) : nameColor(e.user);
+  name.style.fontWeight = p.nameBold ? '' : '400';
+}
+
+/**
+ * 0.10.1: a caixa do chat: cor de fundo, imagem de fundo (com transparência própria), cantos, espaço interno,
+ * borda de cor ou imagem na borda (a imagem é cortada em 9 partes: os cantos ficam e os lados esticam).
+ */
+export function paintChatBox(root, p) {
+  applyBox(root, p);
+  root.style.borderRadius = p.boxRadius ? `${p.boxRadius}px` : '';
+  root.style.padding = p.boxPadding ? `${p.boxPadding}px` : '';
+  const bw = Number(p.boxBorderWidth) || 0;
+  const bimg = safeImageUrl(p.boxBorderImage || '');
+  root.style.border = bw > 0 ? `${bw}px solid ${p.boxBorderColor || '#a970ff'}` : '';
+  root.style.borderImage = bw > 0 && bimg ? `url("${bimg}") ${p.boxBorderSlice || 30}% / ${bw}px stretch` : '';
+  let bg = root.querySelector(':scope > .ow-chat-bg');
+  const img = safeImageUrl(p.bgImage || '');
+  if (!img) { if (bg) bg.remove(); return; }
+  if (!bg) {
+    bg = el('div', 'ow-chat-bg');
+    root.prepend(bg);
+  }
+  bg.style.backgroundImage = `url("${img}")`;
+  bg.style.opacity = String((p.bgImageOpacity ?? 100) / 100);
+  bg.style.borderRadius = p.boxRadius ? `${p.boxRadius}px` : '';
+  const fit = p.bgImageFit || 'cover';
+  bg.style.backgroundSize = fit === 'tile' ? 'auto' : fit === 'stretch' ? '100% 100%' : fit;
+  bg.style.backgroundRepeat = fit === 'tile' ? 'repeat' : 'no-repeat';
+  bg.style.backgroundPosition = 'center';
+}
+
 function mountChat(root, ctx) {
   root.classList.add('ow-chat');
   const list = el('div', 'ow-chat-list');
@@ -126,11 +171,7 @@ function mountChat(root, ctx) {
     row.dataset.id = e.id;
     if (e.kind === 'superchat' || e.amount) row.classList.add('ow-highlight');
     if (animate && p.animation !== 'none') row.classList.add(`ow-anim-${p.animation}`);
-    row.style.background = rgba(p.msgBgColor, p.msgBgOpacity);
-    // Fase 6: aparência configurável
-    row.style.borderRadius = `${p.radius}px`;
-    row.style.padding = `${Math.round(p.padding * 0.5)}px ${p.padding}px`;
-    if (p.platformBorder) row.style.boxShadow = `inset 4px 0 0 ${PLATFORM_COLOR[e.platform] || PLATFORM_COLOR.twitch}`;
+    paintChatRow(row, e, p);
     if (!p.inline) row.classList.add('ow-stack');
     if (p.showPlatform) row.appendChild(platformIcon(e.platform));
     if (p.showBadges && e.user && e.user.badges && e.user.badges.length) {
@@ -139,9 +180,7 @@ function mountChat(root, ctx) {
       row.appendChild(b);
     }
     const name = el('span', 'ow-name', (e.user && e.user.name) || '?');
-    name.style.color = p.nameColorMode === 'custom' ? p.nameColor
-      : p.nameColorMode === 'platform' ? (PLATFORM_COLOR[e.platform] || PLATFORM_COLOR.twitch) : nameColor(e.user);
-    if (!p.nameBold) name.style.fontWeight = '400';
+    paintChatName(name, e, p);
     if (p.nameFont && p.nameFont !== 'same') name.style.fontFamily = `'${p.nameFont}', sans-serif`;
     row.appendChild(name);
     const text = el('span', 'ow-text');
@@ -227,7 +266,7 @@ function mountChat(root, ctx) {
       root.style.color = p.textColor;
       root.style.textShadow = [p.textOutline ? OUTLINE : '', p.shadow ? SHADOW : ''].filter(Boolean).join(', ') || 'none';
       root.style.lineHeight = String((p.lineHeight || 130) / 100);
-      applyBox(root, p);
+      paintChatBox(root, p);
       list.style.gap = `${p.gap}px`;
       list.classList.toggle('ow-top', p.direction === 'top');
       items = items.filter(accepts).slice(-p.maxMessages);
@@ -415,7 +454,7 @@ const ANIM_MS = 600;
  * 0.10.0: voz escolhida (voice do evento, senão a dos alertas); 'auto' = voz do computador no idioma, como antes.
  */
 function speak(text, g, volume = 1, voice = '') {
-  const v = TTS_VOICE_IDS.includes(voice) ? voice : (TTS_VOICE_IDS.includes(g.ttsVoice) ? g.ttsVoice : '');
+  const v = TTS_VOICE_ALL.includes(voice) ? voice : (TTS_VOICE_ALL.includes(g.ttsVoice) ? g.ttsVoice : '');
   if (v) {
     const h = speakText(String(text || '').slice(0, g.ttsMaxChars), v, (g.ttsVolume / 100) * volume);
     return { ms: h.ms, stop: h.stop };
@@ -489,11 +528,15 @@ function mountAlert(root, ctx) {
       const i = el(isVideo ? 'video' : 'img', 'ow-alert-img');
       i.src = img;
       if (isVideo) {
+        // 0.10.1: o som do vídeo toca (uma vez, no volume do alerta); se o vídeo for mais curto que o alerta,
+        // a imagem continua repetindo sem som. Se o navegador bloquear o som, toca mudo.
         i.autoplay = true;
         i.playsInline = true;
-        i.loop = true;
-        i.muted = !p.sounds || (ctx.preview && !ctx.previewSound);
+        i.preload = 'auto';
+        const withSound = p.sounds !== false && (!ctx.preview || ctx.previewSound);
+        i.muted = !withSound;
         i.volume = Math.max(0, Math.min(1, cfg.volume / 100));
+        i.addEventListener('ended', () => { i.muted = true; i.currentTime = 0; i.play().catch(() => {}); });
         i.play().catch(() => { i.muted = true; i.play().catch(() => {}); });
       } else {
         i.alt = '';
@@ -1297,6 +1340,7 @@ export function renderOverlay(stage, overlay, { preview = false, lang = 'pt', pr
   const handles = new Map(); // id -> { type, node, h }
   const recent = [];
   const shared = { config: null, goals: [], top: [], alertctl: { paused: false, skip: 0 }, gw: null, game: null, stats: null, poll: null };
+  const sound = { on: Boolean(previewSound) };
 
   function place(node, w, z) {
     node.style.left = `${w.x}px`;
@@ -1323,7 +1367,8 @@ export function renderOverlay(stage, overlay, { preview = false, lang = 'pt', pr
         const node = el('div', 'ow-widget');
         node.dataset.wid = w.id;
         stage.appendChild(node);
-        const h = mount(node, { preview, lang, shared, previewSound });
+        // 0.10.1: previewSound pode mudar depois (caixa "Som na prévia" da página Alertas)
+        const h = mount(node, { preview, lang, shared, get previewSound() { return sound.on; } });
         h.update(w);
         h.history(recent);
         cur = { type: w.type, node, h };
@@ -1346,6 +1391,8 @@ export function renderOverlay(stage, overlay, { preview = false, lang = 'pt', pr
 
   return {
     update,
+    /** 0.10.1: liga/desliga os sons da prévia (vale para os próximos alertas). */
+    setPreviewSound(on) { sound.on = Boolean(on); },
     event(e) {
       recent.push(e);
       if (recent.length > 80) recent.shift();

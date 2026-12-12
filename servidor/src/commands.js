@@ -194,7 +194,6 @@ export class Commands {
         if (p.enabled) {
           if (p.cmdPontos) list.push('!pontos');
           if (p.cmdTop) list.push('!top');
-          if (p.cmdDar) list.push('!dar');
           if (p.cmdLoja) list.push('!loja', '!resgatar');
           if (p.allowUnite) list.push('!unir');
         }

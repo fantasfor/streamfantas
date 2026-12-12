@@ -5,7 +5,8 @@ import { t } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { LOGO } from '../icons.js';
-import { STORE_ITEM_SPEC, MAX_STORE, cleanBySpec, cleanCmdWord } from '../widgets/settings.js';
+import { STORE_ITEM_SPEC, MAX_STORE, cleanBySpec, cleanCmdWord, POINTS_SPEC, VIT_LOOK_KEYS } from '../widgets/settings.js';
+import { applyStoreLook } from './vitrine.js';
 import { safeImageUrl } from '../widgets/schema.js';
 import { wireMediaButtons } from './media-picker.js';
 import { requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, randomId, applyDeps } from './live-common.js';
@@ -26,6 +27,9 @@ const ITEM_DEPS = {
   gameKeyword: (o) => o.action === 'game',
   gameMinutes: (o) => o.action === 'game',
   needText: (o) => o.action !== 'tts' && o.action !== 'game',
+  // 0.10.1: TTS não tem estoque nem limite de quantidade por pessoa (só as esperas)
+  stock: (o) => o.action !== 'tts',
+  perUser: (o) => o.action !== 'tts',
 };
 const TEMPLATES = ['hydrate', 'song', 'sound', 'vip', 'tts', 'arena'];
 
@@ -74,6 +78,12 @@ export async function initStorePage(root) {
             <a class="gb-btn small" data-open target="_blank" rel="noopener">${esc(t('ed.open'))}</a>
           </div>
         </div>
+        <div class="panel" data-look-panel>
+          <h2>${esc(t('shop.look'))}</h2>
+          <p class="auth-small">${esc(t('shop.lookHint'))}</p>
+          <div data-look-form>${formHtml('shop.lk', POINTS_SPEC, points, VIT_LOOK_KEYS)}</div>
+          <div class="shop-look-preview" data-look-prev aria-label="${esc(t('shop.lookPreview'))}"></div>
+        </div>
         <div class="panel">
           <div class="lv-row lv-between"><h2>${esc(t('shop.recent'))}</h2><button type="button" class="gb-btn small" data-clear-log>${esc(t('shop.clearLog'))}</button></div>
           <div data-recent></div>
@@ -90,6 +100,32 @@ export async function initStorePage(root) {
   const $ = (s) => box.querySelector(s);
   const saver = autoSaver('points', () => points, $('[data-save-state]'), show);
   wireMediaButtons($('[data-items]').parentElement, show); // "Enviar do computador" / "Meus arquivos" na imagem e no som
+  wireMediaButtons($('[data-look-panel]'), show);
+
+  // 0.10.1: visual da vitrine pública, com uma prévia pequena (2 primeiros itens)
+  const LOOK_DEPS = Object.fromEntries(VIT_LOOK_KEYS.filter((k) => k !== 'vitCustom').map((k) => [k, (o) => o.vitCustom]));
+  LOOK_DEPS.vitBgImageOpacity = (o) => o.vitCustom && Boolean(o.vitBgImage);
+  function renderLookPreview() {
+    const prev = $('[data-look-prev]');
+    applyDeps($('[data-look-panel]'), LOOK_DEPS, points);
+    prev.hidden = !points.vitCustom;
+    if (!points.vitCustom) return;
+    const sample = points.store.filter((i) => i.enabled).slice(0, 2);
+    prev.innerHTML = `
+      <div class="page-head"><h3>${esc(t('vit.titleOf', { c: me.name || '' }))}</h3></div>
+      <div class="vit-grid">${(sample.length ? sample : [{ name: t('shop.tpl.hydrate'), cost: 100 }]).map((it) => `
+        <article class="vit-card"><div class="vit-img vit-noimg" aria-hidden="true">★</div>
+          <div class="vit-body"><h3>${esc(it.name)}</h3><p class="vit-price"><strong>${esc(fmt(it.cost))}</strong> ${esc(points.name)}</p></div>
+        </article>`).join('')}</div>`;
+    applyStoreLook(prev, Object.fromEntries(VIT_LOOK_KEYS.map((k) => [k, points[k]])));
+  }
+  const onLook = (ev) => {
+    if (!readField(ev.target, POINTS_SPEC, points)) return;
+    renderLookPreview();
+    saver.schedule();
+  };
+  $('[data-look-form]').addEventListener('input', onLook);
+  $('[data-look-form]').addEventListener('change', onLook);
   const fmt = (n) => Number(n).toLocaleString('pt-BR');
   const stockOf = (id) => shop.items.find((x) => x.id === id) || { sold: 0, left: null };
 
@@ -97,9 +133,9 @@ export async function initStorePage(root) {
     const out = [];
     const st = stockOf(it.id);
     if (!it.enabled) out.push(`<span class="tag">${esc(t('pt.off'))}</span>`);
-    if (it.stock > 0) out.push(`<span class="tag ${st.left === 0 ? 'gw-bad' : ''}">${esc(st.left === 0 ? t('shop.soldOut') : t('shop.left', { n: st.left ?? it.stock }))}</span>`);
+    if (it.stock > 0 && it.action !== 'tts') out.push(`<span class="tag ${st.left === 0 ? 'gw-bad' : ''}">${esc(st.left === 0 ? t('shop.soldOut') : t('shop.left', { n: st.left ?? it.stock }))}</span>`);
     if (it.approval) out.push(`<span class="tag">${esc(t('shop.needsApproval'))}</span>`);
-    if (it.perUser > 0) out.push(`<span class="tag">${esc(t('shop.perUserTag', { n: it.perUser }))}</span>`);
+    if (it.perUser > 0 && it.action !== 'tts') out.push(`<span class="tag">${esc(t('shop.perUserTag', { n: it.perUser }))}</span>`);
     return out.join(' ');
   }
 
@@ -149,7 +185,7 @@ export async function initStorePage(root) {
         <p class="auth-small" data-hint-game>${esc(t('shop.gameHint'))}</p>
         <h3 class="shop-sub">${esc(t('shop.sec.limits'))}</h3>
         ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.limits)}
-        <p class="auth-small"><span data-sold>${esc(t('shop.sold', { n: st.sold }))}</span> <button type="button" class="lv-link" data-restock="${esc(it.id)}">${esc(t('shop.restock'))}</button></p>
+        <p class="auth-small" data-sold-row><span data-sold>${esc(t('shop.sold', { n: st.sold }))}</span> <button type="button" class="lv-link" data-restock="${esc(it.id)}">${esc(t('shop.restock'))}</button></p>
         <div class="lv-row">
           <button type="button" class="gb-btn small" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(t('shop.moveLeft'))}">◀</button>
           <button type="button" class="gb-btn small" data-move="${i}" data-dir="1" ${i === points.store.length - 1 ? 'disabled' : ''} aria-label="${esc(t('shop.moveRight'))}">▶</button>
@@ -164,6 +200,7 @@ export async function initStorePage(root) {
     const it = ed && points.store[Number(ed.dataset.item)];
     if (!it) return;
     applyDeps(ed, ITEM_DEPS, it);
+    ed.querySelector('[data-sold-row]').hidden = it.action === 'tts'; // 0.10.1: sem "quantidade resgatada"
     ed.querySelector('[data-hint-text]').hidden = !ITEM_DEPS.text(it);
     ed.querySelector('[data-hint-game]').hidden = it.action !== 'game';
   }
@@ -327,6 +364,7 @@ export async function initStorePage(root) {
   }
 
   renderItems();
+  renderLookPreview();
   await loadShop();
   dashRealtime(box, (m) => {
     if (m.t !== 'shop' || !m.shop) return;

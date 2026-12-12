@@ -6,9 +6,11 @@
 const PRODUCTION_API = 'https://streamfantas-api.gdmbot-loja.workers.dev';
 
 const LOCAL_RE = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/;
-export const IS_LOCAL = LOCAL_RE.test(location.hostname);
+// 0.10.1: também é lido pelo servidor (tts.js), onde não existe "location"
+const HOST = globalThis.location ? globalThis.location.hostname : '';
+export const IS_LOCAL = LOCAL_RE.test(HOST);
 
-export const API_BASE = IS_LOCAL ? `http://${location.hostname}:8787` : PRODUCTION_API;
+export const API_BASE = IS_LOCAL ? `http://${HOST}:8787` : PRODUCTION_API;
 
 /** Endereço do WebSocket (ws:// no PC, wss:// no publicado). */
 export const WS_BASE = API_BASE.replace(/^http/, 'ws');

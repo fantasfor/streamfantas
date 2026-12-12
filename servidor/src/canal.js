@@ -29,7 +29,7 @@ import { Polls } from './poll.js';
 import { Shop } from './shop.js';
 import { TtsCmd } from './tts.js';
 import { ThirdPartyEmotes } from './emotes3p.js';
-import { sanitizeSettings, censor } from '../../assets/js/widgets/settings.js';
+import { sanitizeSettings, censor, VIT_LOOK_KEYS } from '../../assets/js/widgets/settings.js';
 
 const CHAT_HISTORY = 60;
 const EVENT_HISTORY = 30;
@@ -835,7 +835,12 @@ export class CanalCore {
       case '/poll/end': return json(await this.polls.end());
       case '/poll/clear': return json(await this.polls.clear());
       case '/shop': return json({ ok: true, shop: await this.shop.view() });
-      case '/shop/public': return json({ ok: true, items: await this.shop.publicItems(), unit: (await this.getConfig()).points.name });
+      case '/shop/public': {
+        const pts = (await this.getConfig()).points;
+        // 0.10.1: visual da vitrine (só os campos de aparência; null = cores do site)
+        const look = pts.vitCustom ? Object.fromEntries(VIT_LOOK_KEYS.map((k) => [k, pts[k]])) : null;
+        return json({ ok: true, items: await this.shop.publicItems(), unit: pts.name, look });
+      }
       case '/shop/decide': return json(await this.shop.decide(String(body.id || ''), body.approve === true));
       case '/shop/restock': return json(await this.shop.restock(String(body.itemId || '')));
       case '/shop/clear-log': return json(await this.shop.clearLog());

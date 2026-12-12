@@ -17,7 +17,7 @@ export async function initStorefrontPage(root, params) {
     box.innerHTML = `<div class="page-head"><h1>${esc(t('vit.title'))}</h1></div><div class="notice error" role="alert">${esc(r.status === 404 ? t('vit.notFound') : errorText(r.data.error || 'offline'))}</div>`;
     return;
   }
-  const { channel, items, unit } = r.data;
+  const { channel, items, unit, look } = r.data;
   const fmt = (n) => Number(n).toLocaleString('pt-BR');
   const secs = (s) => (s >= 3600 ? t('vit.hours', { n: Math.round(s / 360) / 10 }) : s >= 120 ? t('vit.minutes', { n: Math.round(s / 60) }) : t('vit.seconds', { n: s }));
   document.title = `${t('vit.title')} — ${channel}`;
@@ -49,4 +49,28 @@ export async function initStorefrontPage(root, params) {
           </div>
         </article>`;
     }).join('')}</div>` : `<div class="panel"><p>${esc(t('vit.empty'))}</p></div>`}`;
+  applyStoreLook(box, look);
+}
+
+const hexRgba = (hex, pct) => {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  return m ? `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${Math.max(0, Math.min(100, Number(pct) || 0)) / 100})` : '';
+};
+
+/**
+ * 0.10.1: visual da vitrine escolhido na página Loja (cores, fonte e imagem de fundo).
+ * Também usado pela prévia da página Loja. look = null volta às cores do site.
+ */
+export function applyStoreLook(box, look) {
+  box.classList.toggle('vit-custom', Boolean(look));
+  const vars = ['--vit-bg', '--vit-card', '--vit-text', '--vit-accent', '--vit-font', '--vit-img', '--vit-img-op'];
+  if (!look) { vars.forEach((v) => box.style.removeProperty(v)); return; }
+  const img = safeImageUrl(look.vitBgImage || '');
+  box.style.setProperty('--vit-bg', look.vitBgColor || '#120e1a');
+  box.style.setProperty('--vit-card', hexRgba(look.vitCardColor, look.vitCardOpacity ?? 90) || '#1d1728');
+  box.style.setProperty('--vit-text', look.vitTextColor || '#f3eefc');
+  box.style.setProperty('--vit-accent', look.vitAccentColor || '#a970ff');
+  box.style.setProperty('--vit-font', `'${look.vitFont || 'Inter'}', sans-serif`);
+  box.style.setProperty('--vit-img', img ? `url("${img}")` : 'none');
+  box.style.setProperty('--vit-img-op', String((look.vitBgImageOpacity ?? 35) / 100));
 }

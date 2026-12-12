@@ -11,6 +11,9 @@ import { needLoginHtml, wireDevLogin } from './need-login.js';
 import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
 import { WIDGETS, FONTS, STAGE, MAX_WIDGETS, newWidget, cleanProp } from '../widgets/schema.js';
 import { mediaButtonsHtml, wireMediaButtons } from './media-picker.js';
+import { isPctField, sliderHtml } from '../slider.js';
+import { ALERT_TYPES, ALERT_SPEC, ALERT_GROUPS, ALERT_HAS_MESSAGE, alertTypesFor } from '../widgets/settings.js';
+import { fieldHtml as lvField, readField, loadSettings, autoSaver } from './live-common.js';
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const SAVE_DELAY = 700;
@@ -91,7 +94,7 @@ export async function initEditorPage(root, params) {
   box.innerHTML = `
     <div class="ed-top">
       <div class="ed-top-title">
-        <h1>${esc(t('ed.title'))}<span class="tip"><button type="button" class="tip-btn" aria-label="${esc(t('tip.open', { t: t('ed.title') }))}" aria-expanded="false" aria-controls="tip-ed-keys">?</button><span class="tip-pop" id="tip-ed-keys" role="note" hidden><p>${esc(t('ed.keys2'))}</p></span></span></h1>
+        <h1>${esc(t('ed.title'))}<span class="tip"><button type="button" class="tip-btn" aria-label="${esc(t('tip.open', { t: t('ed.title') }))}" aria-expanded="false" aria-controls="tip-ed-keys">?</button><span class="tip-pop" id="tip-ed-keys" role="note" hidden><p>${esc(t('ed.keys2'))}</p><p>${esc(t('ed.mobile'))}</p></span></span></h1>
         <span class="rt-pill" data-rt>${esc(t('rt.connecting'))}</span>
         <span class="ed-save" data-save-state aria-live="polite"></span>
       </div>
@@ -761,6 +764,7 @@ export async function initEditorPage(root, params) {
       case 'color':
         return `<label class="ed-field ed-color"><span>${label}</span><input type="color" id="${id}" data-prop="${key}" value="${esc(value)}"></label>`;
       case 'number':
+        if (isPctField(key, spec, label)) return sliderHtml({ id, attrs: `data-prop="${key}"`, value, spec, label }); // 0.10.1
         return `<label class="ed-field"><span>${label}</span><input type="number" id="${id}" data-prop="${key}" value="${esc(value)}" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}"></label>`;
       case 'select':
         return `<label class="ed-field"><span>${label}</span><select id="${id}" data-prop="${key}">${spec.options.map((o) => `<option value="${esc(o)}" ${o === value ? 'selected' : ''}>${esc(t(`p.${key}.${o}`))}</option>`).join('')}</select></label>`;
@@ -821,8 +825,85 @@ export async function initEditorPage(root, params) {
         </div>
         <h3 class="ed-wide ed-props-title">${esc(t('ed.settings'))}</h3>
         ${Object.entries(specs).map(([k, spec]) => fieldHtml(k, spec, w.props[k])).join('')}
+      </div>
+      ${w.type === 'alert' ? alertSectionHtml(w) : ''}`;
+  }
+
+  // ---------------------------------------------------------------- 0.10.1: alertas configurados aqui mesmo
+  // No widget de alertas, o painel mostra o formulário de cada tipo (imagem/vídeo, som, texto, animação, voz) do
+  // perfil que o widget usa. Grava nas configurações do canal (as mesmas da página Alertas).
+  const alertEd = { settings: null, loading: false, type: 'follow', saver: null };
+  function loadAlertSettings() {
+    if (alertEd.loading || alertEd.settings) return;
+    alertEd.loading = true;
+    loadSettings().then((s) => {
+      alertEd.loading = false;
+      if (s.error) { show(errorText(s.error)); return; }
+      alertEd.settings = s;
+      alertEd.saver = autoSaver('alerts', () => alertEd.settings.alerts, null, show);
+      const w = selected && widget(selected);
+      if (w && w.type === 'alert') renderProps();
+    });
+  }
+  function alertCfg(w) {
+    const types = alertTypesFor(alertEd.settings.alerts, w.props.profile);
+    return types[alertEd.type];
+  }
+  function alertSectionHtml(w) {
+    if (!alertEd.settings) {
+      loadAlertSettings();
+      return `<p class="auth-small">${esc(t('site.loading'))}</p>`;
+    }
+    const on = ALERT_TYPES.filter((k) => w.props[k] !== false);
+    if (!on.length) return '';
+    if (!on.includes(alertEd.type)) alertEd.type = on[0];
+    const cfg = alertCfg(w);
+    const hasMsg = ALERT_HAS_MESSAGE.includes(alertEd.type);
+    const groups = Object.entries(ALERT_GROUPS)
+      .map(([g, keys]) => [g, keys.filter((k) => hasMsg || (k !== 'showMessage' && k !== 'tts'))])
+      .filter(([, keys]) => keys.length);
+    const al = alertEd.settings.alerts;
+    const prof = (al.profiles || []).find((x) => x.id === w.props.profile);
+    return `
+      <div class="ed-props-grid ed-alert-cfg" data-alert-form>
+        <h3 class="ed-wide ed-props-title">${esc(t('ed.alertCfg'))} <span class="ed-save" data-al-save aria-live="polite"></span></h3>
+        <p class="auth-small ed-wide">${esc(t('ed.alertCfgHint', { p: prof ? prof.name : (al.mainName || t('al.profileMain')) }))}</p>
+        <label class="ed-field ed-wide"><span>${esc(t('ed.alertType'))}</span><select data-al-type>
+          ${on.map((k) => `<option value="${k}" ${k === alertEd.type ? 'selected' : ''}>${esc(t(`al.type.${k}`))}</option>`).join('')}
+        </select></label>
+        ${lvField('al.f', 'enabled', ALERT_SPEC.enabled, cfg.enabled)}
+        ${groups.map(([g, keys]) => `
+          <fieldset class="ed-box ed-wide"><legend>${esc(t(`al.group.${g}`))}</legend>
+            <div class="ed-props-grid">${keys.map((k) => lvField('al.f', k, ALERT_SPEC[k], cfg[k])).join('')}</div>
+          </fieldset>`).join('')}
+        <p class="auth-small ed-wide"><a href="#alertas">${esc(t('ed.alertMore'))}</a></p>
       </div>`;
   }
+  function alertChanged(ev) {
+    const w = selected && widget(selected);
+    if (!w || w.type !== 'alert' || !alertEd.settings) return;
+    if (ev.target.matches('[data-al-type]')) {
+      alertEd.type = ev.target.value;
+      renderProps();
+      return;
+    }
+    if (!readField(ev.target, ALERT_SPEC, alertCfg(w))) return;
+    // a prévia do editor e o OBS usam a configuração nova
+    const base = (channelState.config && channelState.config.config) || {};
+    const msg = { t: 'config', config: { ...base, alerts: alertEd.settings.alerts } };
+    keepChannel(channelState, msg);
+    if (view) view.channel(msg);
+    const st = $('[data-al-save]');
+    if (st) st.textContent = t('ed.saving');
+    alertEd.saver.schedule();
+    clearTimeout(alertEd.stTimer);
+    alertEd.stTimer = setTimeout(() => { const s = $('[data-al-save]'); if (s) s.textContent = t('ed.saved'); }, 1600);
+  }
+  $('[data-props]').addEventListener('change', (ev) => { if (ev.target.closest('[data-alert-form]')) alertChanged(ev); });
+  $('[data-props]').addEventListener('input', (ev) => {
+    if (ev.target.closest('[data-alert-form]') && ev.target.type !== 'checkbox' && !ev.target.matches('select')) alertChanged(ev);
+  });
+  onLeavePage(() => { if (alertEd.saver) alertEd.saver.flush(); });
 
   $('[data-props]').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-quick]');

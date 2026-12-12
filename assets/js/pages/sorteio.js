@@ -12,6 +12,7 @@ import { requireLogin, headHtml, noticer, formHtml, readField, dashRealtime, cre
 import { mountObsBar } from './obs-bar.js';
 import { MAX_PRESETS } from '../widgets/settings.js';
 import { onLeavePage } from '../page-life.js';
+import { setTip } from '../tips.js';
 
 const OPTS_KEY = 'ovl.gwOpts';
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
@@ -79,7 +80,7 @@ export async function initGiveawayPage(root) {
             <button type="button" class="gb-btn small danger" data-preset-del>${esc(t('gw.presetDel'))}</button>
           </div>
           <div data-form>${formHtml('gw.f', GIVEAWAY_SPEC, opts)}</div>
-          <p class="auth-small" data-mode-hint></p>
+          <p class="auth-small" data-mode-hint hidden></p>
           <p class="auth-small">${esc(t('gw.bonusHint'))}</p>
           <button type="button" class="gb-btn primary" data-act="open">${esc(t('gw.open'))}</button>
         </div>
@@ -131,6 +132,7 @@ export async function initGiveawayPage(root) {
   // 0.10.0: cada opção só aparece quando vale para o modo e a animação escolhidos
   function modeHint() {
     $('[data-mode-hint]').textContent = t(`gw.modeHint.${opts.mode}`);
+    setTip($('[data-new-panel] > h2'), 'mode', t(`gw.modeHint.${opts.mode}`)); // 0.10.1: no "?" do título
     applyDeps($('[data-form]'), GW_DEPS, opts);
   }
   modeHint();

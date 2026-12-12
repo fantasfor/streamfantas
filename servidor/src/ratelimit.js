@@ -9,6 +9,7 @@ export const LIMITS = {
   api: 300, // o resto da API (o painel faz vários pedidos por página)
   upload: 20, // envio de arquivos (Fase 6)
   media: 600, // arquivos públicos /m/... (o OBS carrega imagens e sons)
+  tts: 120, // 0.10.1: áudio das vozes online (/tts); cada mensagem longa vira 1 a 2 pedidos
 };
 
 const WINDOW_MS = 60_000;
@@ -49,5 +50,6 @@ export function bucketFor(path) {
   if (path === '/api/media/upload') return 'upload';
   if (path.startsWith('/api/')) return 'api';
   if (path.startsWith('/m/')) return 'media';
+  if (path === '/tts') return 'tts';
   return null;
 }

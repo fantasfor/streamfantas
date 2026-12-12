@@ -46,7 +46,7 @@ import { providerConfigured } from './oauth.js';
 import { makeViewersStore } from './viewers-store.js';
 import { sanitizeSettings, sanitizePart, SETTINGS_PARTS, ALERT_TYPES } from '../../assets/js/widgets/settings.js';
 import { MEDIA_LIMITS, MEDIA_TYPES } from './media.js';
-import { TTS_VOICE_IDS } from '../../assets/js/tts.js';
+import { TTS_VOICE_ALL, resolveVoice } from '../../assets/js/tts.js';
 
 const WS_TICKET_SECONDS = 60;
 export const TWITCH_READ_SCOPES = ['user:read:chat', 'user:bot', 'channel:bot'];
@@ -376,7 +376,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       const me = await accounts.me(t.u).catch(() => null);
       if (!me) throw new AppError('not_found', 404);
       const r = await callCanal(t.u, '/shop/public');
-      return json({ ok: true, channel: me.name, items: r.items || [], unit: r.unit || 'pontos' });
+      return json({ ok: true, channel: me.name, items: r.items || [], unit: r.unit || 'pontos', look: r.look || null });
     }
 
     const ov = /^\/api\/overlays(?:\/([A-Za-z0-9_-]+)(?:\/(save|rotate-key|delete))?)?$/.exec(path);
@@ -399,7 +399,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
         if (body.type === 'tts') {
           // 0.10.0: TTS de teste (página TTS): o OBS fala o texto na voz escolhida
           const text = String(body.text || '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 300) || 'Teste de voz do StreamFantas';
-          e = { ...testEvent('chat', body.platform, now()), kind: 'tts', text, voice: TTS_VOICE_IDS.includes(body.voice) ? body.voice : '' };
+          e = { ...testEvent('chat', body.platform, now()), kind: 'tts', text, voice: TTS_VOICE_ALL.includes(body.voice) ? resolveVoice(body.voice).id : '' };
           delete e.parts;
         } else {
           const type = TEST_TYPES.includes(body.type) ? body.type : 'chat';

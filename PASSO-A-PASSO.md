@@ -462,6 +462,35 @@ Sobre as vozes: as vozes com nome (Vitória, Ricardo, Brian...) são online. O t
 serviço de voz da StreamElements, que devolve o áudio para o OBS. Se preferir que nada saia do computador, use
 uma voz "Computador" (usa as vozes instaladas no PC do OBS).
 
+## 18. Versão 0.10.1: TTS voltando a falar
+
+A StreamElements passou a exigir chave e as vozes da 0.10.0 pararam de tocar. Agora o áudio das vozes online
+vem do nosso servidor (rota `/tts`), que pede a voz ao Google Tradutor. Por isso precisa **publicar o servidor de
+novo**. Não tem segredo novo nem permissão nova.
+
+1. Abra o terminal na pasta `servidor` e rode:
+
+   ```powershell
+   npx.cmd wrangler deploy
+   ```
+
+2. Abra `https://streamfantas-api.gdmbot-loja.workers.dev/api/health` e confira se aparece `"fase": 10.1`.
+3. Depois que o site novo for publicado, aperte Ctrl+F5 e teste na aba **TTS**: clique em "Ouvir aqui" e no ▶ de
+   algumas vozes. Depois clique em "Mandar para o OBS" com o OBS aberto.
+4. Em **Alertas**, marque "Som na prévia", escolha uma voz em "Configurações gerais" e clique em "Ouvir voz de teste".
+
+As vozes agora são por idioma (não têm mais nomes como Vitória e Brian). No chat, a voz se escolhe pelo código
+(ex.: `!tts us hello`, `!tts br olá`). A lista de códigos aparece na aba TTS.
+
+O mesmo deploy também leva o resto da 0.10.1 (um deploy só, mesma `"fase": 10.1`):
+
+- o comando `!dar` saiu (o bot não responde mais a ele);
+- itens de TTS na loja ficam sem estoque e sem limite por pessoa;
+- a página pública da loja usa o "Visual da vitrine" escolhido em **Loja** (precisa marcar "Usar um visual próprio").
+
+Para conferir depois de publicar: em **Loja**, ligue "Visual da vitrine", troque uma cor e abra o link público;
+no **Editor**, clique num widget de alertas e mude o texto de um alerta no painel da direita.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

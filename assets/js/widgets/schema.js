@@ -63,6 +63,19 @@ export const WIDGETS = {
       hideCommands: P.bool(false),
       hideBots: P.bool(false),
       botNames: { type: 'text', max: 300, def: 'nightbot, streamelements, streamlabs, moobot, fossabot, wizebot' },
+      // 0.10.1: borda de cada mensagem, caixa do chat (fundo, imagem, borda e imagem na borda)
+      msgBorderWidth: { type: 'number', def: 0, min: 0, max: 10, step: 1 },
+      msgBorderColor: P.color('#ffffff'),
+      msgBorderOpacity: P.pct(60),
+      bgImage: { type: 'url', max: 600, def: '', media: 'image' },
+      bgImageFit: { type: 'select', options: ['cover', 'contain', 'tile', 'stretch'], def: 'cover' },
+      bgImageOpacity: P.pct(100),
+      boxRadius: { type: 'number', def: 0, min: 0, max: 60, step: 1 },
+      boxPadding: { type: 'number', def: 0, min: 0, max: 60, step: 1 },
+      boxBorderWidth: { type: 'number', def: 0, min: 0, max: 40, step: 1 },
+      boxBorderColor: P.color('#a970ff'),
+      boxBorderImage: { type: 'url', max: 600, def: '', media: 'image' },
+      boxBorderSlice: { type: 'number', def: 30, min: 1, max: 50, step: 1 },
     },
   },
   text: {
@@ -449,7 +462,11 @@ export function cleanProp(spec, value) {
       return Number.isFinite(n) ? clamp(Math.round(n / (spec.step || 1)) * (spec.step || 1), spec.min, spec.max) : spec.def;
     }
     case 'bool': return v === true || v === 'true';
-    case 'select': return spec.options.includes(v) ? v : spec.def;
+    case 'select': {
+      // 0.10.1: vozes antigas (se:Brian...) viram a voz nova do mesmo idioma
+      const x = spec.aliases && spec.aliases[v] ? spec.aliases[v] : v;
+      return spec.options.includes(x) ? x : spec.def;
+    }
     case 'font': return FONTS.includes(v) ? v : spec.def;
     case 'url': return safeImageUrl(v);
     case 'frame': return safeFrameUrl(v);

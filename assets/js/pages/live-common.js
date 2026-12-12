@@ -10,6 +10,7 @@ import { needLoginHtml, wireDevLogin } from './need-login.js';
 import { FONTS } from '../widgets/schema.js';
 import { cleanBySpec } from '../widgets/settings.js';
 import { mediaButtonsHtml } from './media-picker.js';
+import { isPctField, sliderHtml } from '../slider.js';
 
 /** Devolve true se há login; se não, desenha a caixa "entre para usar". */
 export async function requireLogin(box, titleKey, textKey, again) {
@@ -168,6 +169,7 @@ export function fieldHtml(prefix, key, spec, value, extra = '') {
     case 'color':
       return `<label class="ed-field ed-color"><span>${label}</span><input type="color" id="${id}" ${data} value="${esc(value)}"></label>`;
     case 'number':
+      if (isPctField(key, spec, label)) return sliderHtml({ id, attrs: data, value, spec, label }); // 0.10.1
       return `<label class="ed-field"><span>${label}</span><input type="number" id="${id}" ${data} value="${esc(value)}" min="${spec.min}" max="${spec.max}" step="${spec.step || 1}"></label>`;
     case 'select': {
       // 0.10.0: lista de vozes (nomes vêm de tts.js; só "automática"/"padrão" usam a tradução)

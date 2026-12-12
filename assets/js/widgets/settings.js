@@ -5,7 +5,7 @@
 import { cleanProp } from './schema.js';
 import { cleanGiveaway } from '../games/giveaway-spec.js';
 import { cleanCommands } from '../commands-spec.js';
-import { TTS_VOICE_IDS, DEFAULT_VOICE } from '../tts.js';
+import { TTS_VOICE_IDS, DEFAULT_VOICE, LEGACY_VOICES } from '../tts.js';
 
 export const ALERT_TYPES = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 // de onde vem cada alerta (para o painel mostrar o ícone certo)
@@ -92,7 +92,7 @@ export const ALERTS_GLOBAL_SPEC = {
   ttsMaxChars: num(150, 20, 300),
   ttsMinValue: num(0, 0, 100000000),
   // 0.10.0: voz escolhida ('auto' = voz do computador no idioma acima, como antes)
-  ttsVoice: { type: 'select', options: ['auto', ...TTS_VOICE_IDS], def: 'auto', voices: true },
+  ttsVoice: { type: 'select', options: ['auto', ...TTS_VOICE_IDS], def: 'auto', voices: true, aliases: LEGACY_VOICES },
 };
 
 // 0.10.0: aba TTS. TTS pago com pontos pelo chat (!tts texto) e a voz padrão de tudo que fala.
@@ -100,7 +100,7 @@ export const TTS_SPEC = {
   enabled: bool(false),
   command: { type: 'text', max: 24, def: '!tts' },
   cost: num(100, 0, 1000000000),
-  voice: { type: 'select', options: TTS_VOICE_IDS, def: DEFAULT_VOICE, voices: true },
+  voice: { type: 'select', options: TTS_VOICE_IDS, def: DEFAULT_VOICE, voices: true, aliases: LEGACY_VOICES },
   viewerVoice: bool(true),          // quem manda pode escolher a voz: !tts brian hello
   who: { type: 'select', options: ['all', 'sub'], def: 'all' },
   volume: num(80, 0, 100, 5),
@@ -133,11 +133,22 @@ export const POINTS_SPEC = {
   superchatPerUnit: num(10, 0, 100000),
   cmdPontos: bool(true),
   cmdTop: bool(true),
-  cmdDar: bool(false),
   cmdLoja: bool(true),
   allowUnite: bool(true),
   replyYouTube: bool(false),
+  // 0.10.1: visual da vitrine pública (desligado = cores do site)
+  vitCustom: bool(false),
+  vitBgColor: { type: 'color', def: '#120e1a' },
+  vitBgImage: { type: 'url', max: 600, def: '', media: 'image' },
+  vitBgImageOpacity: num(35, 0, 100, 5),
+  vitCardColor: { type: 'color', def: '#1d1728' },
+  vitCardOpacity: num(90, 0, 100, 5),
+  vitTextColor: { type: 'color', def: '#f3eefc' },
+  vitAccentColor: { type: 'color', def: '#a970ff' },
+  vitFont: { type: 'font', def: 'Inter' },
 };
+/** 0.10.1: campos do visual da vitrine (a vitrine pública recebe só estes). */
+export const VIT_LOOK_KEYS = ['vitCustom', 'vitBgColor', 'vitBgImage', 'vitBgImageOpacity', 'vitCardColor', 'vitCardOpacity', 'vitTextColor', 'vitAccentColor', 'vitFont'];
 
 export const STORE_ITEM_SPEC = {
   enabled: bool(true),
@@ -158,7 +169,7 @@ export const STORE_ITEM_SPEC = {
   needText: bool(false),            // pede um texto junto (ex.: "!resgatar 2 nome da música")
   // 0.10.0: comando de compra direto (ex.: !arena) e opções das ações novas
   command: { type: 'text', max: 24, def: '' },
-  voice: { type: 'select', options: ['default', ...TTS_VOICE_IDS], def: 'default', voices: true },
+  voice: { type: 'select', options: ['default', ...TTS_VOICE_IDS], def: 'default', voices: true, aliases: LEGACY_VOICES },
   game: { type: 'select', options: ['arena', 'shooter', 'race'], def: 'arena' },
   gameKeyword: { type: 'text', max: 24, def: '!entrar' },
   gameMinutes: num(1, 1, 10),
@@ -273,7 +284,11 @@ function cleanPoints(raw) {
     const item = { id, ...cleanBySpec(STORE_ITEM_SPEC, it) };
     item.command = cleanCmdWord(item.command, '');
     item.gameKeyword = cleanCmdWord(item.gameKeyword, '!entrar');
-    if (item.action === 'tts') item.needText = true; // TTS sem texto não tem o que falar
+    if (item.action === 'tts') {
+      item.needText = true; // TTS sem texto não tem o que falar
+      item.stock = 0; // 0.10.1: TTS não tem estoque nem limite por pessoa (o servidor também não conta)
+      item.perUser = 0;
+    }
     store.push(item);
   }
   const out = cleanBySpec(POINTS_SPEC, src);

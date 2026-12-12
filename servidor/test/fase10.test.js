@@ -61,21 +61,24 @@ test('configurações: aba TTS, voz nos alertas e campos novos dos itens da loja
   assert.equal(t.maxChars, 300);
   assert.equal(sanitizePart('tts', {}).command, '!tts');
   const a = sanitizePart('alerts', { global: { ttsVoice: 'se:Brian' } });
-  assert.equal(a.global.ttsVoice, 'se:Brian');
+  assert.equal(a.global.ttsVoice, 'g:en-GB', '0.10.1: nome antigo vira a voz nova do mesmo idioma');
   assert.equal(sanitizePart('alerts', { global: { ttsVoice: 'x' } }).global.ttsVoice, 'auto');
   const p = sanitizePart('points', { store: [
     { id: 'item1', name: 'Arena', action: 'game', command: 'ARENA agora', game: 'race', gameKeyword: 'Entra' },
-    { id: 'item2', name: 'Fala', action: 'tts', needText: false, voice: 'se:Ricardo' },
+    { id: 'item2', name: 'Fala', action: 'tts', needText: false, voice: 'se:Ricardo', stock: 5, perUser: 2 },
   ] });
   assert.equal(p.store[0].command, '!arena');
   assert.equal(p.store[0].gameKeyword, '!entra');
   assert.equal(p.store[0].game, 'race');
   assert.equal(p.store[1].needText, true, 'TTS sempre pede texto');
-  assert.equal(p.store[1].voice, 'se:Ricardo');
+  assert.deepEqual([p.store[1].stock, p.store[1].perUser], [0, 0], '0.10.1: TTS sem estoque nem limite por pessoa');
+  assert.equal(p.store[1].voice, 'g:pt-BR');
   assert.equal(cleanCmdWord('!', ''), '');
-  assert.equal(voiceFromWord('Vitória'), 'se:Vitoria');
+  assert.equal(voiceFromWord('Vitória'), 'g:pt-BR');
+  assert.equal(voiceFromWord('US'), 'g:en-US');
+  assert.equal(voiceFromWord('de'), '', 'palavras comuns não trocam a voz');
   assert.equal(voiceFromWord('pt-BR'), '');
-  assert.ok(TTS_VOICE_IDS.every((v) => /^(se|sys):/.test(v)));
+  assert.ok(TTS_VOICE_IDS.every((v) => /^(g|sys):/.test(v)));
 });
 
 test('TTS pelo chat: cobra pontos, escolhe a voz, tira links, respeita as esperas e o saldo', async () => {
@@ -88,7 +91,7 @@ test('TTS pelo chat: cobra pontos, escolhe a voz, tira links, respeita as espera
   let ev = dash.messages('event').map((m) => m.e).filter((e) => e.kind === 'tts');
   assert.equal(ev.length, 1);
   assert.equal(ev[0].text, 'hello chat');
-  assert.equal(ev[0].voice, 'se:Brian');
+  assert.equal(ev[0].voice, 'g:en-GB');
   assert.equal(core.points.get('tw:1').pts, 70);
   assert.match(sent.twitch.at(-1), /TTS enviado/);
   // espera geral, depois espera da mesma pessoa, depois saldo
@@ -137,7 +140,7 @@ test('loja: comando de compra direto, item de TTS e minigame que começa sozinho
   const tts = dash.messages('event').map((m) => m.e).filter((e) => e.kind === 'tts');
   assert.equal(tts.length, 1);
   assert.equal(tts[0].text, 'boa noite');
-  assert.equal(tts[0].voice, 'se:Matthew');
+  assert.equal(tts[0].voice, 'g:en-US');
   assert.equal(core.points.get('tw:1').pts, 480);
   // minigame: quem compra entra; ninguém mais entra -> cancela e devolve
   await core.publish([chat('2', 'Beto', '!arena')]);
@@ -185,4 +188,44 @@ test('arquivos: vídeo enviado pela API abre no endereço público com o tipo ce
   assert.equal(pub.status, 200);
   assert.equal(pub.headers.get('Content-Type'), 'video/mp4');
   assert.equal((await pub.arrayBuffer()).byteLength, vid.length);
+});
+test('0.10.1: rota /tts pede a voz ao Google e confere idioma e tamanho', async () => {
+  const { handleSpeech } = await import('../src/speech.js');
+  const calls = [];
+  const fetchFn = async (u) => {
+    calls.push(u);
+    return new Response(new Uint8Array([0xff, 0xf3, 1, 2]), { headers: { 'Content-Type': 'audio/mpeg' } });
+  };
+  const get = (q) => handleSpeech(new Request(`https://w.dev/tts?${q}`), new URL(`https://w.dev/tts?${q}`), { fetchFn, cache: null });
+  const ok = await get('l=pt-BR&t=ol%C3%A1%20chat');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('content-type'), 'audio/mpeg');
+  assert.match(calls[0], /translate_tts\?.*tl=pt-BR&q=ol%C3%A1%20chat/);
+  assert.equal((await get('l=xx&t=oi')).status, 400);
+  assert.equal((await get('l=pt-BR&t=')).status, 400);
+  assert.equal((await get(`l=pt-BR&t=${'a'.repeat(250)}`)).status, 400);
+  const off = await handleSpeech(new Request('https://w.dev/tts?l=en-US&t=hi'), new URL('https://w.dev/tts?l=en-US&t=hi'), {
+    fetchFn: async () => new Response('{}', { status: 401, headers: { 'Content-Type': 'application/json' } }), cache: null,
+  });
+  assert.equal(off.status, 502);
+  // o texto longo é cortado em pedaços que a rota aceita
+  const { splitForVoice, TTS_CHUNK } = await import('../../assets/js/tts.js');
+  const parts = splitForVoice('Olá chat, '.repeat(40));
+  assert.ok(parts.length >= 2 && parts.every((x) => x.length <= TTS_CHUNK));
+});
+test('0.10.1: visual da vitrine e campos novos do chat são limpos ao salvar', async () => {
+  const { VIT_LOOK_KEYS } = await import('../../assets/js/widgets/settings.js');
+  const p = sanitizePart('points', { vitCustom: true, vitBgColor: '#ff0000', vitBgImage: 'javascript:alert(1)', vitCardOpacity: 500, vitFont: 'Comic' });
+  assert.equal(p.vitCustom, true);
+  assert.equal(p.vitBgColor, '#ff0000');
+  assert.equal(p.vitBgImage, '', 'só endereço seguro');
+  assert.equal(p.vitCardOpacity, 100);
+  assert.equal(p.vitFont, 'Inter');
+  assert.ok(VIT_LOOK_KEYS.every((k) => k in p));
+  assert.equal('cmdDar' in sanitizePart('points', { cmdDar: true }), false, '!dar saiu');
+  const { WIDGETS, cleanProp } = await import('../../assets/js/widgets/schema.js');
+  const c = WIDGETS.chat.props;
+  assert.equal(cleanProp(c.msgBorderWidth, 99), 10);
+  assert.equal(cleanProp(c.bgImageFit, 'x'), 'cover');
+  assert.equal(cleanProp(c.boxBorderImage, 'http://evil'), '');
 });

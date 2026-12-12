@@ -10,7 +10,7 @@ import {
 } from '../commands-spec.js';
 import { requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, randomId, dashRealtime, inPageTabsHtml, wireInPageTabs } from './live-common.js';
 
-const POINT_CMDS = ['cmdPontos', 'cmdTop', 'cmdDar', 'cmdLoja', 'allowUnite'];
+const POINT_CMDS = ['cmdPontos', 'cmdTop', 'cmdLoja', 'allowUnite']; // 0.10.1: sem o !dar
 const EXAMPLES = ['discord', 'redes', 'lurk', 'regras'];
 
 export async function initCommandsPage(root) {

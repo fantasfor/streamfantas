@@ -1,5 +1,53 @@
 [
   {
+    "version": "0.10.1",
+    "date": "2026-12-11",
+    "pt": {
+      "added": [
+        "Alertas: caixa \"Som na prévia\" ao lado do botão Testar. Ligada, o teste toca o som, o som do vídeo e a leitura em voz na própria página",
+        "Multichat: borda nas mensagens, fundo da caixa do chat, imagem de fundo (com opacidade e ajuste) e moldura com imagem",
+        "Editor de overlays: ao selecionar um widget de alertas, o painel lateral mostra imagem/vídeo, som, volume, texto, animação e voz de cada tipo de alerta do perfil. Muda na hora na prévia e no OBS",
+        "Loja: \"Visual da vitrine\" para escolher cores, fonte e imagem de fundo da página pública da loja, com prévia"
+      ],
+      "changed": [
+        "TTS: as vozes online agora são por idioma (português do Brasil e de Portugal, inglês, espanhol, francês, italiano, alemão, japonês e coreano). Para escolher a voz no chat, use o código depois do comando (ex.: !tts us hello). Quem tinha escolhido uma voz antiga passa a usar a voz do mesmo idioma",
+        "Alertas com vídeo: o som do vídeo toca uma vez; se o vídeo for mais curto que o alerta, a imagem continua repetindo sem som",
+        "Multichat: o chat da página e a prévia mostram a aparência configurada (fonte, cores, fundos, bordas). A versão aberta por último em \"Aparência no OBS\" volta aberta",
+        "Todas as configurações em porcentagem viraram barras deslizantes que mostram o valor",
+        "Textos de explicação que ficavam soltos nas páginas foram para o \"?\" ao lado do título",
+        "Removido o comando !dar (passar pontos para outra pessoa)",
+        "Loja: itens de TTS não têm mais estoque nem limite por pessoa (só a espera entre usos)"
+      ],
+      "fixed": [
+        "TTS sem som: o serviço de vozes que usávamos passou a exigir chave e parou de responder. Agora o áudio vem pelo nosso servidor e toca no site e no OBS",
+        "Alertas: o botão \"Ouvir voz de teste\" não fica mais mudo depois de trocar a voz, e avisa quando a voz não consegue tocar",
+        "Alertas com vídeo: o som do vídeo não tocava"
+      ]
+    },
+    "en": {
+      "added": [
+        "Alerts: \"Sound in preview\" box next to the Test button. When on, the test plays the sound, the video sound and the voice reading on the page itself",
+        "Multichat: message border, chat box background, background image (with opacity and fit) and image frame",
+        "Overlay editor: when an alerts widget is selected, the side panel shows image/video, sound, volume, text, animation and voice for each alert type of the profile. Changes show at once in the preview and in OBS",
+        "Store: \"Store page look\" to pick colors, font and background image for the public store page, with a preview"
+      ],
+      "changed": [
+        "TTS: online voices are now per language (Brazilian and European Portuguese, English, Spanish, French, Italian, German, Japanese and Korean). To pick the voice in chat, write its code after the command (e.g. !tts us hello). Old voice choices move to the voice of the same language",
+        "Video alerts: the video sound plays once; if the video is shorter than the alert, the picture keeps looping without sound",
+        "Multichat: the chat on the page and the preview now show the configured look (font, colors, backgrounds, borders). The version last opened in \"Look in OBS\" opens again",
+        "Every percentage setting is now a slider that shows its value",
+        "Explanation texts that sat loose on the pages moved to the \"?\" next to the title",
+        "Removed the !dar command (giving points to someone else)",
+        "Store: TTS items no longer have stock or a per-person limit (only the wait between uses)"
+      ],
+      "fixed": [
+        "TTS had no sound: the voice service we used started requiring a key and stopped answering. Audio now comes through our server and plays on the site and in OBS",
+        "Alerts: the \"Hear test voice\" button no longer goes silent after changing the voice, and it tells you when the voice cannot play",
+        "Video alerts: the video sound did not play"
+      ]
+    }
+  },
+  {
     "version": "0.10.0",
     "date": "2026-12-11",
     "pt": {

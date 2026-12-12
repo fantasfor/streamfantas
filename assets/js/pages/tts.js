@@ -6,6 +6,7 @@ import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { TTS_SPEC } from '../widgets/settings.js';
 import { TTS_VOICES, voiceLabel, speakText } from '../tts.js';
+import { onLeavePage } from '../page-life.js';
 import {
   requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, applyDeps, dashRealtime,
 } from './live-common.js';
@@ -32,7 +33,7 @@ export async function initTtsPage(root) {
   const tts = settings.tts;
   const unit = (settings.points && settings.points.name) || 'pontos';
   const lang = getLang();
-  const online = TTS_VOICES.filter((v) => v.id.startsWith('se:'));
+  const online = TTS_VOICES.filter((v) => v.id.startsWith('g:'));
 
   box.insertAdjacentHTML('beforeend', `
     <div class="lv-grid">
@@ -70,8 +71,8 @@ export async function initTtsPage(root) {
           <div class="tts-voices">
             ${online.map((v) => `
               <div class="tts-voice">
-                <span><strong>${esc(voiceLabel(v.id, lang))}</strong><br><code>${esc(tts.command)} ${esc(v.id.slice(3).toLowerCase())} ...</code></span>
-                <button type="button" class="gb-btn small" data-hear="${esc(v.id)}" aria-label="${esc(t('tts.hear', { n: v.name }))}">▶</button>
+                <span><strong>${esc(voiceLabel(v.id, lang))}</strong><br><code>${esc(tts.command)} ${esc(v.word)} ...</code></span>
+                <button type="button" class="gb-btn small" data-hear="${esc(v.id)}" aria-label="${esc(t('tts.hear', { n: voiceLabel(v.id, lang) }))}">▶</button>
               </div>`).join('')}
           </div>
         </div>
@@ -111,10 +112,14 @@ export async function initTtsPage(root) {
   }));
 
   let playing = null;
-  const hear = (text, voice) => {
+  const hear = async (text, voice) => {
     if (playing) playing.stop();
-    playing = speakText(text, voice, tts.volume / 100);
+    const h = speakText(text, voice, tts.volume / 100);
+    playing = h;
+    await h.done;
+    if (h.failed && playing === h) show(t('tts.fail')); // 0.10.1: antes ficava mudo sem dizer nada
   };
+  onLeavePage(() => { if (playing) playing.stop(); });
   $('[data-test-here]').addEventListener('click', () => hear($('[data-test-text]').value || t('tts.sample'), tts.voice));
   box.querySelectorAll('[data-hear]').forEach((b) => b.addEventListener('click', () => hear(t('tts.sample'), b.dataset.hear)));
   $('[data-test-obs]').addEventListener('click', async (ev) => {

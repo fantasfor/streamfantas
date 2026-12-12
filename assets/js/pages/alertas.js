@@ -17,6 +17,7 @@ import {
   requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, createOverlay,
 } from './live-common.js';
 import { onLeavePage } from '../page-life.js';
+import { setTip } from '../tips.js';
 
 const TESTABLE = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 const VALUE_HINT = { bits: 'bits', superchat: 'money', supersticker: 'money', gift: 'count', raid: 'count', sub: 'months', milestone: 'months' };
@@ -98,12 +99,13 @@ export async function initAlertsPage(root) {
             <button type="button" class="gb-btn small primary" data-test>${esc(t('al.test'))}</button>
             <label class="ed-field lv-small"><span data-value-label></span><input type="number" min="1" step="1" data-test-value></label>
             <button type="button" class="gb-btn small" data-play>${esc(t('al.playSound'))}</button>
+            <label class="ed-check"><input type="checkbox" data-preview-sound> ${esc(t('mg.previewSound'))}</label>
           </div>
           </div>
           <div class="al-form">
           <div data-type-form></div>
           <h3>${esc(t('al.variations'))}</h3>
-          <p class="auth-small" data-var-hint></p>
+          <p class="auth-small" data-var-hint hidden></p>
           <div data-variations></div>
           <button type="button" class="gb-btn small" data-add-var>+ ${esc(t('al.addVar'))}</button>
           </div>
@@ -119,7 +121,17 @@ export async function initAlertsPage(root) {
   // ---------------------------------------------------------------- prévia (o mesmo desenho do OBS)
   const stage = $('[data-preview]');
   const widget = { ...newWidget('alert', 'prev1'), x: 0, y: 0, w: 1920, h: 1080 };
-  const view = renderOverlay(stage, { widgets: [widget] }, { preview: true, lang: getLang() });
+  // 0.10.1: "Som na prévia": o teste toca o som, o som do vídeo e a leitura em voz aqui na página
+  const SOUND_KEY = 'sf.alertPreviewSound';
+  let previewSound = true;
+  try { previewSound = localStorage.getItem(SOUND_KEY) !== '0'; } catch (e) { /* sem localStorage */ }
+  const view = renderOverlay(stage, { widgets: [widget] }, { preview: true, lang: getLang(), previewSound });
+  const soundBox = $('[data-preview-sound]');
+  soundBox.checked = previewSound;
+  soundBox.addEventListener('change', () => {
+    view.setPreviewSound(soundBox.checked);
+    try { localStorage.setItem(SOUND_KEY, soundBox.checked ? '1' : '0'); } catch (e) { /* ignora */ }
+  });
   const pushConfig = () => view.channel({ t: 'config', config: { alerts } });
   const showProfileInPreview = () => {
     widget.props.profile = prof;
@@ -213,6 +225,8 @@ export async function initAlertsPage(root) {
         </fieldset>`).join('')}`;
     const hint = VALUE_HINT[type];
     $('[data-var-hint]').textContent = hint ? t(`al.varHint.${hint}`) : t('al.varNone');
+    // 0.10.1: a explicação das variações fica no "?" do título "Variações"
+    setTip($('[data-var-hint]').previousElementSibling, 'var', $('[data-var-hint]').textContent);
     $('[data-add-var]').hidden = !hint;
     $('[data-value-label]').textContent = hint ? t(`al.value.${hint}`) : '';
     $('[data-test-value]').closest('label').hidden = !hint;
@@ -310,21 +324,23 @@ export async function initAlertsPage(root) {
     a.volume = cfg.volume / 100;
     a.play().catch(() => show(t('al.soundFail')));
   });
-  $('[data-tts-test]').addEventListener('click', () => {
-    // 0.10.0: voz escolhida (online ou do computador)
-    if (alerts.global.ttsVoice && alerts.global.ttsVoice !== 'auto') {
-      speakText(t('al.ttsSample'), alerts.global.ttsVoice, alerts.global.ttsVolume / 100);
-      return;
-    }
-    if (!('speechSynthesis' in window)) {
+  // 0.10.1: para o teste anterior antes de tocar de novo (antes, trocar a voz e clicar de novo às vezes
+  // ficava mudo: a fala anterior travava a fila do navegador) e avisa se a voz online não respondeu
+  let ttsPlaying = null;
+  $('[data-tts-test]').addEventListener('click', async () => {
+    const g = alerts.global;
+    const voice = g.ttsVoice && g.ttsVoice !== 'auto' ? g.ttsVoice : `sys:${g.ttsLang}`;
+    if (voice.startsWith('sys:') && !('speechSynthesis' in window)) {
       show(t('al.ttsNo'));
       return;
     }
-    const u = new SpeechSynthesisUtterance(t('al.ttsSample'));
-    u.lang = alerts.global.ttsLang;
-    u.volume = alerts.global.ttsVolume / 100;
-    speechSynthesis.speak(u);
+    if (ttsPlaying) ttsPlaying.stop();
+    const h = speakText(t('al.ttsSample'), voice, g.ttsVolume / 100);
+    ttsPlaying = h;
+    await h.done;
+    if (h.failed && ttsPlaying === h) show(t('al.ttsFail'));
   });
+  onLeavePage(() => { if (ttsPlaying) ttsPlaying.stop(); });
 
   // ---------------------------------------------------------------- fila
   function renderPaused() {
@@ -366,7 +382,8 @@ export async function initAlertsPage(root) {
     }
     const ytHtml = !yt.linked
       ? `<p>${esc(t('mc.yt.notLinked'))}</p>`
-      : `<p>${yt.running ? `<span class="tag ok">OK</span> ` : ''}${esc(t(yt.running ? 'al.yt.on' : 'al.yt.off'))}</p>
+      // 0.10.1: a explicação vai para o "?" do título; à vista fica só o estado (OK) ou o botão
+      : `${yt.running ? '<p><span class="tag ok">OK</span></p>' : ''}<p class="auth-small">${esc(t(yt.running ? 'al.yt.on' : 'al.yt.off'))}</p>
          ${yt.running ? '' : `<a class="gb-btn small yt" href="#multichat">${esc(t('al.yt.go'))}</a>`}`;
     $('[data-sources]').innerHTML = `
       <div class="mc-source tw"><h3><span class="link-logo">${LOGO.twitch}</span> Twitch</h3>${twHtml}</div>

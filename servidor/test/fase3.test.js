@@ -178,18 +178,21 @@ test('pontos: valores por evento e limite de mensagens contra flood', async () =
   assert.equal(await p.save(), 0, 'nada mudou: não grava');
 });
 
-test('pontos: comandos !pontos, !top, !dar, !loja/!resgatar e !unir entre plataformas', async () => {
+test('pontos: comandos !pontos, !top, !loja/!resgatar e !unir entre plataformas', async () => {
   let t = Date.parse('2026-12-09T20:00:00Z');
   const replies = [];
   const { core } = makeCore({ now: () => t, twitchSend: async (uid, text) => { replies.push(text); return true; } });
   await core.rememberUid('u1');
-  await core.setConfig({ points: { perMessage: 10, messageCooldown: 0, cmdDar: true, store: [{ id: 'grito', name: 'Grito', cost: 25, action: 'sound', sound: 'https://x.com/g.mp3', cooldown: 30 }] } });
+  await core.setConfig({ points: { perMessage: 10, messageCooldown: 0, cmdDar: true /* antigo: ignorado */, store: [{ id: 'grito', name: 'Grito', cost: 25, action: 'sound', sound: 'https://x.com/g.mp3', cooldown: 30 }] } });
   const ws = (await core.connect({ role: 'overlay', overlayId: 'o1' })).webSocket;
   await core.publish([chat('1', 'Ana', 'oi'), chat('2', 'Beto', 'oi'), chat('2', 'Beto', 'oi')]);
   await core.publish([chat('1', 'Ana', '!pontos')]);
   assert.match(replies.at(-1), /^@Ana tem 20 pontos \(1º lugar\)/); // empate com Beto: ordem alfabética
+  // 0.10.1: o !dar foi removido: não responde e não mexe nos pontos
+  const n0 = replies.length;
   await core.publish([chat('1', 'Ana', '!dar @beto 5')]);
-  assert.match(replies.at(-1), /deu 5 pontos para Beto/);
+  assert.equal(replies.length, n0);
+  await core.publish([chat('2', 'Beto', 'mais pontos')]); // +10 para conseguir resgatar o Grito (25)
   await core.publish([chat('2', 'Beto', '!resgatar 1')]);
   const redeem = ws.messages('event').map((m) => m.e).find((e) => e.kind === 'redeem');
   assert.deepEqual([redeem.item, redeem.mode, redeem.sound], ['Grito', 'sound', 'https://x.com/g.mp3']);

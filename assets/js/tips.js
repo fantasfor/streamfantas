@@ -56,8 +56,50 @@ function tipFor(head) {
   return pop;
 }
 
+/** 0.10.1: título da página onde a caixa está. */
+function pageHeading(box) {
+  const page = box.closest('section, #lv-root, #mc-root') || document;
+  return page.querySelector('.page-head h1');
+}
+
+/**
+ * 0.10.1: dica que muda com a página (ex.: explicação do modo escolhido). key separa as dicas do mesmo título;
+ * texto vazio esconde.
+ */
+export function setTip(head, key, text) {
+  if (!head) return;
+  const pop = tipFor(head);
+  let q = pop.querySelector(`[data-tip-key="${key}"]`);
+  if (!q) {
+    q = document.createElement('p');
+    q.dataset.tipKey = key;
+    pop.appendChild(q);
+  }
+  q.textContent = text || '';
+  q.hidden = !text;
+}
+
+/** 0.10.1: título da caixa (o primeiro h2/h3 dela, mesmo dentro da linha de cabeçalho). */
+function boxHeading(box) {
+  return box.querySelector(':scope > h2, :scope > h3, :scope > legend, :scope > .lv-row > h2, :scope > .lv-row > h3, :scope > h1');
+}
+
 export function tipify(root) {
   if (!root) return;
+  // 0.10.1: textos de ajuda (p.auth-small) dentro de blocos internos da caixa (ex.: perfis de alerta) também vão
+  // para o "?" do título da caixa
+  root.querySelectorAll('p.auth-small').forEach((p) => {
+    if (p.closest(SKIP) || !isStatic(p)) return;
+    const box = p.parentElement && p.parentElement.closest(CONTAINERS);
+    if (!box || p.parentElement === box || box.closest(SKIP)) return; // filhos diretos: regra de baixo
+    if (headingFor(p)) return; // tem título no próprio bloco: regra de baixo (se o bloco for uma caixa)
+    const head = boxHeading(box);
+    if (!head) return;
+    const q = document.createElement('p');
+    q.textContent = p.textContent.trim();
+    tipFor(head).appendChild(q);
+    p.remove();
+  });
   root.querySelectorAll(CONTAINERS).forEach((box) => {
     if (box.closest(SKIP)) return;
     // texto sem classe só vira dica quando é a apresentação logo abaixo do título (caixas e topo da página);
@@ -67,7 +109,8 @@ export function tipify(root) {
       || (introOk && p.previousElementSibling && (HEADS.includes(p.previousElementSibling.tagName)
         || p.previousElementSibling.matches('.lv-row.lv-between')))));
     for (const p of ps) {
-      const head = headingFor(p);
+      // 0.10.1: caixa sem título usa o título da página
+      const head = headingFor(p) || boxHeading(box) || pageHeading(box);
       if (!head || head.closest(SKIP)) continue;
       const pop = tipFor(head);
       const q = document.createElement('p');

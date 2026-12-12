@@ -207,3 +207,8 @@ video.ow-alert-img { display: block; }
 @keyframes ow-label-pop { 0% { transform: scale(1); } 30% { transform: scale(1.08); filter: brightness(1.4); } 100% { transform: scale(1); } }
 .ow-vw-item { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; font-weight: 700; }
 .ow-vw-sum { margin-right: 0.3em; opacity: .8; }
+
+/* 0.10.1: imagem de fundo da caixa do chat (camada própria para ter transparência sem afetar o texto) */
+.ow-chat { position: absolute; }
+.ow-chat-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.ow-chat > .ow-chat-list { position: relative; z-index: 1; }

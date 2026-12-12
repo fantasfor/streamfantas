@@ -34,6 +34,7 @@ import { makeTokens } from './tokens.js';
 import { CanalCore } from './canal.js';
 import { makeCanalDeps } from './canal-deps.js';
 import { makeRateLimiter, bucketFor } from './ratelimit.js';
+import { handleSpeech } from './speech.js';
 
 const STATE_SECONDS = 600;
 const TICKET_SECONDS = 300;
@@ -346,7 +347,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
     return json({
       ok: Boolean(vault && accounts && providerConfigured(env, 'twitch') && providerConfigured(env, 'youtube')),
       servico: 'streamfantas-api',
-      fase: 10, // 0.10.0: vídeo nos alertas, TTS pago com pontos e vozes, loja com TTS/minigame e comando de compra
+      fase: 10.1, // 0.10.1: vozes do TTS pelo servidor (rota /tts). 0.10.0: vídeo nos alertas, TTS pago, loja com TTS/minigame
       tempoReal: env.CANAL ? 'ok' : 'faltando o Durable Object CANAL (wrangler.toml)',
       segredo: vault ? 'ok' : 'faltando OVL_SECRET (mínimo 32 caracteres)',
       banco: storeKind,
@@ -374,6 +375,16 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
         } catch (error) {
           console.error('OVL_AUTH', error && error.message);
           return htmlError('Erro no login. Tente de novo.', 500);
+        }
+      }
+
+      // 0.10.1: áudio das vozes online do TTS (público, como os arquivos /m/; limite por IP no bucket 'tts')
+      if (path === '/tts') {
+        try {
+          return await handleSpeech(request, url, { fetchFn });
+        } catch (error) {
+          console.error('OVL_TTS', error && error.message);
+          return json({ ok: false, error: 'server_error' }, 500);
         }
       }
 

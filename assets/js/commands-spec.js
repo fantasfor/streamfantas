@@ -27,7 +27,7 @@ export const BUILTIN = {
 export const BUILTIN_KEYS = Object.keys(BUILTIN);
 
 // comandos de pontos (points.js): os nomes ficam reservados e não podem virar comando personalizado
-export const POINTS_NAMES = ['!pontos', '!points', '!top', '!dar', '!give', '!loja', '!resgatar', '!comprar', '!redeem', '!unir', '!link'];
+export const POINTS_NAMES = ['!pontos', '!points', '!top', '!loja', '!resgatar', '!comprar', '!redeem', '!unir', '!link'];
 export const GAME_NAMES = ['!atacar', '!attack', '!defender', '!defend', '!turbo'];
 
 export const BUILTIN_SPEC = {

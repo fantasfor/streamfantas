@@ -7,7 +7,7 @@
  * O storage do Durable Object é gravado a cada minuto (só quem mudou); o Firestore (ovl_viewers) recebe uma
  * cópia em lote a cada 10 minutos, como está na ARQUITETURA.md, para não gastar a cota grátis de gravações.
  *
- * Comandos no chat: !pontos, !top, !dar @nome N, !loja, !resgatar N, !unir [código]
+ * Comandos no chat: !pontos, !top, !loja, !resgatar N, !unir [código] (o !dar saiu na 0.10.1)
  */
 const ACTIVE_MS = 10 * 60_000;
 const CODE_MS = 10 * 60_000;
@@ -241,19 +241,7 @@ export class Points {
       if (!list.length) return { reply: `Ninguém tem ${unit} ainda.` };
       return { reply: `Top ${unit}: ${list.map((r, i) => `${i + 1}. ${r.n} (${fmt(r.pts)})`).join(' · ')}` };
     }
-    if (cfg.cmdDar && (c === '!dar' || c === '!give')) {
-      const target = this.findByName(args[0], e.platform);
-      const n = Math.floor(Number(args[1]));
-      if (!target || !(n > 0)) return { reply: `@${name} use: !dar @nome quantidade` };
-      const to = this.resolve(target.k);
-      if (to.k === me.k) return { reply: `@${name} não dá para dar ${unit} para você mesmo.` };
-      if (me.pts < n) return { reply: `@${name} você só tem ${fmt(me.pts)} ${unit}.` };
-      me.pts -= n;
-      to.pts += n;
-      this.mark(me);
-      this.mark(to);
-      return { reply: `@${name} deu ${fmt(n)} ${unit} para ${to.n}.` };
-    }
+    // 0.10.1: o !dar (passar pontos para outra pessoa) foi removido a pedido do streamer
     if (cfg.cmdLoja && c === '!loja') {
       if (throttled('loja', 20_000)) return {};
       const items = cfg.store.filter((i) => i.enabled);
