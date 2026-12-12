@@ -6,7 +6,7 @@ import { connectRealtime } from '../realtime.js';
 import { onLeavePage } from '../page-life.js';
 import { needLoginHtml, wireDevLogin } from './need-login.js';
 import {
-  eventPhrase, safeEmote, nameColor, platformIcon, badgeLabel, renderOverlay, paintChatRow, paintChatName, paintChatBox,
+  eventPhrase, safeEmote, nameColor, platformIcon, badgeLabel, badgesNode, renderOverlay, paintChatRow, paintChatName, paintChatBox,
 } from '../widgets/render.js';
 import { wireMediaButtons } from './media-picker.js';
 import { LOGO } from '../icons.js';
@@ -46,12 +46,8 @@ function rowNode(e, p = null) {
   const time = new Date(e.at || Date.now());
   row.appendChild(el('span', 'mc-time', time.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })));
   row.appendChild(platformIcon(e.platform));
-  const badges = (e.user && e.user.badges) || [];
-  if (badges.length) {
-    const b = el('span', 'ow-badges');
-    for (const k of badges) b.appendChild(el('span', `ow-badge b-${k}`, badgeLabel(k, lang)));
-    row.appendChild(b);
-  }
+  const b = badgesNode(e, (k) => badgeLabel(k, lang)); // 0.10.5: imagens das insígnias da Twitch (do canal também)
+  if (b) row.appendChild(b);
   const name = el('span', 'mc-name', (e.user && e.user.name) || '?');
   name.style.color = nameColor(e.user);
   if (p) {

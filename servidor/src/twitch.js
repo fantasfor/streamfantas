@@ -156,6 +156,28 @@ async function helixGet({ env, fetchFn, token, path }) {
   return res.json().catch(() => null);
 }
 
+/**
+ * 0.10.5: imagens das insígnias do chat: as globais (moderador, VIP, prime...) e as do canal (sub por meses, bits),
+ * que valem por cima das globais. -> { 'set/versão': url } ou null se a Twitch não respondeu.
+ */
+export async function chatBadges({ env, fetchFn, broadcasterId }) {
+  const [glob, chan] = await Promise.all([
+    helixGet({ env, fetchFn, path: 'chat/badges/global' }),
+    helixGet({ env, fetchFn, path: `chat/badges?${new URLSearchParams({ broadcaster_id: broadcasterId })}` }),
+  ]);
+  if (!glob && !chan) return null;
+  const map = {};
+  for (const data of [glob, chan]) {
+    for (const set of (data && data.data) || []) {
+      for (const v of set.versions || []) {
+        const url = String(v.image_url_2x || v.image_url_1x || '');
+        if (url.startsWith('https://static-cdn.jtvnw.net/')) map[`${set.set_id}/${v.id}`] = url;
+      }
+    }
+  }
+  return map;
+}
+
 /** Live no ar agora: hora de início (ISO) ou '' se está offline. null = não deu para saber. */
 export async function streamStartedAt({ env, fetchFn, broadcasterId }) {
   const data = await helixGet({ env, fetchFn, path: `streams?${new URLSearchParams({ user_id: broadcasterId })}` });

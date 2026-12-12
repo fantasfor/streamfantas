@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.10.5",
+    "date": "2026-12-12",
+    "pt": {
+      "added": [
+        "28 vozes novas no TTS, sem chave e sem custo: russo, ucraniano, polonês, tcheco, eslovaco, húngaro, romeno, grego, holandês, sueco, dinamarquês, norueguês, finlandês, catalão, turco, árabe, hebraico, hindi, bengali, tâmil, tailandês, vietnamita, indonésio, malaio, filipino, chinês (mandarim e Taiwan) e cantonês. No chat, o código é o nome do idioma: !tts russo texto",
+        "Vozes com nome (Francisca, Antonio, Thalita e outras, do Microsoft Azure): já estão prontas, mas só aparecem depois que a chave da Azure for configurada no servidor (plano grátis de 500 mil letras por mês). Sem a chave, nada muda",
+        "Multichat (página e OBS): as insígnias da Twitch agora aparecem como imagens, inclusive as do seu canal (as medalhas de sub por meses que você personalizou), além de moderador, VIP e as outras",
+        "Contador de espectadores: bolinha vermelha de \"ao vivo\" ao lado do total somado"
+      ],
+      "changed": [
+        "Minigames: os ataques não têm mais ritmo fixo. Cada personagem ataca no seu tempo, com pausas, rajadas de golpes e esquivas na arena medieval, e com recargas e rajadas de tiros na arena de tiro",
+        "Sorteio: na confirmação de presença, basta o ganhador mandar qualquer mensagem no chat dentro do tempo. A palavra específica continua como opção em \"Como confirmar\"",
+        "Alertas: a frase falada, a voz, a velocidade e o efeito de cada alerta ficam num quadro destacado, com o botão \"Ouvir a frase\" e a explicação de qual voz o padrão usa"
+      ]
+    },
+    "en": {
+      "added": [
+        "28 new TTS voices, no key and no cost: Russian, Ukrainian, Polish, Czech, Slovak, Hungarian, Romanian, Greek, Dutch, Swedish, Danish, Norwegian, Finnish, Catalan, Turkish, Arabic, Hebrew, Hindi, Bengali, Tamil, Thai, Vietnamese, Indonesian, Malay, Filipino, Chinese (Mandarin and Taiwan) and Cantonese. In chat, the code is the language name in Portuguese: !tts russo text",
+        "Named voices (Francisca, Antonio, Thalita and others, from Microsoft Azure): ready, but they only show up after the Azure key is set on the server (free plan of 500 thousand characters per month). Without the key, nothing changes",
+        "Multichat (page and OBS): Twitch badges now show as images, including your channel's own (the custom sub badges by months), plus moderator, VIP and the others",
+        "Viewer counter: red \"live\" dot next to the combined total"
+      ],
+      "changed": [
+        "Minigames: attacks no longer have a fixed rhythm. Each character attacks on its own timing, with pauses, bursts and dodges in the medieval arena, and reloads and bursts of shots in the shooter arena",
+        "Giveaway: for the presence check, the winner just needs to send any chat message in time. The specific word is still an option in \"How to confirm\"",
+        "Alerts: each alert's spoken phrase, voice, speed and effect sit in a highlighted box, with the \"Hear the phrase\" button and a note on which voice the default uses"
+      ]
+    }
+  },
+  {
     "version": "0.10.4",
     "date": "2026-12-12",
     "pt": {

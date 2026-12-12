@@ -16,8 +16,9 @@ export { CLASSES3, SHOOTER_WIN, SHOOTER_TIME };
 // arena de tiro com cobertura). fo-games-3: 0.7.0 (arena com guerreiro/arqueiro escolhidos no chat, tiro com
 // colisão e modo "mais abates", corrida com batidas entre carros; ver sim3.js).
 // Os registros antigos guardam o algo e continuam conferindo igual.
-export const ALGO = 'fo-games-3';
-export const ALGOS = ['fo-games-1', 'fo-games-2', 'fo-games-3'];
+// fo-games-4: 0.10.5 (mesmas regras do 3, com ritmo variado: pausas, rajadas, esquivas e golpes em instantes diferentes).
+export const ALGO = 'fo-games-4';
+export const ALGOS = ['fo-games-1', 'fo-games-2', 'fo-games-3', 'fo-games-4'];
 // bônus de sub da Twitch / membro do YouTube nos minigames (nível escolhido no sorteio)
 export const GAME_BONUS = ['off', 'small', 'normal', 'big'];
 export const BONUS_HP = [0, 10, 20, 35];
@@ -781,11 +782,12 @@ export function simulate(game, { lite = false } = {}) {
   const rng = makeRng(`${game.seed}|${game.mode}|${players.length}`);
   const g = { ...game, algo: ALGOS.includes(game.algo) ? game.algo : ALGO };
   const ex = extras(g);
-  const v3 = g.algo === 'fo-games-3';
+  const v3 = g.algo === 'fo-games-3' || g.algo === 'fo-games-4';
+  const rhythm = g.algo === 'fo-games-4'; // 0.10.5
   let out;
-  if (g.mode === 'arena') out = v3 ? simArena3(rng, players, g.inputs, lite, ex) : simArena(rng, players, g.inputs, lite, ex);
+  if (g.mode === 'arena') out = v3 ? simArena3(rng, players, g.inputs, lite, ex, { rhythm }) : simArena(rng, players, g.inputs, lite, ex);
   else if (g.mode === 'shooter') {
-    if (v3) out = simShooter3(rng, players, g.inputs, lite, ex, { win: g.win, time: g.time });
+    if (v3) out = simShooter3(rng, players, g.inputs, lite, ex, { win: g.win, time: g.time, rhythm });
     else out = g.algo === 'fo-games-1' ? simShooterV1(rng, players, g.inputs, lite, ex) : simShooterV2(rng, players, g.inputs, lite, ex);
   } else out = v3 ? simRace3(rng, players, g.inputs, lite, ex) : simRace(rng, players, g.inputs, lite, ex);
   return { mode: game.mode, roundMs: ROUND_MS[game.mode], decidedAt: out.rounds, ...out };

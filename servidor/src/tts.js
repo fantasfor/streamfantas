@@ -42,7 +42,7 @@ export class TtsCmd {
     let gotVoice = false;
     let gotFx = false;
     for (let i = 0; i < 2 && words.length > 1; i += 1) {
-      const v = !gotVoice && t.viewerVoice ? voiceFromWord(words[0]) : '';
+      const v = !gotVoice && t.viewerVoice ? voiceFromWord(words[0], Boolean(this.core.deps && this.core.deps.azureVoices)) : ''; // 0.10.5
       const fx = !v && !gotFx && t.viewerEffect !== false ? effectFromWord(words[0]) : '';
       if (v) { voice = v; gotVoice = true; } else if (fx) { effect = fx; gotFx = true; } else break;
       words = words.slice(1);

@@ -199,6 +199,15 @@ function makeApp({ env = {}, storeKind = 'memory', extraFetch } = {}) {
     if (u === 'https://id.twitch.tv/oauth2/token' && String(init.body).includes('client_credentials')) {
       return new Response(JSON.stringify({ access_token: 'app-token', expires_in: 5000 }), { status: 200 });
     }
+    // 0.10.5: insígnias globais e do canal (sub de 12 meses personalizada do canal)
+    if (u.startsWith('https://api.twitch.tv/helix/chat/badges')) {
+      helix.push({ url: u });
+      const chan = u.includes('broadcaster_id=');
+      const data = chan
+        ? [{ set_id: 'subscriber', versions: [{ id: '12', image_url_2x: 'https://static-cdn.jtvnw.net/badges/v1/canal-12/2' }] }]
+        : [{ set_id: 'subscriber', versions: [{ id: '12', image_url_2x: 'https://static-cdn.jtvnw.net/badges/v1/global-sub/2' }] }, { set_id: 'moderator', versions: [{ id: '1', image_url_2x: 'https://static-cdn.jtvnw.net/badges/v1/mod/2' }] }];
+      return new Response(JSON.stringify({ data }), { status: 200 });
+    }
     if (u.startsWith('https://api.twitch.tv/helix/eventsub') || u.startsWith('https://api.twitch.tv/helix/chat')) {
       helix.push({ url: u, method: init.method, body: init.body ? JSON.parse(init.body) : null });
       if (u.includes('/chat/messages')) return new Response(JSON.stringify({ data: [{ is_sent: true }] }), { status: 200 });
@@ -350,6 +359,15 @@ test('chat da Twitch: permissão extra no vínculo, ativar (EventSub), webhook c
   const evs = dash.messages('event');
   assert.equal(evs.length, 1);
   assert.equal(evs[0].e.parts[0].v, 'olá');
+  assert.equal(evs[0].e.user.bi, undefined, 'sem insígnia, sem imagem');
+  // 0.10.5: mensagem de sub de 12 meses e moderador: imagem do canal vale por cima da global
+  const badged = { ...chatMsg, event: { ...chatMsg.event, message_id: 'mm2', badges: [{ set_id: 'moderator', id: '1', info: '' }, { set_id: 'subscriber', id: '12', info: '12' }, { set_id: 'inventada', id: '1' }] } };
+  await app.fetch(hook('notification', badged, 'n1b'));
+  await app.fetch(hook('notification', { ...badged, event: { ...badged.event, message_id: 'mm3' } }, 'n1c'));
+  const bi = dash.messages('event').at(-1).e.user.bi;
+  assert.deepEqual(bi, [{ s: 'moderator', u: 'https://static-cdn.jtvnw.net/badges/v1/mod/2' }, { s: 'subscriber', u: 'https://static-cdn.jtvnw.net/badges/v1/canal-12/2' }]);
+  assert.deepEqual(dash.messages('event').at(-1).e.user.badges, ['moderator', 'subscriber'], 'os nomes continuam (permissões)');
+  assert.equal(helix.filter((h) => h.url.includes('/chat/badges')).length, 2, 'busca uma vez só e guarda');
   // assinatura errada
   const forged = hook('notification', chatMsg, 'n2');
   const tampered = new Request(forged.url, { method: 'POST', headers: forged.headers, body: JSON.stringify({ ...chatMsg, x: 1 }) });

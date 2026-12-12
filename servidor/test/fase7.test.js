@@ -14,7 +14,7 @@ const players = (n, extra = () => ({})) => Array.from({ length: n }, (_, i) => (
 
 // ------------------------------------------------------------------ arena medieval
 test('arena: classe escolhida vale; sem escolha é sorteada; mesmo resultado no servidor e no OBS', () => {
-  assert.equal(ALGO, 'fo-games-3');
+  assert.equal(ALGO, 'fo-games-4'); // 0.10.5: ritmo variado
   const ps = players(30, (i) => ({ c: i % 3 }));
   const a = simulate({ mode: 'arena', seed: 'cls', players: ps, inputs: [] });
   const lite = simulate({ mode: 'arena', seed: 'cls', players: ps, inputs: [] }, { lite: true });
@@ -130,9 +130,9 @@ test('corrida: carros batem e se empurram, quase nunca ficam um dentro do outro'
 // ------------------------------------------------------------------ registros antigos e novos
 test('conferir: registros fo-games-1, fo-games-2 e fo-games-3 (com classe e "mais abates")', () => {
   const entries = Array.from({ length: 16 }, (_, i) => [`p${i}`, 'twitch', 1, i < 3 ? 1 : 0, i % 3]);
-  for (const algo of [undefined, 'fo-games-2', 'fo-games-3']) {
+  for (const algo of [undefined, 'fo-games-2', 'fo-games-3', 'fo-games-4']) {
     for (const mode of ['arena', 'shooter', 'race']) {
-      const extra = mode === 'shooter' && algo === 'fo-games-3' ? { win: 'kills', time: 60 } : {};
+      const extra = mode === 'shooter' && (algo === 'fo-games-3' || algo === 'fo-games-4') ? { win: 'kills', time: 60 } : {};
       const ps = entries.map(([n, , w, s, c]) => ({ n, w, s, c }));
       const res = simulate({ mode, seed: 'v:0', players: ps, inputs: [], algo: algo || 'fo-games-1', bonus: 2, ...extra }, { lite: true });
       const item = { mode, seed: 'v:0', entries, picked: null, inputs: [], algo, bonus: 2, winnerIdx: res.winner, winner: { n: entries[res.winner][0] }, ...extra };
@@ -168,7 +168,7 @@ test('chat: "!sorteio guerreiro" escolhe a classe, dá para trocar, e o jogo e o
   const d = await core.gw.draw();
   assert.equal(d.ok, true);
   const g = core.gw.game;
-  assert.equal(g.algo, 'fo-games-3');
+  assert.equal(g.algo, 'fo-games-4');
   assert.deepEqual(g.players.map((p) => p.c), [1, 1, 0]);
   const sim = simulate(core.gw.publicGame(), { lite: true });
   assert.equal(sim.cls[0], 0);
@@ -196,4 +196,32 @@ test('teste com bots: arena de tiro no modo "mais abates" com tempo', async () =
   const b = await core.gw.testGame('arena', 20);
   assert.equal(b.ok, true);
   assert.ok(b.game.players.some((p) => p.c === 1) && b.game.players.some((p) => p.c === 2), 'bots com classe escolhida');
+});
+
+test('0.10.5 (fo-games-4): ataques em ritmo variado (instantes diferentes, pausas, rajadas e esquivas)', () => {
+  const ps = players(12, (i) => ({ c: (i % 2) + 1 }));
+  const a = simulate({ mode: 'arena', seed: 'ritmo', players: ps, inputs: [] });
+  const atk = a.events.flat().filter((e) => ['hit', 'miss', 'block'].includes(e.t));
+  const fs = new Set(atk.map((e) => Math.round(e.f * 20)));
+  assert.ok(atk.every((e) => e.f > 0 && e.f < 1), 'todo golpe tem o instante na rodada');
+  assert.ok(fs.size >= 10, `instantes variados (${fs.size})`);
+  assert.ok(atk.some((e) => e.dodge), 'tem esquiva');
+  // rajada: o mesmo atacante duas vezes na mesma rodada contra o mesmo alvo
+  const burst = a.events.some((ev) => {
+    const seen = new Set();
+    return ev.filter((e) => ['hit', 'miss', 'block'].includes(e.t)).some((e) => { const k = `${e.t === 'block' ? e.b : e.a}`; if (seen.has(k)) return true; seen.add(k); return false; });
+  });
+  assert.ok(burst, 'tem rajada');
+  // pausa: alguém num duelo que não atacou na rodada
+  const pause = a.events.some((ev) => ev.filter((e) => e.t === 'duel').some((d) => !ev.some((e) => ['hit', 'miss', 'block'].includes(e.t) && ((e.t === 'block' ? e.b : e.a) === d.a))));
+  assert.ok(pause, 'tem pausa');
+  const s = simulate({ mode: 'shooter', seed: 'ritmo', players: players(20), inputs: [] });
+  const shots = s.events.flat().filter((e) => e.t === 'shot');
+  assert.ok(new Set(shots.map((e) => Math.round(e.f * 20))).size >= 10, 'tiros em instantes variados');
+  const perRound = s.events.map((ev) => ev.filter((e) => e.t === 'shot').length);
+  assert.ok(new Set(perRound.slice(1, 30)).size > 3, 'quantidade de tiros muda de rodada para rodada');
+  // o servidor (sem frames) e o OBS (com frames) continuam iguais
+  const lite = simulate({ mode: 'arena', seed: 'ritmo', players: ps, inputs: [] }, { lite: true });
+  assert.equal(lite.winner, a.winner);
+  assert.equal(lite.rounds, a.rounds);
 });

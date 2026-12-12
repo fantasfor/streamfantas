@@ -5,7 +5,7 @@ import { t, getLang } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { TTS_SPEC } from '../widgets/settings.js';
-import { TTS_VOICES, voiceLabel, speakText } from '../tts.js';
+import { TTS_VOICES, voiceLabel, speakText, loadVoiceInfo } from '../tts.js';
 import { TTS_EFFECTS, EFFECT_WORDS } from '../voice-fx.js';
 import { onLeavePage } from '../page-life.js';
 import {
@@ -34,7 +34,8 @@ export async function initTtsPage(root) {
   const tts = settings.tts;
   const unit = (settings.points && settings.points.name) || 'pontos';
   const lang = getLang();
-  const online = TTS_VOICES.filter((v) => v.id.startsWith('g:'));
+  const vi = await loadVoiceInfo(); // 0.10.5: vozes com nome (Azure) só com a chave no servidor
+  const online = TTS_VOICES.filter((v) => v.id.startsWith('g:') || (v.az && vi.azure));
 
   box.insertAdjacentHTML('beforeend', `
     <div class="lv-grid">
@@ -69,6 +70,7 @@ export async function initTtsPage(root) {
         <div class="panel">
           <h2>${esc(t('tts.voices'))}</h2>
           <p class="auth-small">${esc(t('tts.voicesHint', { cmd: tts.command }))}</p>
+          <p class="auth-small">${esc(t(vi.azure ? 'tts.azOn' : 'tts.azOff'))}</p>
           <div class="tts-voices">
             ${online.map((v) => `
               <div class="tts-voice">

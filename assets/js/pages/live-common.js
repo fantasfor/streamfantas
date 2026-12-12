@@ -1,7 +1,7 @@
 // Partes comuns das páginas da Fase 3 (Alertas, Metas, Pontos, Moderação):
 // login, configurações do canal (ler e salvar com atraso), formulário gerado pelo esquema e o WebSocket do painel.
 import { t, getLang } from '../i18n.js';
-import { TTS_VOICE_IDS, voiceLabel } from '../tts.js';
+import { TTS_VOICE_IDS, voiceLabel, visibleVoice } from '../tts.js';
 import { loadMe, api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { connectRealtime } from '../realtime.js';
@@ -174,7 +174,9 @@ export function fieldHtml(prefix, key, spec, value, extra = '') {
     case 'select': {
       // 0.10.0: lista de vozes (nomes vêm de tts.js; só "automática"/"padrão" usam a tradução)
       const optLabel = (o) => (spec.voices && TTS_VOICE_IDS.includes(o) ? voiceLabel(o, getLang()) : t(`${prefix}.${key}.${o}`));
-      return `<label class="ed-field"><span>${label}</span><select id="${id}" ${data}>${spec.options.map((o) => `<option value="${esc(o)}" ${o === value ? 'selected' : ''}>${esc(optLabel(o))}</option>`).join('')}</select></label>`;
+      // 0.10.5: vozes com nome (Azure) só aparecem com a chave configurada no servidor (ou se já estão escolhidas)
+      const opts = spec.voices ? spec.options.filter((o) => visibleVoice(o) || o === value) : spec.options;
+      return `<label class="ed-field"><span>${label}</span><select id="${id}" ${data}>${opts.map((o) => `<option value="${esc(o)}" ${o === value ? 'selected' : ''}>${esc(optLabel(o))}</option>`).join('')}</select></label>`;
     }
     case 'font':
       return `<label class="ed-field"><span>${label}</span><select id="${id}" ${data}>${FONTS.map((f) => `<option ${f === value ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>`;

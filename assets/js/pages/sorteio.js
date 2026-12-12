@@ -31,7 +31,8 @@ const GW_DEPS = {
   subWeight: (o) => o.platforms !== 'youtube',
   memberWeight: (o) => o.platforms !== 'twitch',
   winnerMsg: (o) => o.announce,
-  confirmWord: (o) => o.confirm, // 0.10.4
+  confirmMode: (o) => o.confirm, // 0.10.5: qualquer mensagem (padrão) ou uma palavra
+  confirmWord: (o) => o.confirm && o.confirmMode === 'word', // 0.10.4
   confirmSecs: (o) => o.confirm,
 };
 
@@ -263,7 +264,7 @@ export async function initGiveawayPage(root) {
     const past = Date.now() - (state.recvAt || Date.now());
     const secs = Math.max(0, Math.min(c.secs, Math.ceil((c.left - past) / 1000)));
     let text = '';
-    if (c.state === 'wait') text = t('gw.cf.wait', { n: c.n, w: c.word, s: secs });
+    if (c.state === 'wait') text = c.word ? t('gw.cf.wait', { n: c.n, w: c.word, s: secs }) : t('gw.cf.waitAny', { n: c.n, s: secs });
     else if (c.state === 'ok') text = t('gw.cf.ok', { n: c.n });
     else text = t('gw.cf.none');
     if (g.noShows) text += ` ${t('gw.cf.noShows', { x: g.noShows })}`;

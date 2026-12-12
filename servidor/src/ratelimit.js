@@ -50,6 +50,6 @@ export function bucketFor(path) {
   if (path === '/api/media/upload') return 'upload';
   if (path.startsWith('/api/')) return 'api';
   if (path.startsWith('/m/')) return 'media';
-  if (path === '/tts') return 'tts';
+  if (path === '/tts' || path === '/tts/info') return 'tts'; // 0.10.5: /tts/info também
   return null;
 }

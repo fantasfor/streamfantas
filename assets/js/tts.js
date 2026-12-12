@@ -10,6 +10,9 @@ import { TTS_EFFECTS, FX_SPEED, FX_SYS_PITCH, attachEffect } from './voice-fx.js
 
 export { TTS_EFFECTS, effectFromWord } from './voice-fx.js';
 
+const AZ_PLACE_PT = { 'pt-BR': 'Brasil', 'pt-PT': 'Portugal', 'en-US': 'EUA', 'es-MX': 'México', 'es-ES': 'Espanha' };
+const AZ_PLACE_EN = { 'pt-BR': 'Brazil', 'pt-PT': 'Portugal', 'en-US': 'US', 'es-MX': 'Mexico', 'es-ES': 'Spain' };
+
 export const TTS_VOICES = [
   { id: 'g:pt-BR', name: 'Português (Brasil)', en: 'Portuguese (Brazil)', lang: 'pt-BR', word: 'br' },
   { id: 'g:pt-PT', name: 'Português (Portugal)', en: 'Portuguese (Portugal)', lang: 'pt-PT', word: 'pt' },
@@ -25,6 +28,51 @@ export const TTS_VOICES = [
   { id: 'g:de-DE', name: 'Alemão', en: 'German', lang: 'de-DE', word: 'ger' },
   { id: 'g:ja-JP', name: 'Japonês', en: 'Japanese', lang: 'ja-JP', word: 'jp' },
   { id: 'g:ko-KR', name: 'Coreano', en: 'Korean', lang: 'ko-KR', word: 'kr' },
+  // 0.10.5: mais idiomas do mesmo serviço (cada um testado: devolve áudio). Código = nome por extenso, sem acento,
+  // para não confundir com palavras comuns no começo da mensagem ("no", "da", "hi"...).
+  { id: 'g:ru', name: 'Russo', en: 'Russian', lang: 'ru', word: 'russo' },
+  { id: 'g:uk', name: 'Ucraniano', en: 'Ukrainian', lang: 'uk', word: 'ucraniano' },
+  { id: 'g:pl', name: 'Polonês', en: 'Polish', lang: 'pl', word: 'polones' },
+  { id: 'g:cs', name: 'Tcheco', en: 'Czech', lang: 'cs', word: 'tcheco' },
+  { id: 'g:sk', name: 'Eslovaco', en: 'Slovak', lang: 'sk', word: 'eslovaco' },
+  { id: 'g:hu', name: 'Húngaro', en: 'Hungarian', lang: 'hu', word: 'hungaro' },
+  { id: 'g:ro', name: 'Romeno', en: 'Romanian', lang: 'ro', word: 'romeno' },
+  { id: 'g:el', name: 'Grego', en: 'Greek', lang: 'el', word: 'grego' },
+  { id: 'g:nl', name: 'Holandês', en: 'Dutch', lang: 'nl', word: 'holandes' },
+  { id: 'g:sv', name: 'Sueco', en: 'Swedish', lang: 'sv', word: 'sueco' },
+  { id: 'g:da', name: 'Dinamarquês', en: 'Danish', lang: 'da', word: 'dinamarques' },
+  { id: 'g:no', name: 'Norueguês', en: 'Norwegian', lang: 'no', word: 'noruegues' },
+  { id: 'g:fi', name: 'Finlandês', en: 'Finnish', lang: 'fi', word: 'finlandes' },
+  { id: 'g:ca', name: 'Catalão', en: 'Catalan', lang: 'ca', word: 'catalao' },
+  { id: 'g:tr', name: 'Turco', en: 'Turkish', lang: 'tr', word: 'turco' },
+  { id: 'g:ar', name: 'Árabe', en: 'Arabic', lang: 'ar', word: 'arabe' },
+  { id: 'g:iw', name: 'Hebraico', en: 'Hebrew', lang: 'iw', word: 'hebraico' },
+  { id: 'g:hi', name: 'Hindi', en: 'Hindi', lang: 'hi', word: 'hindi' },
+  { id: 'g:bn', name: 'Bengali', en: 'Bengali', lang: 'bn', word: 'bengali' },
+  { id: 'g:ta', name: 'Tâmil', en: 'Tamil', lang: 'ta', word: 'tamil' },
+  { id: 'g:th', name: 'Tailandês', en: 'Thai', lang: 'th', word: 'tailandes' },
+  { id: 'g:vi', name: 'Vietnamita', en: 'Vietnamese', lang: 'vi', word: 'vietnamita' },
+  { id: 'g:id', name: 'Indonésio', en: 'Indonesian', lang: 'id', word: 'indonesio' },
+  { id: 'g:ms', name: 'Malaio', en: 'Malay', lang: 'ms', word: 'malaio' },
+  { id: 'g:fil', name: 'Filipino', en: 'Filipino', lang: 'fil', word: 'filipino' },
+  { id: 'g:zh-CN', name: 'Chinês (mandarim)', en: 'Chinese (Mandarin)', lang: 'zh-CN', word: 'chines' },
+  { id: 'g:zh-TW', name: 'Chinês (Taiwan)', en: 'Chinese (Taiwan)', lang: 'zh-TW', word: 'taiwan' },
+  { id: 'g:yue', name: 'Cantonês', en: 'Cantonese', lang: 'yue', word: 'cantones' },
+  // 0.10.5: vozes neurais com nome (Microsoft Azure). Só funcionam com a chave configurada no servidor
+  // (AZURE_SPEECH_KEY e AZURE_SPEECH_REGION); sem ela não aparecem nas listas e, se alguma config já usa uma,
+  // o servidor responde com a voz do mesmo idioma acima (nunca fica mudo).
+  ...[
+    ['pt-BR', 'Francisca', 'F'], ['pt-BR', 'Antonio', 'M'], ['pt-BR', 'Thalita', 'F', 'ThalitaMultilingualNeural'],
+    ['pt-BR', 'Brenda', 'F'], ['pt-BR', 'Donato', 'M'], ['pt-BR', 'Elza', 'F'], ['pt-BR', 'Fabio', 'M'],
+    ['pt-BR', 'Giovanna', 'F'], ['pt-BR', 'Humberto', 'M'], ['pt-BR', 'Julio', 'M'], ['pt-BR', 'Leila', 'F'],
+    ['pt-BR', 'Leticia', 'F'], ['pt-BR', 'Manuela', 'F'], ['pt-BR', 'Nicolau', 'M'], ['pt-BR', 'Valerio', 'M'], ['pt-BR', 'Yara', 'F'],
+    ['pt-PT', 'Raquel', 'F'], ['pt-PT', 'Duarte', 'M'],
+    ['en-US', 'Jenny', 'F'], ['en-US', 'Guy', 'M'], ['en-US', 'Aria', 'F'], ['en-US', 'Davis', 'M'],
+    ['es-MX', 'Dalia', 'F'], ['es-MX', 'Jorge', 'M'], ['es-ES', 'Elvira', 'F'], ['es-ES', 'Alvaro', 'M'],
+  ].map(([lang, n, g, full]) => ({
+    id: `az:${lang}-${full || `${n}Neural`}`, az: true, lang, word: n.toLowerCase(), gender: g,
+    name: `${n} (${AZ_PLACE_PT[lang]}, neural)`, en: `${n} (${AZ_PLACE_EN[lang]}, neural)`,
+  })),
   { id: 'sys:pt-BR', name: 'Computador (português)', en: 'Computer (Portuguese)', lang: 'pt-BR' },
   { id: 'sys:en-US', name: 'Computador (inglês)', en: 'Computer (English)', lang: 'en-US' },
   { id: 'sys:es-ES', name: 'Computador (espanhol)', en: 'Computer (Spanish)', lang: 'es-ES' },
@@ -54,11 +102,33 @@ export function voiceLabel(id, lang = 'pt') {
   return lang === 'en' ? v.en : v.name;
 }
 
-/** Voz que a pessoa escreveu no começo do !tts ("!tts us hello", "!tts brian hello"). -> id ou '' */
-export function voiceFromWord(word) {
+// ---------------------------------------------------------------- 0.10.5: vozes com nome (Azure)
+/** O servidor tem a chave da Azure? (o site pergunta em /tts/info; fica guardado para a próxima visita) */
+export const voiceInfo = { azure: false };
+try { voiceInfo.azure = Boolean(globalThis.localStorage) && localStorage.getItem('fo_voice_az') === '1'; } catch (e) { /* sem localStorage */ }
+let infoAsk = null;
+/** Pergunta uma vez ao servidor se as vozes com nome estão ligadas. -> promessa de voiceInfo */
+export function loadVoiceInfo() {
+  if (!infoAsk) {
+    infoAsk = fetch(`${API_BASE}/tts/info`).then((r) => r.json()).then((d) => {
+      voiceInfo.azure = Boolean(d && d.azure);
+      try { localStorage.setItem('fo_voice_az', voiceInfo.azure ? '1' : '0'); } catch (e) { /* ignora */ }
+      return voiceInfo;
+    }).catch(() => voiceInfo);
+  }
+  return infoAsk;
+}
+/** A voz aparece nas listas? (as com nome só quando a chave existe) */
+export const visibleVoice = (id, azure = voiceInfo.azure) => !String(id).startsWith('az:') || azure;
+
+/**
+ * Voz que a pessoa escreveu no começo do !tts ("!tts us hello", "!tts brian hello"). -> id ou ''
+ * azure = vozes com nome ligadas (sem a chave, "!tts francisca oi" não troca a voz e a palavra continua na mensagem).
+ */
+export function voiceFromWord(word, azure = voiceInfo.azure) {
   const w = String(word || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
   if (!w) return '';
-  const v = TTS_VOICES.find((x) => x.word === w);
+  const v = TTS_VOICES.find((x) => x.word === w && (!x.az || azure));
   if (v) return v.id;
   const old = Object.keys(LEGACY_VOICES).find((k) => k.slice(3).toLowerCase() === w);
   return old ? LEGACY_VOICES[old] : '';
@@ -88,7 +158,9 @@ export function splitForVoice(text) {
 /** Endereço do áudio de um pedaço (rota /tts do nosso servidor). */
 export function onlineVoiceUrl(id, text) {
   const v = resolveVoice(id);
-  return `${API_BASE}/tts?l=${encodeURIComponent(v.lang)}&t=${encodeURIComponent(text)}`;
+  // 0.10.5: voz com nome vai junto (v=); o idioma (l=) serve de reserva se a Azure não responder
+  const az = v.az ? `&v=${encodeURIComponent(v.id)}` : '';
+  return `${API_BASE}/tts?l=${encodeURIComponent(v.lang)}${az}&t=${encodeURIComponent(text)}`;
 }
 
 /**
@@ -105,13 +177,13 @@ export function speakText(text, voiceId, volume = 0.8, ratePct = TTS_RATE.def, e
   const nothing = { ms: 0, stop() {}, done: Promise.resolve() };
   if (!clean) return nothing;
   const fx = TTS_EFFECTS.includes(effect) ? effect : 'none';
-  const online = v.id.startsWith('g:');
+  const online = v.id.startsWith('g:') || v.id.startsWith('az:'); // 0.10.5: az = voz com nome (Azure)
   // 0.10.4: efeitos de tom aceleram/desaceleram o áudio online (sem segurar o tom)
   const rate = rateOf(ratePct) * (online ? (FX_SPEED[fx] || 1) : 1);
   const est = Math.min(60_000, 1500 + (clean.length * 75) / rate);
   const vol = Math.max(0, Math.min(1, Number(volume) || 0));
   try {
-    if (v.id.startsWith('g:')) {
+    if (online) {
       // pedaços tocados um depois do outro; o próximo já começa a baixar enquanto o atual toca
       const parts = splitForVoice(clean).map((p) => {
         const a = new Audio();

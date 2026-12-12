@@ -309,7 +309,10 @@ export function mountViewers(root, ctx) {
     for (const [k, n] of parts) {
       const item = el('span', `ow-vw-item ow-vw-${k}`);
       if (k === 'sum') {
-        if (parts.length > 1) item.appendChild(el('span', 'ow-vw-sum', 'Σ'));
+        // 0.10.5: bolinha vermelha de "ao vivo" ao lado do total (apagada quando não há número)
+        const dot = el('span', `ow-vw-live${n === '—' ? ' off' : ''}`);
+        dot.setAttribute('aria-hidden', 'true');
+        item.appendChild(dot);
       } else if (p.showPlatform) item.appendChild(platformIcon(k));
       item.appendChild(el('span', 'ow-vw-num', n));
       value.appendChild(item);

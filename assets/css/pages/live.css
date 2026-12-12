@@ -275,3 +275,8 @@
 .vit-body p { margin: 4px 0; }
 .vit-price strong { font-size: 1.3em; color: var(--accent); }
 .vit-cmd code { word-break: break-word; }
+
+/* 0.10.5: quadro da frase falada e da voz de cada alerta */
+.al-voicebox { border: 1px solid rgba(145,70,255,.55); background: rgba(145,70,255,.08); border-radius: 10px; padding: 12px 14px; margin: 10px 0 14px; display: flex; flex-direction: column; gap: 8px; }
+.al-voicebox h4 { margin: 0; font-size: 15px; }
+.al-voicebox .gb-btn { align-self: flex-start; }

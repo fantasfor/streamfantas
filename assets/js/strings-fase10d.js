@@ -78,3 +78,34 @@ Object.assign(EN, fxLabels(FX_EN, { 'al.f.ttsEffect': 'The effect from "General 
   'tts.fx': 'Voice effects',
   'tts.fxHint': 'They work on top of any online voice. Senders pick it in chat: {cmd} monstro text (can be combined with the voice: {cmd} us robo text). With "Computer" voices only the pitch changes: echo, radio and cave make no difference there.',
 });
+// 0.10.5: confirmação de presença com qualquer mensagem
+Object.assign(PT, {
+  'gw.f.confirmMode': 'Como confirmar',
+  'gw.f.confirmMode.any': 'Qualquer mensagem no chat',
+  'gw.f.confirmMode.word': 'Digitar uma palavra',
+  'gw.cf.waitAny': 'Esperando {n} mandar qualquer mensagem no chat. Faltam {s} s.',
+});
+Object.assign(EN, {
+  'gw.f.confirmMode': 'How to confirm',
+  'gw.f.confirmMode.any': 'Any chat message',
+  'gw.f.confirmMode.word': 'Type a word',
+  'gw.cf.waitAny': 'Waiting for {n} to send any chat message. {s} s left.',
+});
+// 0.10.5: vozes com nome (Azure)
+Object.assign(PT, {
+  'tts.azOff': 'Vozes com nome (Francisca, Antonio, Thalita...) ainda estão desligadas: elas usam o serviço de voz da Microsoft Azure e só aparecem quando a chave dele for configurada no servidor. As vozes abaixo funcionam sem chave.',
+  'tts.azOn': 'As vozes com nome (Francisca, Antonio, Thalita...) estão ligadas. Se o limite grátis do mês da Azure acabar, elas falam com a voz do mesmo idioma até o mês virar.',
+});
+Object.assign(EN, {
+  'tts.azOff': 'Named voices (Francisca, Antonio, Thalita...) are still off: they use the Microsoft Azure voice service and only show up once its key is set on the server. The voices below work without a key.',
+  'tts.azOn': 'Named voices (Francisca, Antonio, Thalita...) are on. If the free monthly Azure limit runs out, they speak with the same-language voice until the month turns.',
+});
+// 0.10.5: quadro "Voz da frase falada" nos alertas
+Object.assign(PT, {
+  'al.voiceBox': 'Frase falada e voz deste alerta',
+  'al.voiceDefaultIs': 'A voz de "Geral e leitura em voz" agora é: {v}. Escolha outra em "Voz da frase" para este alerta falar com uma voz só dele.',
+});
+Object.assign(EN, {
+  'al.voiceBox': 'Spoken phrase and voice for this alert',
+  'al.voiceDefaultIs': 'The voice from "General and text-to-speech" is now: {v}. Pick another in "Phrase voice" to give this alert its own voice.',
+});

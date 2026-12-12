@@ -534,6 +534,51 @@ Não tem segredo novo.
 
 Depois de publicar o site, aperte Ctrl+F5.
 
+## 21. Versão 0.10.5: minigames mais naturais, insígnias do canal e mais vozes
+
+Novidades: os ataques dos minigames têm ritmo variado (pausas, rajadas e esquivas); o multichat mostra as imagens das
+insígnias da Twitch, inclusive as de sub do seu canal; a confirmação de presença do sorteio aceita qualquer mensagem
+do ganhador; o contador de espectadores ganhou a bolinha vermelha de "ao vivo"; e o TTS ganhou 28 idiomas novos.
+O servidor mudou, então precisa **publicar o servidor de novo**.
+
+1. No terminal, na pasta `servidor`:
+
+   ```powershell
+   npx.cmd wrangler deploy
+   ```
+
+2. Abra `https://streamfantas-api.gdmbot-loja.workers.dev/api/health` e confira se aparece `"fase": 10.5`.
+3. Em **TTS**, role até "Vozes" e clique no ▶ de uma voz nova (russo, árabe, chinês...).
+4. Em **Sorteio**, escolha "Arena medieval", clique em "+10 bots" e em "Sortear": os golpes não saem mais todos
+   juntos, e às vezes aparece "esquivou!".
+
+### Vozes com nome (Francisca, Antonio...): opcional
+
+Essas vozes são do Microsoft Azure e precisam de uma chave. O plano grátis (F0) dá 500 mil letras por mês e não cobra
+nada: quando o limite do mês acaba, as vozes com nome falam com a voz do mesmo idioma até o mês virar.
+
+1. Crie uma conta em `https://azure.microsoft.com/free` (pede cartão e telefone só para confirmar quem você é; o
+   plano F0 não cobra).
+2. No portal da Azure (`https://portal.azure.com`), clique em "Criar um recurso", procure **Speech** (Serviço de
+   Fala) e clique em "Criar".
+3. Preencha: grupo de recursos novo (ex.: `streamfantas`), região **Brazil South**, um nome qualquer e o tipo de
+   preço **Free F0**. Clique em "Revisar + criar" e depois em "Criar".
+4. Quando terminar, abra o recurso e vá em **Chaves e Ponto de Extremidade**. Copie a **CHAVE 1** e veja a
+   **Localização/Região** (ex.: `brazilsouth`, tudo minúsculo e sem espaço).
+5. No terminal, na pasta `servidor`, rode um comando de cada vez e cole o valor quando ele pedir:
+
+   ```powershell
+   npx.cmd wrangler secret put AZURE_SPEECH_KEY
+   ```
+
+   ```powershell
+   npx.cmd wrangler secret put AZURE_SPEECH_REGION
+   ```
+
+6. Abra o `/api/health` de novo: deve aparecer `"vozesComNome": "ok (Azure)"`. Recarregue o site com Ctrl+F5: as vozes
+   com nome aparecem nas listas de voz e na aba TTS (no chat: `!tts francisca texto`).
+
+Depois de publicar o site, aperte Ctrl+F5.
 ## Problemas comuns
 
 | O que aparece | O que fazer |

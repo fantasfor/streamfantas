@@ -19,6 +19,20 @@ const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 // ------------------------------------------------------------------ Twitch (EventSub channel.chat.message)
 const TWITCH_BADGES = { broadcaster: 'broadcaster', moderator: 'moderator', vip: 'vip', subscriber: 'subscriber', founder: 'subscriber', partner: 'verified' };
 
+/**
+ * 0.10.5: imagens das insígnias da mensagem (até 4), na ordem da Twitch. map = chatBadges() ({ 'set/versão': url }).
+ * -> [{ s: set_id, u: url }] (só endereços oficiais da Twitch).
+ */
+export function badgeImages(map, raw) {
+  if (!map) return [];
+  const out = [];
+  for (const b of raw || []) {
+    const u = map[`${b.set_id}/${b.id}`];
+    if (u && u.startsWith('https://static-cdn.jtvnw.net/') && out.length < 4) out.push({ s: clip(b.set_id, 30), u: clip(u, 200) });
+  }
+  return out;
+}
+
 export function fromTwitchChat(ev, at = Date.now()) {
   const badges = [...new Set((ev.badges || []).map((b) => TWITCH_BADGES[b.set_id]).filter(Boolean))];
   const parts = [];

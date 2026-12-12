@@ -221,3 +221,9 @@ video.ow-alert-img { display: block; }
 .ow-gw-confirm.ow-gw-urgent { animation: ow-gw-pulse 1s ease-in-out infinite; }
 .ow-gw-confirm.ow-gw-ok { border-color: #3ddc84 !important; }
 @keyframes ow-gw-pulse { 50% { transform: scale(1.04); } }
+/* 0.10.5: imagens das insígnias da Twitch (globais e do canal) */
+.ow-badge-img { height: 1.1em; width: auto; vertical-align: -0.15em; border-radius: 0.15em; }
+/* 0.10.5: bolinha vermelha de "ao vivo" no total de espectadores */
+.ow-vw-live { display: inline-block; width: 0.55em; height: 0.55em; border-radius: 50%; background: #ff2d2d; margin-right: 0.4em; box-shadow: 0 0 0 0 rgba(255,45,45,.6); animation: ow-vw-pulse 1.6s ease-out infinite; flex: none; }
+.ow-vw-live.off { background: #777; animation: none; }
+@keyframes ow-vw-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,45,45,.6); } 70% { box-shadow: 0 0 0 0.35em rgba(255,45,45,0); } 100% { box-shadow: 0 0 0 0 rgba(255,45,45,0); } }

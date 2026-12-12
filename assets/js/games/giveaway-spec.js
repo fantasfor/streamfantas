@@ -37,6 +37,8 @@ export const GIVEAWAY_SPEC = {
   winnerMsg: { type: 'text', max: 200, def: 'Parabéns, {nome}! Você ganhou: {premio}' },
   // 0.10.4: confirmação de presença. Quem ganha digita a palavra no chat dentro do tempo; se não, sorteia outro.
   confirm: bool(false),
+  // 0.10.5: 'any' = qualquer mensagem do ganhador confirma (padrão); 'word' = só a palavra abaixo
+  confirmMode: { type: 'select', options: ['any', 'word'], def: 'any' },
   confirmWord: { type: 'text', max: 24, def: '!presente' },
   confirmSecs: num(60, 10, 600, 5),
 };

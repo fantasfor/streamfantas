@@ -8,6 +8,10 @@ import { SECTION } from './icons.js';
 import { setupTips } from './tips.js';
 import { runPageCleanup } from './page-life.js';
 import { withVersion } from './site-version.js';
+import { loadVoiceInfo } from './tts.js';
+
+// 0.10.5: pergunta cedo se as vozes com nome (Azure) estão ligadas, para as listas de voz já saírem certas
+loadVoiceInfo();
 
 const lazy = (file, fn) => (root, params, page) => import(`./pages/${file}.js`).then((m) => m[fn](root, params, page));
 const PAGE_INIT = {

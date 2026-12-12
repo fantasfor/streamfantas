@@ -78,7 +78,7 @@ test('configurações: aba TTS, voz nos alertas e campos novos dos itens da loja
   assert.equal(voiceFromWord('US'), 'g:en-US');
   assert.equal(voiceFromWord('de'), '', 'palavras comuns não trocam a voz');
   assert.equal(voiceFromWord('pt-BR'), '');
-  assert.ok(TTS_VOICE_IDS.every((v) => /^(g|sys):/.test(v)));
+  assert.ok(TTS_VOICE_IDS.every((v) => /^(g|sys|az):/.test(v))) // 0.10.5: az = voz com nome (Azure);
 });
 
 test('TTS pelo chat: cobra pontos, escolhe a voz, tira links, respeita as esperas e o saldo', async () => {
@@ -272,4 +272,65 @@ test('0.10.4: !tts com efeito (monstro, robô...) sozinho ou junto com a voz, em
   assert.deepEqual([said().text, said().effect], ['alien oi', 'none'], 'com a opção desligada, a palavra fica no texto');
   assert.equal(sanitizePart('tts', { effect: 'xx' }).effect, 'none');
   assert.equal(sanitizePart('alerts', { types: { follow: { ttsEffect: 'caverna' } } }).types.follow.ttsEffect, 'caverna');
+});
+test('0.10.5: mais idiomas sem chave e vozes com nome da Azure (desligadas sem os segredos, com reserva no Google)', async () => {
+  const { handleSpeech } = await import('../src/speech.js');
+  const { voiceFromWord, TTS_VOICES, onlineVoiceUrl } = await import('../../assets/js/tts.js');
+  const calls = [];
+  const mp3 = (tag) => new Response(new Uint8Array([0xff, 0xf3, tag]), { headers: { 'Content-Type': 'audio/mpeg' } });
+  const fetchFn = async (u, init = {}) => {
+    calls.push({ u: String(u), init });
+    if (String(u).includes('microsoft.com')) return String(init.body).includes('ErroNeural') ? new Response('quota', { status: 429 }) : mp3(2);
+    return mp3(1);
+  };
+  const get = (q, env = {}) => handleSpeech(new Request(`https://w.dev/tts?${q}`), new URL(`https://w.dev/tts?${q}`), { fetchFn, cache: null, env });
+  const ENV = { AZURE_SPEECH_KEY: 'k-teste', AZURE_SPEECH_REGION: 'brazilsouth' };
+
+  // idiomas novos sem chave
+  for (const l of ['ru', 'zh-CN', 'yue', 'hi', 'ar', 'fil']) assert.equal((await get(`l=${l}&t=oi`)).status, 200, l);
+  assert.ok(calls.at(-1).u.includes('tl=fil'));
+  assert.equal((await get('l=xx&t=oi')).status, 400);
+
+  // /tts/info
+  const info = async (env) => (await (await handleSpeech(new Request('https://w.dev/tts/info'), new URL('https://w.dev/tts/info'), { fetchFn, cache: null, env })).json()).azure;
+  assert.equal(await info({}), false);
+  assert.equal(await info(ENV), true);
+  assert.equal(await info({ ...ENV, AZURE_SPEECH_REGION: 'x.evil.com/' }), false, 'região inválida = desligado');
+
+  // voz com nome: sem chave usa o Google do mesmo idioma
+  calls.length = 0;
+  const off = await get('l=pt-BR&v=az%3Apt-BR-FranciscaNeural&t=ol%C3%A1', {});
+  assert.equal(off.status, 200);
+  assert.equal(off.headers.get('X-Voice'), 'google');
+  assert.ok(calls[0].u.startsWith('https://translate.google.com/') && calls[0].u.includes('tl=pt-BR'));
+  // com chave vai à Azure, com SSML escapado
+  calls.length = 0;
+  const on = await get(`l=pt-BR&v=az%3Apt-BR-FranciscaNeural&t=${encodeURIComponent('a < b & "c"')}`, ENV);
+  assert.equal(on.headers.get('X-Voice'), 'azure');
+  assert.equal(calls[0].u, 'https://brazilsouth.tts.speech.microsoft.com/cognitiveservices/v1');
+  assert.equal(calls[0].init.headers['Ocp-Apim-Subscription-Key'], 'k-teste');
+  assert.match(calls[0].init.body, /<voice name="pt-BR-FranciscaNeural">a &lt; b &amp; &quot;c&quot;<\/voice>/);
+  // voz inventada é recusada
+  assert.equal((await get('l=pt-BR&v=az%3Apt-BR-ErroNeural&t=oi', ENV)).status, 400);
+  // Azure falhando (limite do mês): reserva no Google, México vira espanhol latino
+  const real = TTS_VOICES.find((v) => v.id === 'az:es-MX-DaliaNeural');
+  assert.ok(real);
+  calls.length = 0;
+  const failing = async (u, init) => (String(u).includes('microsoft.com') ? new Response('quota', { status: 429 }) : fetchFn(u, init));
+  const fb = await handleSpeech(new Request('https://w.dev/tts?l=es-MX&v=az%3Aes-MX-DaliaNeural&t=hola'), new URL('https://w.dev/tts?l=es-MX&v=az%3Aes-MX-DaliaNeural&t=hola'), { fetchFn: failing, cache: null, env: ENV });
+  assert.equal(fb.status, 200);
+  assert.equal(fb.headers.get('X-Voice'), 'google');
+  assert.ok(calls.at(-1).u.includes('tl=es-US'));
+
+  // endereço que o site/OBS pede e o código no chat
+  assert.match(onlineVoiceUrl('az:pt-BR-AntonioNeural', 'oi'), /\/tts\?l=pt-BR&v=az%3Apt-BR-AntonioNeural&t=oi$/);
+  assert.equal(voiceFromWord('francisca', false), '', 'sem chave, o nome não vira voz');
+  assert.equal(voiceFromWord('Francisca', true), 'az:pt-BR-FranciscaNeural');
+  assert.equal(voiceFromWord('russo'), 'g:ru');
+  assert.equal(voiceFromWord('chinês'), 'g:zh-CN');
+  // códigos únicos e sem conflito com os efeitos
+  const { EFFECT_WORDS } = await import('../../assets/js/voice-fx.js');
+  const words = TTS_VOICES.filter((v) => v.word).map((v) => v.word);
+  assert.equal(new Set(words).size, words.length);
+  assert.ok(words.every((w) => !EFFECT_WORDS[w]));
 });

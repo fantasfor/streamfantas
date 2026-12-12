@@ -74,7 +74,8 @@ export class Giveaways {
     if (!c) return null;
     const now = this.now();
     return {
-      n: c.n, p: c.p, word: this.gw.opts.confirmWord, secs: this.gw.opts.confirmSecs, state: c.state,
+      n: c.n, p: c.p, word: this.gw.opts.confirmMode === 'word' ? this.gw.opts.confirmWord : '', // '' = qualquer mensagem (0.10.5)
+      secs: this.gw.opts.confirmSecs, state: c.state,
       left: Math.max(0, c.until - now), startIn: Math.max(0, c.startAt - now),
     };
   }
@@ -279,7 +280,9 @@ export class Giveaways {
     const word = text.split(/\s+/)[0];
     if (this.gw && this.gw.status === 'open' && word === this.gw.opts.keyword) await this.enter(e, cfg, classFromText(text));
     const c = this.gw && this.gw.confirm;
-    if (c && c.state === 'wait' && word === this.gw.opts.confirmWord && viewerKey(e) === c.k) await this.confirmed();
+    // 0.10.5: por padrão qualquer mensagem do ganhador confirma; com 'word', só a palavra escolhida
+    const anyMsg = this.gw && this.gw.opts.confirmMode !== 'word';
+    if (c && c.state === 'wait' && (anyMsg || word === this.gw.opts.confirmWord) && viewerKey(e) === c.k) await this.confirmed();
     if (this.game && this.game.status === 'running' && CMD_WORDS[word]) await this.chatCommand(e, CMD_WORDS[word]);
   }
 
@@ -551,7 +554,8 @@ export class Giveaways {
   // -------------------------------------------------------------- 0.10.4: confirmação de presença
   confirmText(win) {
     const o = this.gw.opts;
-    return `${win.n}, digite ${o.confirmWord} no chat em até ${o.confirmSecs} segundos para confirmar a presença!`;
+    if (o.confirmMode !== 'word') return `@${win.n}, mande qualquer mensagem no chat em até ${o.confirmSecs} segundos para confirmar a presença!`;
+    return `@${win.n}, digite ${o.confirmWord} no chat em até ${o.confirmSecs} segundos para confirmar a presença!`;
   }
 
   /** Começa a esperar o vencedor confirmar (se a opção estiver ligada). delay = até o vencedor aparecer na tela. */

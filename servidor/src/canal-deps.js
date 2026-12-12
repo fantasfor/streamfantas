@@ -21,6 +21,7 @@ export function makeCanalDeps({ env, store, tokens, fetchFn, now }) {
     fetchFn,
     now,
     budget: Number(env.YT_DAILY_BUDGET) || 4000,
+    azureVoices: Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION), // 0.10.5: vozes com nome (Azure)
     youtubeToken: (uid) => {
       if (!tokens || !uid) throw notLinked();
       return tokens.getAccess(uid, 'youtube');

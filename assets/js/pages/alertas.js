@@ -1,7 +1,7 @@
 // Página Alertas: como cada tipo de alerta aparece (vale para todos os overlays), fila (pausar/pular),
 // leitura em voz e a ligação dos avisos da Twitch (EventSub). Prévia ao vivo com o mesmo desenho do OBS.
 import { mountObsBar } from './obs-bar.js';
-import { speakText } from '../tts.js';
+import { speakText, voiceLabel } from '../tts.js';
 import { t, getLang } from '../i18n.js';
 import { api, startOAuth } from '../session.js';
 import { esc, errorText } from '../util.js';
@@ -221,22 +221,40 @@ export async function initAlertsPage(root) {
     switchProfile('');
   });
 
+  /** 0.10.5: explica qual voz o "Padrão" usa (a escolhida em "Geral e leitura em voz"). */
+  function defaultVoiceText() {
+    const g = alerts.global;
+    const v = g.ttsVoice && g.ttsVoice !== 'auto' ? voiceLabel(g.ttsVoice, getLang()) : voiceLabel(`sys:${g.ttsLang}`, getLang());
+    return t('al.voiceDefaultIs', { v });
+  }
+
   function renderType() {
     const cfg = cur()[type];
     const hasMsg = ALERT_HAS_MESSAGE.includes(type);
     const groups = Object.entries(ALERT_GROUPS)
       .map(([g, keys]) => [g, keys.filter((k) => hasMsg || (k !== 'showMessage' && k !== 'tts'))])
       .filter(([, keys]) => keys.length);
+    // 0.10.5: a frase falada e a voz dela ficam num quadro próprio, bem à vista
+    const VOICE_KEYS = ['ttsText', 'ttsVoice', 'ttsRate', 'ttsEffect'];
+    const voiceBox = () => `
+      <div class="al-voicebox">
+        <h4>${esc(t('al.voiceBox'))}</h4>
+        <p class="auth-small">${esc(t('al.ttsTextHint'))}</p>
+        ${formHtml('al.f', ALERT_SPEC, cfg, VOICE_KEYS)}
+        <p class="auth-small" data-voice-default>${esc(defaultVoiceText())}</p>
+        <button type="button" class="gb-btn small primary" data-phrase-test>▶ ${esc(t('al.ttsPhraseTest'))}</button>
+      </div>`;
     $('[data-type-form]').innerHTML = `
       <p class="auth-small">${esc(t(`al.desc.${type}`))}</p>
       ${formHtml('al.f', ALERT_SPEC, cfg, ['enabled'])}
       ${groups.map(([g, keys]) => `
         <fieldset class="al-group">
           <legend>${esc(t(`al.group.${g}`))}</legend>
-          ${formHtml('al.f', ALERT_SPEC, cfg, keys)}
-          ${g === 'text' ? `<p class="auth-small">${esc(t('al.vars'))}</p>
-            <p class="auth-small">${esc(t('al.ttsTextHint'))}</p>
-            <button type="button" class="gb-btn small" data-phrase-test>${esc(t('al.ttsPhraseTest'))}</button>` : ''}
+          ${g === 'text' ? `${formHtml('al.f', ALERT_SPEC, cfg, keys.slice(0, keys.indexOf('ttsText')))}
+            <p class="auth-small">${esc(t('al.vars'))}</p>
+            ${voiceBox()}
+            ${formHtml('al.f', ALERT_SPEC, cfg, keys.filter((k, i) => i > keys.indexOf('ttsText') && !VOICE_KEYS.includes(k)))}`
+            : formHtml('al.f', ALERT_SPEC, cfg, keys)}
           ${g === 'media' ? `<p class="auth-small">${esc(t('al.mediaHint'))}</p>` : ''}
         </fieldset>`).join('')}`;
     const hint = VALUE_HINT[type];

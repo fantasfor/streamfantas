@@ -115,6 +115,30 @@ function plainText(e) {
 
 // ------------------------------------------------------------------ chat
 /** Fundo, cantos, espaço e bordas de uma mensagem do chat (OBS e lista do Multichat). */
+/**
+ * 0.10.5: insígnias de quem mandou. Com as imagens da Twitch (e.user.bi: globais e do canal, ex.: sub por meses)
+ * mostra as imagens; sem elas (YouTube, testes), as etiquetas de texto de antes. label(k) = nome da etiqueta. -> nó ou null
+ */
+export function badgesNode(e, label) {
+  const u = e.user || {};
+  const imgs = (Array.isArray(u.bi) ? u.bi : []).filter((x) => x && typeof x.u === 'string' && x.u.startsWith('https://static-cdn.jtvnw.net/'));
+  const names = Array.isArray(u.badges) ? u.badges : [];
+  if (!imgs.length && !names.length) return null;
+  const b = el('span', 'ow-badges');
+  if (imgs.length) {
+    for (const x of imgs.slice(0, 4)) {
+      const im = document.createElement('img');
+      im.className = 'ow-badge-img';
+      im.src = x.u;
+      im.alt = String(x.s || '');
+      im.title = String(x.s || '');
+      im.referrerPolicy = 'no-referrer';
+      b.appendChild(im);
+    }
+  } else for (const k of names) b.appendChild(el('span', `ow-badge b-${k}`, label(k)));
+  return b;
+}
+
 export function paintChatRow(row, e, p) {
   row.style.background = rgba(p.msgBgColor, p.msgBgOpacity);
   row.style.borderRadius = `${p.radius}px`;
@@ -175,10 +199,9 @@ function mountChat(root, ctx) {
     paintChatRow(row, e, p);
     if (!p.inline) row.classList.add('ow-stack');
     if (p.showPlatform) row.appendChild(platformIcon(e.platform));
-    if (p.showBadges && e.user && e.user.badges && e.user.badges.length) {
-      const b = el('span', 'ow-badges');
-      for (const k of e.user.badges) b.appendChild(el('span', `ow-badge b-${k}`, L.badge[k] || k));
-      row.appendChild(b);
+    if (p.showBadges) {
+      const b = badgesNode(e, (k) => L.badge[k] || k);
+      if (b) row.appendChild(b);
     }
     const name = el('span', 'ow-name', (e.user && e.user.name) || '?');
     paintChatName(name, e, p);
@@ -911,10 +934,10 @@ function confettiBurst(root, colors) {
 const GW_TEXT = {
   pt: { type: 'Digite {k} no chat para participar', closed: 'Inscrições encerradas', count: '{n} participante(s)', cost: 'custa {c} {u}',
     subs: 'só subs e membros', followers: 'só seguidores', winner: 'Ganhador(a)', sample: 'Sorteio de exemplo', drawing: 'Sorteando...', game: 'Minigame',
-    cfWait: '{n}, digite {w} no chat para confirmar: {s} s', cfOk: '{n} confirmou a presença!', cfNone: 'Ninguém confirmou a presença' },
+    cfWait: '{n}, digite {w} no chat para confirmar: {s} s', cfWaitAny: '{n}, mande uma mensagem no chat para confirmar: {s} s', cfOk: '{n} confirmou a presença!', cfNone: 'Ninguém confirmou a presença' },
   en: { type: 'Type {k} in chat to join', closed: 'Entries closed', count: '{n} entr(y/ies)', cost: 'costs {c} {u}',
     subs: 'subs and members only', followers: 'followers only', winner: 'Winner', sample: 'Sample giveaway', drawing: 'Drawing...', game: 'Minigame',
-    cfWait: '{n}, type {w} in chat to confirm: {s} s', cfOk: '{n} confirmed!', cfNone: 'Nobody confirmed' },
+    cfWait: '{n}, type {w} in chat to confirm: {s} s', cfWaitAny: '{n}, send any message in chat to confirm: {s} s', cfOk: '{n} confirmed!', cfNone: 'Nobody confirmed' },
 };
 
 const SAMPLE_GW = {
@@ -955,7 +978,7 @@ function mountGiveaway(root, ctx) {
     cf.style.background = rgba(p.bgColor, p.bgOpacity);
     if (c.state === 'wait') {
       const s = Math.max(0, Math.min(c.secs, Math.ceil((c.left - past) / 1000)));
-      cf.textContent = fill(G.cfWait, { n: c.n, w: c.word, s });
+      cf.textContent = c.word ? fill(G.cfWait, { n: c.n, w: c.word, s }) : fill(G.cfWaitAny, { n: c.n, s }); // 0.10.5
       cf.classList.toggle('ow-gw-urgent', s <= 10);
       if (s > 0) cfTimer = setTimeout(confirmTick, 250);
     } else {

@@ -91,7 +91,7 @@ test('0.10.4: confirmação de presença: quem ganha confirma no chat; sem confi
   const replies = [];
   const { core } = makeCore({ now: () => t, twitchSend: async (uid, text) => { replies.push(text); return true; } });
   await core.rememberUid('u1');
-  await core.gw.open({ title: 'Chave', keyword: '!entrar', confirm: true, confirmWord: '!Presente agora', confirmSecs: 30, style: 'instant' });
+  await core.gw.open({ title: 'Chave', keyword: '!entrar', confirm: true, confirmMode: 'word', confirmWord: '!Presente agora', confirmSecs: 30, style: 'instant' });
   assert.equal(core.gw.gw.opts.confirmWord, '!presente', 'palavra limpa: minúscula, uma palavra');
   await core.publish([chat('1', 'Ana', '!entrar'), chat('2', 'Beto', '!entrar'), chat('3', 'Caio', '!entrar')]);
   const d = await core.gw.draw();
@@ -142,4 +142,24 @@ test('0.10.4: confirmação desligada = como antes; ninguém sobrando = avisa', 
   await core.alarm();
   assert.ok(replies.some((r) => /Não sobrou ninguém/.test(r)));
   assert.equal(core.gw.gw.confirm.state, 'none');
+});
+test('0.10.5: confirmação de presença padrão = qualquer mensagem do ganhador (outras pessoas não contam)', async () => {
+  let t = Date.parse('2026-12-12T20:00:00Z');
+  const replies = [];
+  const { core } = makeCore({ now: () => t, twitchSend: async (uid, text) => { replies.push(text); return true; } });
+  await core.rememberUid('u1');
+  await core.gw.open({ title: 'Chave', keyword: '!entrar', confirm: true, confirmSecs: 30, style: 'instant' });
+  assert.equal(core.gw.gw.opts.confirmMode, 'any');
+  await core.publish([chat('1', 'Ana', '!entrar'), chat('2', 'Beto', '!entrar')]);
+  const d = await core.gw.draw();
+  assert.equal(d.gw.confirm.word, '', 'sem palavra: qualquer mensagem');
+  t += 3000;
+  await core.alarm();
+  const win = d.gw.winner.n;
+  assert.match(replies.at(-1), new RegExp(`@${win}, mande qualquer mensagem`));
+  const other = win === 'Ana' ? ['2', 'Beto'] : ['1', 'Ana'];
+  await core.publish([chat(other[0], other[1], 'eu!')]);
+  assert.equal(core.gw.gw.confirm.state, 'wait', 'outra pessoa não confirma');
+  await core.publish([chat(win === 'Ana' ? '1' : '2', win, 'aqui, valeu!')]);
+  assert.equal(core.gw.gw.confirm.state, 'ok');
 });

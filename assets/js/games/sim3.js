@@ -37,7 +37,13 @@ export const AR = {
   killHeal: 0.23,           // quem derruba alguém recupera essa parte da vida
 };
 
-export function simArena3(rng, players, inputs, lite, ex) {
+// 0.10.5 (fo-games-4, opt.rhythm): cada lutador tem o próprio ritmo. Depois de atacar pode parar para respirar (1 ou 2
+// rodadas), às vezes dá uma rajada (2 golpes na mesma rodada) e, quando o golpe erra, às vezes o outro esquiva de lado.
+// Cada golpe ganha f = instante dentro da rodada (0 a 1) para o desenho e o som não baterem sempre no mesmo tempo.
+export const RHYTHM = { rest1: 0.17, rest2: 0.06, burst: 0.16, dodge: 0.5, dodgeStep: 26 };
+
+export function simArena3(rng, players, inputs, lite, ex, opt = {}) {
+  const rhythm = Boolean(opt.rhythm);
   const n = players.length;
   const cx = AW / 2;
   const cy = AH / 2;
@@ -51,6 +57,7 @@ export function simArena3(rng, players, inputs, lite, ex) {
   const kills = new Int32Array(n);
   const atkB = new Int32Array(n);
   const defB = new Int32Array(n);
+  const rest = new Int32Array(n); // 0.10.5: rodadas sem atacar (respirando)
   for (let i = 0; i < n; i += 1) {
     const c = players[i].c;
     cls[i] = c === 1 ? WAR : c === 2 ? ARC : rng.int(2);
@@ -88,29 +95,43 @@ export function simArena3(rng, players, inputs, lite, ex) {
   let r = 0;
   let aliveCount = n;
 
-  function kill(a, b, ev, s) {
+  function kill(a, b, ev, s, f) {
     kills[a] += 1;
     hp[a] = Math.min(maxHp[a], hp[a] + Math.floor(maxHp[a] * AR.killHeal));
     order.push(b);
     aliveCount -= 1;
-    ev.push({ t: 'kill', a, b, s });
+    ev.push({ t: 'kill', a, b, s, ...(f === undefined ? {} : { f }) });
   }
 
-  function attack(a, b, dist, s, ev, sudden) {
+  function attack(a, b, dist, s, ev, sudden, f) {
     if (hp[a] <= 0 || hp[b] <= 0) return;
     if (dist > AR.reach[cls[a]]) return;
     const melee = dist <= AR.reach[WAR];
     const rg = cls[a] === ARC && !melee ? 1 : 0;
-    if (rng.next() > AR.acc[cls[a]]) { ev.push({ t: 'miss', a, b, s, rg }); return; }
+    const ft = f === undefined ? {} : { f }; // 0.10.5: instante do golpe na rodada
+    if (rng.next() > AR.acc[cls[a]]) {
+      if (rhythm && rng.next() < RHYTHM.dodge) {
+        // esquiva: quem ia apanhar pula de lado
+        const dx = x[b] - x[a];
+        const dy = y[b] - y[a];
+        const dd = Math.sqrt(dx * dx + dy * dy) || 1;
+        const side = rng.next() < 0.5 ? 1 : -1;
+        x[b] += (-dy / dd) * RHYTHM.dodgeStep * side;
+        y[b] += (dx / dd) * RHYTHM.dodgeStep * side;
+        inside(b);
+        ev.push({ t: 'miss', a, b, s, rg, dodge: 1, ...ft });
+      } else ev.push({ t: 'miss', a, b, s, rg, ...ft });
+      return;
+    }
     let block = rg ? AR.arrowBlock[cls[b]] : AR.block[cls[b]];
     if (defB[b] > 0) block += 0.3;
     if (rng.next() < block) {
-      ev.push({ t: 'block', a: b, b: a, s, rg });
+      ev.push({ t: 'block', a: b, b: a, s, rg, ...ft });
       if (cls[b] === WAR && melee && rng.next() < 0.35) {
         const d = 8 + rng.int(7);
         hp[a] = Math.max(0, hp[a] - d);
-        ev.push({ t: 'counter', a: b, b: a, d, s: s + 1 });
-        if (hp[a] === 0) kill(b, a, ev, s + 1);
+        ev.push({ t: 'counter', a: b, b: a, d, s: s + 1, ...(f === undefined ? {} : { f: Math.min(0.95, f + 0.1) }) });
+        if (hp[a] === 0) kill(b, a, ev, s + 1, f === undefined ? undefined : Math.min(0.95, f + 0.1));
       }
       return;
     }
@@ -123,8 +144,19 @@ export function simArena3(rng, players, inputs, lite, ex) {
     if (atkB[a] > 0) d = Math.floor(d * 1.4);
     if (sudden) d *= 2;
     hp[b] = Math.max(0, hp[b] - d);
-    ev.push({ t: 'hit', a, b, d, crit: crit ? 1 : 0, s, rg });
-    if (hp[b] === 0) kill(a, b, ev, s);
+    ev.push({ t: 'hit', a, b, d, crit: crit ? 1 : 0, s, rg, ...ft });
+    if (hp[b] === 0) kill(a, b, ev, s, f);
+  }
+
+  /** 0.10.5: a ataca b no ritmo dele: pode estar respirando, atacar uma vez ou dar uma rajada. */
+  function swing(a, b, dist, s, ev, sudden, f) {
+    if (hp[a] <= 0 || hp[b] <= 0) return;
+    if (rest[a] > 0) { rest[a] -= 1; return; }
+    attack(a, b, dist, s, ev, sudden, f);
+    if (rng.next() < RHYTHM.burst && f < 0.72) attack(a, b, dist, s, ev, sudden, f + 0.14);
+    const p = rng.next();
+    if (p < RHYTHM.rest2) rest[a] = 2;
+    else if (p < RHYTHM.rest1 + RHYTHM.rest2) rest[a] = 1;
   }
 
   /** Quanto a anda na direção de b (negativo = recua). */
@@ -205,7 +237,14 @@ export function simArena3(rng, players, inputs, lite, ex) {
       let aFirst;
       if (cls[a] !== cls[b] && dist > AR.reach[WAR]) aFirst = cls[a] === ARC;
       else aFirst = rng.next() < 0.5;
-      if (aFirst) { attack(a, b, dist, 0, ev, sudden); attack(b, a, dist, 1, ev, sudden); } else { attack(b, a, dist, 0, ev, sudden); attack(a, b, dist, 1, ev, sudden); }
+      const [p, q] = aFirst ? [a, b] : [b, a];
+      if (!rhythm) { attack(p, q, dist, 0, ev, sudden); attack(q, p, dist, 1, ev, sudden); } else {
+        // 0.10.5: cada um no seu tempo (pausas, rajadas e instantes diferentes)
+        const f1 = 0.18 + rng.next() * 0.3;
+        const f2 = Math.min(0.86, f1 + 0.12 + rng.next() * 0.3);
+        swing(p, q, dist, 0, ev, sudden, f1);
+        swing(q, p, dist, 1, ev, sudden, f2);
+      }
     }
     for (let i = 0; i < n; i += 1) {
       if (atkB[i] > 0) atkB[i] -= 1;
@@ -265,8 +304,13 @@ function makeCovers(rng, n) {
   return covers;
 }
 
+// 0.10.5 (fo-games-4): pausa para recarregar e rajadas; em média atira quase o mesmo tanto que antes.
+export const SHOT_RHYTHM = { reload1: 0.26, reload2: 0.07, burst2: 0.3, burst3: 0.08 };
+
 export function simShooter3(rng, players, inputs, lite, ex, opt = {}) {
   const n = players.length;
+  const rhythm = Boolean(opt.rhythm);
+  const reload = new Int32Array(n);
   const killsMode = opt.win === 'kills';
   const time = clamp(Math.round(Number(opt.time) || SHOOTER_TIME.def), SHOOTER_TIME.min, SHOOTER_TIME.max);
   const covers = makeCovers(rng, n);
@@ -589,6 +633,23 @@ export function simShooter3(rng, players, inputs, lite, ex, opt = {}) {
       }
     }
     // tiros
+    /** Um disparo de a em b. f = instante na rodada (0.10.5; sem ritmo = sem f, como antes). */
+    const fire = (a, b, d, f) => {
+      const ft = f === undefined ? {} : { f };
+      const blk = blocker(x[a], y[a], x[b], y[b]);
+      if (blk >= 0) {
+        if (rng.next() < 0.3) ev.push({ t: 'shot', a, b, hit: 0, blk: blk + 1, ...ft });
+        return;
+      }
+      let chance = Math.max(0.2, 0.62 - d / 1600);
+      if (inCover[b]) chance *= 0.7; // meio escondido
+      if (rng.next() >= chance) { ev.push({ t: 'shot', a, b, hit: 0, ...ft }); return; }
+      const hs = rng.next() < 0.1;
+      let dmg = 16 + rng.int(11);
+      if (hs) dmg *= 2;
+      ev.push({ t: 'shot', a, b, hit: 1, d: dmg, hs: hs ? 1 : 0, ...ft });
+      damage(b, dmg, a, ev, { hs: hs ? 1 : 0 });
+    };
     for (const a of alive) {
       const b = target[a];
       if (hp[a] <= 0 || b < 0 || hp[b] <= 0) continue;
@@ -596,19 +657,16 @@ export function simShooter3(rng, players, inputs, lite, ex, opt = {}) {
       const dy = y[b] - y[a];
       const d = Math.sqrt(dx * dx + dy * dy);
       if (d > 600) continue;
-      const blk = blocker(x[a], y[a], x[b], y[b]);
-      if (blk >= 0) {
-        if (rng.next() < 0.3) ev.push({ t: 'shot', a, b, hit: 0, blk: blk + 1 });
-        continue;
-      }
-      let chance = Math.max(0.2, 0.62 - d / 1600);
-      if (inCover[b]) chance *= 0.7; // meio escondido
-      if (rng.next() >= chance) { ev.push({ t: 'shot', a, b, hit: 0 }); continue; }
-      const hs = rng.next() < 0.1;
-      let dmg = 16 + rng.int(11);
-      if (hs) dmg *= 2;
-      ev.push({ t: 'shot', a, b, hit: 1, d: dmg, hs: hs ? 1 : 0 });
-      damage(b, dmg, a, ev, { hs: hs ? 1 : 0 });
+      if (!rhythm) { fire(a, b, d); continue; }
+      // 0.10.5: recarregando / mirando (pula a rodada), rajada (2 ou 3 tiros) e instante diferente para cada um
+      if (reload[a] > 0) { reload[a] -= 1; continue; }
+      const f = 0.12 + rng.next() * 0.62;
+      fire(a, b, d, f);
+      const burst = rng.next();
+      if (burst < SHOT_RHYTHM.burst3 && hp[b] > 0) { fire(a, b, d, f + 0.08); if (hp[b] > 0) fire(a, b, d, f + 0.16); } else if (burst < SHOT_RHYTHM.burst2 && hp[b] > 0) fire(a, b, d, f + 0.1);
+      const p = rng.next();
+      if (p < SHOT_RHYTHM.reload2) reload[a] = 2;
+      else if (p < SHOT_RHYTHM.reload2 + SHOT_RHYTHM.reload1) reload[a] = 1;
     }
     if (!killsMode) {
       for (const a of alive) {

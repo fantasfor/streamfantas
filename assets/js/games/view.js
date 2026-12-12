@@ -178,7 +178,7 @@ export function createGameView(canvas, { lang = 'pt', sound = true } = {}) {
       const jit = ((e.a * 13 + (e.b || 0) * 7) % 10) * 0.006; // espalha os sons que cairiam juntos
       if (e.t === 'cmd') snd.play('cmd', { at: at(0.05) });
       if (mode === 'arena') {
-        const f = 0.5 + (e.s || 0) * 0.2 + jit;
+        const f = e.f !== undefined ? e.f : 0.5 + (e.s || 0) * 0.2 + jit; // 0.10.5: fo-games-4 traz o instante do golpe
         const ranged = e.rg !== undefined ? e.rg : (e.t === 'hit' || e.t === 'miss') && clsName(e.a) === 'archer';
         if ((e.t === 'hit' || e.t === 'miss') && ranged) snd.play('arrow', { at: at(f - 0.1), gain: 0.8 * many });
         if (e.t === 'hit') snd.play(ranged ? 'thud' : 'hit', { at: at(f), gain: (e.crit ? 1 : 0.75) * many, pitch: e.crit ? 0.85 : 0.9 + jit * 3 });
@@ -187,7 +187,7 @@ export function createGameView(canvas, { lang = 'pt', sound = true } = {}) {
         if (e.t === 'kill') snd.play('kill', { at: at(f + 0.05), gain: 0.8 });
       } else if (mode === 'shooter') {
         if (e.t === 'shot') {
-          const f = 0.42 + ((e.a * 7) % 10) * 0.035;
+          const f = e.f !== undefined ? e.f : 0.42 + ((e.a * 7) % 10) * 0.035;
           snd.play('shot', { at: at(f), gain: 0.55 * many, pitch: 0.85 + ((e.a * 3) % 7) * 0.05 });
           if (e.blk) snd.play('ricochet', { at: at(f + 0.08), gain: 0.6 * many });
         }
@@ -874,7 +874,7 @@ export function createGameView(canvas, { lang = 'pt', sound = true } = {}) {
     const lunge = new Map();
     for (const e of ev) {
       if (!['hit', 'miss', 'block', 'counter'].includes(e.t)) continue;
-      const at = 0.5 + e.s * 0.2;
+      const at = e.f !== undefined ? e.f : 0.5 + e.s * 0.2;
       const k = (frac - at + 0.06) / 0.2;
       if (k > 0 && k < 1) lunge.set(e.t === 'block' ? e.b : e.a, { to: e.t === 'block' ? e.a : e.b, k });
     }
@@ -925,7 +925,7 @@ export function createGameView(canvas, { lang = 'pt', sound = true } = {}) {
     }
     // flechas, números de dano
     for (const e of ev) {
-      const at = 0.5 + (e.s || 0) * 0.2;
+      const at = e.f !== undefined ? e.f : 0.5 + (e.s || 0) * 0.2;
       const k = (frac - at) / 0.35;
       if (e.t === 'hit' || e.t === 'miss') {
         const [ax, ay] = pos(e.a);
@@ -964,7 +964,8 @@ export function createGameView(canvas, { lang = 'pt', sound = true } = {}) {
             }
             ctx.restore();
           }
-        } else if (n <= 60) popText('x', bx, by - rad - 20, k, '#aaa', 20);
+        } else if (e.dodge && n <= 80) popText(lang === 'en' ? 'dodge!' : 'esquivou!', bx, by - rad - 20, k, '#9ef0c0', 18); // 0.10.5
+        else if (n <= 60) popText('x', bx, by - rad - 20, k, '#aaa', 20);
       }
       if (e.t === 'block' && n <= 80) { const [bx, by] = pos(e.a); popText('🛡', bx, by - rad - 20, k, '#4cc9f0', 22); }
       if (e.t === 'counter') { const [bx, by] = pos(e.b); popText(`-${e.d}`, bx, by - rad - 20, k, '#ff6b7a', 22); }
@@ -1284,7 +1285,7 @@ export function createGameView(canvas, { lang = 'pt', sound = true } = {}) {
     let sparks = 0;
     for (const e of ev) {
       if (e.t !== 'shot') continue;
-      const at = 0.42 + ((e.a * 7) % 10) * 0.035;
+      const at = e.f !== undefined ? e.f : 0.42 + ((e.a * 7) % 10) * 0.035;
       const k = (frac - at) / 0.08;
       if (k <= 0 || k >= 1.6) continue;
       const [ax, ay] = pos(e.a);

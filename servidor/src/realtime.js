@@ -40,8 +40,12 @@
 import { AppError } from './accounts.js';
 import { makeOverlays } from './overlays.js';
 import { makeTokens, TokenError } from './tokens.js';
-import { fromTwitchChat, fromTwitchNotification, testEvent, TEST_TYPES } from './events.js';
-import { subscribeChat, subscribeAlerts, unsubscribe, sendChat, verifyEventSub, eventsubSecret } from './twitch.js';
+import { fromTwitchChat, fromTwitchNotification, testEvent, TEST_TYPES, badgeImages } from './events.js';
+import { subscribeChat, subscribeAlerts, unsubscribe, sendChat, verifyEventSub, eventsubSecret, chatBadges } from './twitch.js';
+
+// 0.10.5: imagens das insígnias por canal (globais + do canal), guardadas por 12 h na memória do Worker.
+const BADGE_TTL = 12 * 3600_000;
+const badgeCache = new Map();
 import { providerConfigured } from './oauth.js';
 import { makeViewersStore } from './viewers-store.js';
 import { sanitizeSettings, sanitizePart, SETTINGS_PARTS, ALERT_TYPES } from '../../assets/js/widgets/settings.js';
@@ -59,6 +63,17 @@ export const YOUTUBE_SEND_SCOPES = ['https://www.googleapis.com/auth/youtube.for
 const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/;
 
 export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, now, sessionUid, readBody, json, allowedOrigins }) {
+  /** Mapa { 'set/versão': url } das insígnias do canal (null se a Twitch não respondeu; tenta de novo em 10 min). */
+  async function badgesOf(broadcasterId) {
+    const hit = badgeCache.get(broadcasterId);
+    if (hit && hit.exp > now()) return hit.map;
+    let map = null;
+    try { map = await chatBadges({ env, fetchFn, broadcasterId }); } catch (e) { map = null; }
+    badgeCache.set(broadcasterId, { map, exp: now() + (map ? BADGE_TTL : 600_000) });
+    if (badgeCache.size > 500) badgeCache.delete(badgeCache.keys().next().value);
+    return map;
+  }
+
   const overlays = makeOverlays({ store, vault, now });
   const tokens = makeTokens({ store, vault, env, fetchFn, now });
   const settingsPath = (uid) => `ovl_settings/${uid}`;
@@ -280,6 +295,11 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       const e = sub.type === 'channel.chat.message'
         ? fromTwitchChat(msg.event, now())
         : fromTwitchNotification(sub.type, msg.event, check.id, now());
+      // 0.10.5: imagens das insígnias (sub por meses do canal, moderador, VIP...)
+      if (e && e.kind === 'chat' && (msg.event.badges || []).length) {
+        const bi = badgeImages(await badgesOf(String(broadcaster)), msg.event.badges);
+        if (bi.length) e.user.bi = bi;
+      }
       if (e) await tryCanal(mapping.uid, '/event', { events: [e] });
     }
     return new Response(null, { status: 204 });
