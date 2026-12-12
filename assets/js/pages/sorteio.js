@@ -6,7 +6,8 @@ import { esc, errorText } from '../util.js';
 import { LOGO } from '../icons.js';
 import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
 import { newWidget } from '../widgets/schema.js';
-import { GIVEAWAY_SPEC, cleanGiveaway } from '../games/giveaway-spec.js';
+import { GIVEAWAY_SPEC, cleanGiveaway, REVEAL_STYLES } from '../games/giveaway-spec.js';
+import { GAME_MODES } from '../games/logic.js';
 import { verifyRecord } from '../games/verify.js';
 import { requireLogin, headHtml, noticer, formHtml, readField, dashRealtime, createOverlay, loadSettings, pageTabsHtml, GIVEAWAY_TABS, applyDeps } from './live-common.js';
 import { mountObsBar } from './obs-bar.js';
@@ -21,7 +22,6 @@ const ACTIVE = ['open', 'closed', 'game'];
 const classic = (o) => o.mode === 'classic';
 /** Quando cada campo do sorteio vale (os outros ficam escondidos). */
 const GW_DEPS = {
-  style: classic,
   revealTime: (o) => classic(o) && o.style !== 'instant',
   gameBonus: (o) => !classic(o),
   shooterWin: (o) => o.mode === 'shooter',
@@ -79,7 +79,7 @@ export async function initGiveawayPage(root) {
             <button type="button" class="gb-btn small" data-preset-save>${esc(t('gw.presetSave'))}</button>
             <button type="button" class="gb-btn small danger" data-preset-del>${esc(t('gw.presetDel'))}</button>
           </div>
-          <div data-form>${formHtml('gw.f', GIVEAWAY_SPEC, opts)}</div>
+          <div data-form>${formBody()}</div>
           <p class="auth-small" data-mode-hint hidden></p>
           <p class="auth-small">${esc(t('gw.bonusHint'))}</p>
           <button type="button" class="gb-btn primary" data-act="open">${esc(t('gw.open'))}</button>
@@ -130,6 +130,20 @@ export async function initGiveawayPage(root) {
 
   // ---------------------------------------------------------------- formulário
   // 0.10.0: cada opção só aparece quando vale para o modo e a animação escolhidos
+  // 0.10.2: "Modo" e "Animação" viraram uma lista só: as 5 animações do sorteio comum e os 3 minigames
+  function formBody() {
+    const cur = opts.mode === 'classic' ? `classic:${opts.style}` : opts.mode;
+    const opt = (v, label) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
+    const keys = Object.keys(GIVEAWAY_SPEC).filter((k) => k !== 'mode' && k !== 'style');
+    const [first, ...rest] = keys; // título primeiro, depois a lista de modos
+    return `${formHtml('gw.f', GIVEAWAY_SPEC, opts, [first])}
+      <label class="ed-field"><span>${esc(t('gw.pick'))}</span><select data-pick>
+        <optgroup label="${esc(t('gw.pickAnim'))}">${REVEAL_STYLES.map((s) => opt(`classic:${s}`, t(`gw.f.style.${s}`))).join('')}</optgroup>
+        <optgroup label="${esc(t('gw.pickGame'))}">${GAME_MODES.map((m) => opt(m, t(`gw.mode.${m}`))).join('')}</optgroup>
+      </select></label>
+      ${formHtml('gw.f', GIVEAWAY_SPEC, opts, rest)}`;
+  }
+
   function modeHint() {
     $('[data-mode-hint]').textContent = t(`gw.modeHint.${opts.mode}`);
     setTip($('[data-new-panel] > h2'), 'mode', t(`gw.modeHint.${opts.mode}`)); // 0.10.1: no "?" do título
@@ -155,7 +169,7 @@ export async function initGiveawayPage(root) {
     if (pr) {
       opts = cleanGiveaway(structuredClone(pr.opts));
       saveOpts(opts);
-      $('[data-form]').innerHTML = formHtml('gw.f', GIVEAWAY_SPEC, opts);
+      $('[data-form]').innerHTML = formBody();
       modeHint();
     }
     renderPresets();
@@ -184,9 +198,19 @@ export async function initGiveawayPage(root) {
   });
   renderPresets();
   $('[data-form]').addEventListener('input', (ev) => {
+    if (ev.target.matches('[data-pick]')) {
+      // 0.10.2: a lista única escolhe o modo e, no sorteio comum, a animação
+      const [mode, style] = ev.target.value.split(':');
+      opts.mode = mode;
+      if (style) opts.style = style;
+      saveOpts(opts);
+      modeHint();
+      return;
+    }
     if (readField(ev.target, GIVEAWAY_SPEC, opts)) { saveOpts(opts); modeHint(); }
   });
   $('[data-form]').addEventListener('change', (ev) => {
+    if (ev.target.matches('[data-pick]')) return; // já tratado no "input"
     if (readField(ev.target, GIVEAWAY_SPEC, opts)) { saveOpts(opts); modeHint(); }
   });
 

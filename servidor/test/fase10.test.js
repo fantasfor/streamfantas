@@ -229,3 +229,10 @@ test('0.10.1: visual da vitrine e campos novos do chat são limpos ao salvar', a
   assert.equal(cleanProp(c.bgImageFit, 'x'), 'cover');
   assert.equal(cleanProp(c.boxBorderImage, 'http://evil'), '');
 });
+test('0.10.2: cada alerta tem a frase falada (ttsText), limpa e com padrão vazio', () => {
+  const a = sanitizePart('alerts', { types: { follow: { ttsText: '{nome} começou a seguir', tts: true } } });
+  assert.equal(a.types.follow.ttsText, '{nome} começou a seguir');
+  assert.equal(a.types.sub.ttsText, '');
+  const long = sanitizePart('alerts', { types: { raid: { ttsText: 'x'.repeat(500) } } });
+  assert.equal(long.types.raid.ttsText.length, 200);
+});

@@ -64,6 +64,8 @@ export const ALERT_SPEC = {
   accentColor: { type: 'color', def: '#a970ff' },
   textShadow: bool(true),
   tts: bool(false),
+  // 0.10.2: frase falada no alerta, com as mesmas variáveis do texto (ex.: "{nome} começou a seguir"). Vazia = não fala.
+  ttsText: { type: 'text', max: 200, def: '' },
 };
 
 // Fase 6: o formulário de cada alerta separado em grupos
@@ -71,7 +73,7 @@ export const ALERT_GROUPS = {
   media: ['image', 'imageSize', 'sound', 'volume'],
   text: ['text', 'showMessage', 'font', 'fontSize', 'textColor', 'accentColor', 'textShadow'],
   anim: ['animIn', 'animOut', 'duration'],
-  voice: ['tts'],
+  voice: ['ttsText', 'tts'],
 };
 
 // variação por valor: vale a partir de "min" (bits, valor do Super Chat, quantidade de presentes, viewers da raid, meses)

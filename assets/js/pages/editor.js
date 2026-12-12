@@ -97,6 +97,7 @@ export async function initEditorPage(root, params) {
         <h1>${esc(t('ed.title'))}<span class="tip"><button type="button" class="tip-btn" aria-label="${esc(t('tip.open', { t: t('ed.title') }))}" aria-expanded="false" aria-controls="tip-ed-keys">?</button><span class="tip-pop" id="tip-ed-keys" role="note" hidden><p>${esc(t('ed.keys2'))}</p><p>${esc(t('ed.mobile'))}</p></span></span></h1>
         <span class="rt-pill" data-rt>${esc(t('rt.connecting'))}</span>
         <span class="ed-save" data-save-state aria-live="polite"></span>
+        <button type="button" class="gb-btn small primary" data-save-now>${esc(t('hist.save'))}</button>
       </div>
       <div class="ed-top-row">
         <label class="ed-field"><span>${esc(t('ed.overlays'))}</span><select data-list></select></label>
@@ -809,25 +810,52 @@ export async function initEditorPage(root, params) {
       return;
     }
     const specs = WIDGETS[w.type].props;
+    // 0.10.2: configurações em seções que abrem e fecham (só "O que mostra" aberta no começo)
+    const groups = { content: [], text: [], look: [], media: [] };
+    for (const [k, spec] of Object.entries(specs)) groups[propGroup(k, spec, specs)].push(fieldHtml(k, spec, w.props[k]));
+    const sec = (id, title, body) => `
+      <details class="ed-sec" data-grp="${id}" ${openGroups.has(id) ? 'open' : ''}>
+        <summary>${esc(title)}</summary>
+        <div class="ed-props-grid">${body}</div>
+      </details>`;
     boxProps.innerHTML = `
       <p class="auth-small ed-type">${esc(t(`w.${w.type}`))} · ${esc(t(`w.hint.${w.type}`))}</p>
       <div class="ed-props-grid">
         <label class="ed-field ed-wide"><span>${esc(t('p.name'))}</span><input type="text" maxlength="40" data-base="name" value="${esc(w.name)}"></label>
-        <fieldset class="ed-box ed-wide">
-          <legend>${esc(t('ed.posSize'))}</legend>
-          ${['x', 'y', 'w', 'h'].map((k) => `<label class="ed-field"><span>${esc(t(`p.${k}`))}</span><input type="number" data-base="${k}" value="${w[k]}" step="1" inputmode="numeric"></label>`).join('')}
-        </fieldset>
         <div class="ed-quick ed-wide">
-          <button type="button" class="gb-btn small" data-quick="center">${esc(t('ed.center'))}</button>
-          <button type="button" class="gb-btn small" data-quick="full">${esc(t('ed.fillScreen'))}</button>
           <button type="button" class="gb-btn small" data-quick="dup">${esc(t('ed.dup'))}</button>
           <button type="button" class="gb-btn small danger" data-quick="remove">${esc(t('ed.remove'))}</button>
         </div>
-        <h3 class="ed-wide ed-props-title">${esc(t('ed.settings'))}</h3>
-        ${Object.entries(specs).map(([k, spec]) => fieldHtml(k, spec, w.props[k])).join('')}
       </div>
-      ${w.type === 'alert' ? alertSectionHtml(w) : ''}`;
+      ${['content', 'text', 'look', 'media'].filter((g) => groups[g].length).map((g) => sec(g, t(`ed.grp.${g}`), groups[g].join(''))).join('')}
+      ${w.type === 'alert' ? alertSectionHtml(w) : ''}
+      ${sec('pos', t('ed.posSize'), `
+        ${['x', 'y', 'w', 'h'].map((k) => `<label class="ed-field"><span>${esc(t(`p.${k}`))}</span><input type="number" data-base="${k}" value="${w[k]}" step="1" inputmode="numeric"></label>`).join('')}
+        <div class="ed-quick ed-wide">
+          <button type="button" class="gb-btn small" data-quick="center">${esc(t('ed.center'))}</button>
+          <button type="button" class="gb-btn small" data-quick="full">${esc(t('ed.fillScreen'))}</button>
+        </div>`)}`;
   }
+
+  // 0.10.2: em que seção do painel fica cada configuração (pelo nome; serve para todos os widgets)
+  const openGroups = new Set(['content', 'alerts', 'al-media']);
+  const TEXT_RE = /^(font|fontSize|textColor|nameBold|bold|italic|align|shadow|textOutline|lineHeight|nameColorMode|nameColor|labelColor|nameSize)$/;
+  const LOOK_RE = /^(bg|msgBg|msgBorder|box)|^(radius|padding|gap|accentColor|accent2Color|barColor2?|trackColor|trackOpacity|colorA|colorB|color2|gradient|opacity|borderWidth|borderColor|blur|sceneOpacity|platformBorder|fit|shape)$/;
+  const MEDIA_RE = /^(sounds|sound|volume|muted|loop|tts)$/;
+  function propGroup(key, spec, specs) {
+    const hasText = Boolean(specs.font);
+    if (LOOK_RE.test(key)) return 'look';
+    if (TEXT_RE.test(key)) return hasText ? 'text' : 'look';
+    if (spec.type === 'url' || MEDIA_RE.test(key)) return 'media';
+    if (spec.type === 'color') return hasText && key === 'color' ? 'text' : 'look';
+    return 'content';
+  }
+  // lembra quais seções ficaram abertas (o painel é redesenhado ao trocar de widget)
+  $('[data-props]').addEventListener('toggle', (ev) => {
+    const d = ev.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.dataset.grp) return;
+    if (d.open) openGroups.add(d.dataset.grp); else openGroups.delete(d.dataset.grp);
+  }, true);
 
   // ---------------------------------------------------------------- 0.10.1: alertas configurados aqui mesmo
   // No widget de alertas, o painel mostra o formulário de cada tipo (imagem/vídeo, som, texto, animação, voz) do
@@ -865,19 +893,21 @@ export async function initEditorPage(root, params) {
     const al = alertEd.settings.alerts;
     const prof = (al.profiles || []).find((x) => x.id === w.props.profile);
     return `
+      <details class="ed-sec" data-grp="alerts" ${openGroups.has('alerts') ? 'open' : ''}>
+      <summary>${esc(t('ed.alertCfg'))} <span class="ed-save" data-al-save aria-live="polite"></span></summary>
       <div class="ed-props-grid ed-alert-cfg" data-alert-form>
-        <h3 class="ed-wide ed-props-title">${esc(t('ed.alertCfg'))} <span class="ed-save" data-al-save aria-live="polite"></span></h3>
         <p class="auth-small ed-wide">${esc(t('ed.alertCfgHint', { p: prof ? prof.name : (al.mainName || t('al.profileMain')) }))}</p>
         <label class="ed-field ed-wide"><span>${esc(t('ed.alertType'))}</span><select data-al-type>
           ${on.map((k) => `<option value="${k}" ${k === alertEd.type ? 'selected' : ''}>${esc(t(`al.type.${k}`))}</option>`).join('')}
         </select></label>
         ${lvField('al.f', 'enabled', ALERT_SPEC.enabled, cfg.enabled)}
         ${groups.map(([g, keys]) => `
-          <fieldset class="ed-box ed-wide"><legend>${esc(t(`al.group.${g}`))}</legend>
+          <details class="ed-sub ed-wide" data-grp="al-${g}" ${openGroups.has(`al-${g}`) ? 'open' : ''}><summary>${esc(t(`al.group.${g}`))}</summary>
             <div class="ed-props-grid">${keys.map((k) => lvField('al.f', k, ALERT_SPEC[k], cfg[k])).join('')}</div>
-          </fieldset>`).join('')}
+          </details>`).join('')}
         <p class="auth-small ed-wide"><a href="#alertas">${esc(t('ed.alertMore'))}</a></p>
-      </div>`;
+      </div>
+      </details>`;
   }
   function alertChanged(ev) {
     const w = selected && widget(selected);
@@ -1157,6 +1187,14 @@ export async function initEditorPage(root, params) {
   });
 
   // ---------------------------------------------------------------- barra: desfazer, zoom, tela cheia, grade, som
+  // 0.10.2: "Salvar" grava já (o editor também grava sozinho)
+  $('[data-save-now]').addEventListener('click', () => {
+    commit();
+    clearTimeout(saveTimer);
+    saveState.textContent = t('ed.saving');
+    save();
+    if (alertEd.saver) alertEd.saver.flush();
+  });
   $('[data-undo]').addEventListener('click', undo);
   $('[data-redo]').addEventListener('click', redo);
   $('[data-zoom-in]').addEventListener('click', () => stepZoom(1));

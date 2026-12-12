@@ -179,3 +179,25 @@
 .ed-alert-cfg .ed-props-title { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
 /* barras deslizantes: no celular ocupam a linha inteira da grade */
 @media (max-width: 560px) { .ed-props-grid > .ed-slider { grid-column: 1 / -1; } }
+/* 0.10.2: barra Desfazer / Refazer / Salvar */
+.hist-bar { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hist-bar .gb-btn:disabled { opacity: .45; cursor: default; }
+/* 0.10.2: Alertas: aviso da Twitch com botão e lista de tipos */
+.al-tw-action { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.al-tw-action > span { display: flex; align-items: center; gap: 8px; }
+.al-tw-action svg { width: 18px; height: 18px; flex: none; fill: #a970ff; }
+.al-type-pick { margin: 10px 0; }
+.al-type-pick select { width: 100%; }
+/* 0.10.2: painel do editor em seções que abrem e fecham */
+.ed-sec { border-top: 1px solid var(--btn-line); padding: 6px 0; }
+.ed-sec > summary { cursor: pointer; font-weight: 700; padding: 8px 2px; list-style: none; display: flex; align-items: center; gap: 8px; }
+.ed-sec > summary::-webkit-details-marker { display: none; }
+.ed-sec > summary::before { content: '▸'; display: inline-block; width: 1em; transition: transform .15s; }
+.ed-sec[open] > summary::before { transform: rotate(90deg); }
+.ed-sec > summary .ed-save { margin-left: auto; font-weight: 400; }
+.ed-sec > .ed-props-grid { padding: 4px 0 8px; }
+.ed-sub { border: 1px solid var(--btn-line); border-radius: 8px; padding: 0 8px; }
+.ed-sub > summary { cursor: pointer; padding: 7px 0; font-weight: 600; }
+.ed-sub[open] > summary { margin-bottom: 4px; }
+.ed-alert-cfg { margin-top: 0; padding-top: 0; border-top: 0; }
+.ed-sec .ed-field select, .ed-sec .ed-field input[type=text], .ed-sec .ed-field input[type=number] { width: 100%; min-width: 0; }

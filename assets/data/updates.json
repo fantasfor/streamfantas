@@ -1,5 +1,40 @@
 [
   {
+    "version": "0.10.2",
+    "date": "2026-12-12",
+    "pt": {
+      "added": [
+        "Alertas: cada tipo de alerta tem uma \"Frase falada no alerta\", com as mesmas variáveis do texto (ex.: {nome} começou a seguir). Ela fala no OBS e no botão Testar alerta, na voz escolhida em Configurações gerais",
+        "Botões Desfazer, Refazer e Salvar em Alertas, Multichat (aparência no OBS) e Loja; Ctrl+Z e Ctrl+Y também funcionam fora dos campos de texto. O editor de overlays ganhou o botão Salvar"
+      ],
+      "changed": [
+        "Alertas: o tipo de alerta a configurar agora se escolhe numa lista. Saíram as caixas \"De onde vêm os alertas\" e \"Mostrar no OBS\" (a barra de URL do topo já resolve); se faltar autorizar ou ligar os alertas da Twitch, aparece um aviso com o botão no topo",
+        "Menu: o grupo Overlays veio para cima do Ao vivo",
+        "Editor de overlays: o painel da direita foi reorganizado em seções que abrem e fecham (O que mostra, Texto, Cores e fundo, Imagem/vídeo/som, Posição e tamanho)",
+        "Sorteio: uma lista só com as animações (roleta, caixas, roda gigante, nomes desaparecendo, mostrar de uma vez) e os minigames (arena medieval, arena de tiro, corrida)"
+      ],
+      "fixed": [
+        "Multichat: clicar na barra de opacidade do fundo abria o seletor de cor e a barra travava",
+        "Alertas: o Testar alerta não falava nada nos alertas sem mensagem (como seguidor)"
+      ]
+    },
+    "en": {
+      "added": [
+        "Alerts: every alert type has a \"Phrase spoken in the alert\", with the same variables as the text (e.g. {nome} started following). It is spoken in OBS and by the Test alert button, with the voice chosen in General settings",
+        "Undo, Redo and Save buttons on Alerts, Multichat (look in OBS) and Store; Ctrl+Z and Ctrl+Y also work outside text fields. The overlay editor got a Save button"
+      ],
+      "changed": [
+        "Alerts: the alert type to set up is now picked from a list. The \"Where alerts come from\" and \"Show in OBS\" boxes are gone (the URL bar at the top covers it); if Twitch alerts still need to be authorized or turned on, a notice with the button shows at the top",
+        "Menu: the Overlays group moved above Live",
+        "Overlay editor: the right panel is now split into sections that open and close (What it shows, Text, Colors and background, Image/video/sound, Position and size)",
+        "Giveaway: one list with the animations (reel, boxes, big wheel, names disappearing, show at once) and the minigames (medieval arena, shooting arena, race)"
+      ],
+      "fixed": [
+        "Multichat: clicking the background opacity slider opened the color picker and the slider got stuck",
+        "Alerts: Test alert said nothing for alerts without a message (such as follows)"
+      ]
+    }
+  },  {
     "version": "0.10.1",
     "date": "2026-12-11",
     "pt": {

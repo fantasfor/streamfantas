@@ -14,6 +14,7 @@ import { WIDGETS } from '../widgets/schema.js';
 import { fieldHtml, readField } from './live-common.js';
 import { overlayUrl } from './editor.js';
 import { mountObsBar } from './obs-bar.js';
+import { historyBar, replaceContents } from '../history-bar.js';
 
 // Fase 6: opções do chat em grupos na seção "Aparência no OBS"
 const CHAT_GROUPS = {
@@ -399,11 +400,8 @@ export async function initMultichatPage(root, params) {
     box.querySelector('[data-look-title]').textContent = t('mc.lookOf', { name: overlay.name });
     box.querySelector('[data-look-editor]').href = `#editor?id=${encodeURIComponent(overlay.id)}`;
     box.querySelector('[data-look-save]').textContent = '';
-    box.querySelector('[data-look-form]').innerHTML = Object.entries(CHAT_GROUPS).map(([g, keys]) => `
-      <fieldset class="al-group"><legend>${esc(t(`mc.group.${g}`))}</legend>
-        <div class="ed-props-grid">${keys.map((k) => fieldHtml('p', k, CHAT_SPEC[k], widget.props[k])).join('')}</div>
-      </fieldset>`).join('');
-    lookDeps();
+    renderLookForm();
+    lookHist.reset();
     lookRo.observe(box.querySelector('[data-look-wrap]'));
     fitLook();
     loadVersions();
@@ -415,7 +413,8 @@ export async function initMultichatPage(root, params) {
   // 0.10.0: campos que só valem com outra opção ligada ficam escondidos (menos poluição)
   const LOOK_DEPS = {
     nameColor: (p) => p.nameColorMode === 'custom',
-    bgColor: (p) => p.bgOpacity > 0,
+    // 0.10.2: "Cor de fundo" fica sempre à vista. Ela fica acima da barra de opacidade; aparecer no meio do arraste
+    // empurrava a barra e o clique caía no seletor de cor.
     botNames: (p) => p.hideBots,
     msgBorderColor: (p) => p.msgBorderWidth > 0,
     msgBorderOpacity: (p) => p.msgBorderWidth > 0,
@@ -433,14 +432,47 @@ export async function initMultichatPage(root, params) {
     }
   }
 
+  function renderLookForm() {
+    box.querySelector('[data-look-form]').innerHTML = Object.entries(CHAT_GROUPS).map(([g, keys]) => `
+      <fieldset class="al-group"><legend>${esc(t(`mc.group.${g}`))}</legend>
+        <div class="ed-props-grid">${keys.map((k) => fieldHtml('p', k, CHAT_SPEC[k], look.widget.props[k])).join('')}</div>
+      </fieldset>`).join('');
+    lookDeps();
+  }
+
+  // 0.10.2: o salvamento da aparência no formato do autoSaver, para a barra Desfazer / Refazer / Salvar
+  const lookSaver = {
+    schedule() {
+      if (!look) return;
+      box.querySelector('[data-look-save]').textContent = t('ed.saving');
+      clearTimeout(look.timer);
+      look.timer = setTimeout(saveLook, 700);
+    },
+    flush() {
+      if (!look) return Promise.resolve();
+      clearTimeout(look.timer);
+      return saveLook();
+    },
+  };
+  const lookHist = historyBar({
+    get: () => (look ? look.widget.props : {}),
+    set: (copy) => {
+      if (!look) return;
+      replaceContents(look.widget.props, copy);
+      renderLookForm();
+      look.view.update({ widgets: [{ ...look.widget, x: 0, y: 0 }] });
+      applyListLook(look.widget.props, look.overlay.name);
+    },
+    saver: lookSaver,
+  });
+  box.querySelector('[data-look-save]').before(lookHist.el);
+
   function lookChanged(ev) {
     if (!look || !readField(ev.target, CHAT_SPEC, look.widget.props)) return;
     lookDeps();
     look.view.update({ widgets: [{ ...look.widget, x: 0, y: 0 }] });
     applyListLook(look.widget.props, look.overlay.name);
-    box.querySelector('[data-look-save]').textContent = t('ed.saving');
-    clearTimeout(look.timer);
-    look.timer = setTimeout(saveLook, 700);
+    lookSaver.schedule();
   }
   box.querySelector('[data-look-form]').addEventListener('input', lookChanged);
   box.querySelector('[data-look-form]').addEventListener('change', lookChanged);

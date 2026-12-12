@@ -491,6 +491,25 @@ O mesmo deploy também leva o resto da 0.10.1 (um deploy só, mesma `"fase": 10.
 Para conferir depois de publicar: em **Loja**, ligue "Visual da vitrine", troque uma cor e abra o link público;
 no **Editor**, clique num widget de alertas e mude o texto de um alerta no painel da direita.
 
+## 19. Versão 0.10.2: frase falada nos alertas
+
+Cada alerta ganhou o campo "Frase falada no alerta". O servidor precisa conhecer esse campo para guardar, então
+precisa **publicar o servidor de novo**. Não tem segredo novo.
+
+1. No terminal, na pasta `servidor`:
+
+   ```powershell
+   npx.cmd wrangler deploy
+   ```
+
+2. Abra `https://streamfantas-api.gdmbot-loja.workers.dev/api/health` e confira se aparece `"fase": 10.2`.
+3. Em **Alertas**, escolha "Seguidor", escreva em "Frase falada no alerta" algo como `{nome} começou a seguir`,
+   deixe "Som na prévia" marcado e clique em "Testar alerta". A frase deve ser falada.
+
+O resto da 0.10.2 é só do site (sem mudança no servidor): botões Desfazer / Refazer / Salvar em Alertas,
+Multichat e Loja; tipo de alerta numa lista; menu com Overlays em cima; painel do editor em seções; sorteio
+com todos os modos numa lista. Depois de publicar o site, aperte Ctrl+F5.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

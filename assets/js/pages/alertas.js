@@ -18,6 +18,7 @@ import {
 } from './live-common.js';
 import { onLeavePage } from '../page-life.js';
 import { setTip } from '../tips.js';
+import { historyBar, replaceContents, syncSlider } from '../history-bar.js';
 
 const TESTABLE = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 const VALUE_HINT = { bits: 'bits', superchat: 'money', supersticker: 'money', gift: 'count', raid: 'count', sub: 'months', milestone: 'months' };
@@ -47,13 +48,12 @@ export async function initAlertsPage(root) {
   let chat = null;
   let paused = false;
 
+  // 0.10.2: sem as caixas "De onde vêm os alertas" e "Mostrar no OBS". O que pede ação da Twitch (autorizar,
+  // ativar) aparece como aviso no topo só quando falta algo.
   box.insertAdjacentHTML('beforeend', `
+    <div data-sources hidden></div>
     <div class="lv-grid">
       <div class="lv-col">
-        <div class="panel">
-          <h2>${esc(t('al.sources'))}</h2>
-          <div data-sources><p class="auth-small">${esc(t('site.loading'))}</p></div>
-        </div>
         <div class="panel">
           <h2>${esc(t('al.queue'))}</h2>
           <p class="auth-small">${esc(t('al.queueHint'))}</p>
@@ -69,17 +69,12 @@ export async function initAlertsPage(root) {
           <p class="auth-small">${esc(t('al.ttsHint'))}</p>
           <button type="button" class="gb-btn small" data-tts-test>${esc(t('al.ttsTest'))}</button>
         </div>
-        <div class="panel">
-          <h2>${esc(t('al.overlay'))}</h2>
-          <p class="auth-small">${esc(t('al.overlayHint'))}</p>
-          <button type="button" class="gb-btn small primary" data-create>${esc(t('al.createOverlay'))}</button>
-        </div>
       </div>
       <div class="lv-col lv-wide">
         <div class="panel">
           <div class="lv-row lv-between">
             <h2>${esc(t('al.types'))}</h2>
-            <span class="ed-save" data-save-state></span>
+            <div class="lv-row" data-hist><span class="ed-save" data-save-state></span></div>
           </div>
           <div class="al-split">
           <div class="al-side">
@@ -93,7 +88,7 @@ export async function initAlertsPage(root) {
             </div>
             <p class="auth-small">${esc(t('al.profileHint'))}</p>
           </div>
-          <div class="lv-tabs" role="tablist" data-tabs></div>
+          <label class="ed-field al-type-pick"><span>${esc(t('ed.alertType'))}</span><select data-tabs></select></label>
           <div class="lv-preview-wrap"><div class="lv-preview" data-preview></div></div>
           <div class="lv-row lv-test">
             <button type="button" class="gb-btn small primary" data-test>${esc(t('al.test'))}</button>
@@ -117,6 +112,23 @@ export async function initAlertsPage(root) {
   const $ = (s) => box.querySelector(s);
   const saver = autoSaver('alerts', () => alerts, $('[data-save-state]'), show);
   wireMediaButtons(box, show);
+  // 0.10.2: desfazer / refazer / salvar
+  const hist = historyBar({
+    get: () => alerts,
+    set: (copy) => {
+      replaceContents(alerts, copy);
+      if (prof && !alerts.profiles.some((x) => x.id === prof)) prof = '';
+      box.querySelectorAll('[data-global] [data-k]').forEach((i) => {
+        const v = alerts.global[i.dataset.k];
+        if (i.type === 'checkbox') i.checked = Boolean(v); else i.value = v;
+        syncSlider(i);
+      });
+      pushConfig();
+      switchProfile(prof);
+    },
+    saver,
+  });
+  $('[data-hist]').prepend(hist.el);
 
   // ---------------------------------------------------------------- prévia (o mesmo desenho do OBS)
   const stage = $('[data-preview]');
@@ -147,13 +159,15 @@ export async function initAlertsPage(root) {
   ro.observe(stage.parentElement);
 
   // ---------------------------------------------------------------- tipos
+  // 0.10.2: lista suspensa no lugar dos botões (plataforma e "desligado" no nome da opção)
+  const PLATFORM_NAME = { twitch: 'Twitch', youtube: 'YouTube', both: 'Twitch + YouTube' };
   function renderTabs() {
-    $('[data-tabs]').innerHTML = ALERT_TYPES.map((k) => {
-      const p = ALERT_PLATFORM[k];
-      const icons = p === 'both' ? `${LOGO.twitch}${LOGO.youtube}` : LOGO[p];
-      const off = cur()[k].enabled ? '' : ' is-off';
-      return `<button type="button" role="tab" class="lv-tab${k === type ? ' active' : ''}${off}" aria-selected="${k === type}" data-type="${k}"><span class="lv-tab-ico ${p}">${icons}</span>${esc(t(`al.type.${k}`))}</button>`;
+    const sel = $('[data-tabs]');
+    sel.innerHTML = ALERT_TYPES.map((k) => {
+      const off = cur()[k].enabled ? '' : ` (${t('al.typeOff')})`;
+      return `<option value="${k}">${esc(t(`al.type.${k}`))} · ${PLATFORM_NAME[ALERT_PLATFORM[k]]}${esc(off)}</option>`;
     }).join('');
+    sel.value = type;
   }
 
   // ---------------------------------------------------------------- perfis (conjuntos de alertas com nome)
@@ -222,6 +236,7 @@ export async function initAlertsPage(root) {
           ${formHtml('al.f', ALERT_SPEC, cfg, keys)}
           ${g === 'text' ? `<p class="auth-small">${esc(t('al.vars'))}</p>` : ''}
           ${g === 'media' ? `<p class="auth-small">${esc(t('al.mediaHint'))}</p>` : ''}
+          ${g === 'voice' ? `<p class="auth-small">${esc(t('al.ttsTextHint'))}</p>` : ''}
         </fieldset>`).join('')}`;
     const hint = VALUE_HINT[type];
     $('[data-var-hint]').textContent = hint ? t(`al.varHint.${hint}`) : t('al.varNone');
@@ -250,11 +265,8 @@ export async function initAlertsPage(root) {
     saver.schedule();
   }
 
-  $('[data-tabs]').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-type]');
-    if (!b) return;
-    type = b.dataset.type;
-    renderTabs();
+  $('[data-tabs]').addEventListener('change', (ev) => {
+    type = ev.target.value;
     renderType();
   });
 
@@ -357,43 +369,29 @@ export async function initAlertsPage(root) {
     else if (b.dataset.ctl === 'skip') show(t('al.skipped'), 'ok');
   }));
 
-  $('[data-create]').addEventListener('click', (ev) => {
-    ev.target.disabled = true;
-    saver.flush();
-    createOverlay('alerts', t('al.overlayName'), show).finally(() => { ev.target.disabled = false; });
-  });
-
-  // ---------------------------------------------------------------- fontes (Twitch / YouTube)
+  // ---------------------------------------------------------------- Twitch: aviso só quando falta algo (0.10.2)
   function renderSources() {
     const tw = chat.twitch;
-    const yt = chat.youtube;
-    let twHtml;
-    if (!tw.linked) twHtml = `<p>${esc(t('mc.tw.notLinked'))}</p><a class="gb-btn small tw" href="#painel">${esc(t('dash.link'))}</a>`;
-    else if (!tw.canAlerts) {
-      twHtml = `<p>${esc(t('al.tw.needPerm'))}</p>
-        <button type="button" class="gb-btn small tw" data-perm>${esc(t('al.tw.authorize'))}</button>
-        <details class="mc-more"><summary>${esc(t('al.tw.whyTitle'))}</summary><p class="auth-small">${esc(t('al.tw.why'))}</p></details>`;
-    } else if (!tw.alertsEnabled) {
-      twHtml = `<button type="button" class="gb-btn small tw" data-enable>${esc(t('al.tw.enable'))}</button>
-        ${location.protocol !== 'https:' ? `<p class="auth-small">${esc(t('mc.tw.needsHttps'))}</p>` : ''}`;
-    } else {
-      twHtml = `<p><span class="tag ok">OK</span> ${esc(t('al.tw.on'))}</p>`;
-      if (tw.alertsFailed && tw.alertsFailed.length) twHtml += `<p class="auth-small">${esc(t('al.tw.failed', { list: tw.alertsFailed.join(', ') }))}</p>`;
+    const el = $('[data-sources]');
+    let html = '';
+    if (tw.linked && !tw.canAlerts) {
+      html = `<span>${LOGO.twitch} ${esc(t('al.tw.needPerm'))}</span>
+        <button type="button" class="gb-btn small tw" data-perm>${esc(t('al.tw.authorize'))}</button>`;
+    } else if (tw.linked && !tw.alertsEnabled) {
+      html = `<span>${LOGO.twitch} ${esc(t('al.tw.offShort'))}</span>
+        <button type="button" class="gb-btn small tw" data-enable>${esc(t('al.tw.enable'))}</button>`;
+    } else if (tw.linked && tw.alertsFailed && tw.alertsFailed.length) {
+      html = `<span>${LOGO.twitch} ${esc(t('al.tw.failed', { list: tw.alertsFailed.join(', ') }))}</span>`;
     }
-    const ytHtml = !yt.linked
-      ? `<p>${esc(t('mc.yt.notLinked'))}</p>`
-      // 0.10.1: a explicação vai para o "?" do título; à vista fica só o estado (OK) ou o botão
-      : `${yt.running ? '<p><span class="tag ok">OK</span></p>' : ''}<p class="auth-small">${esc(t(yt.running ? 'al.yt.on' : 'al.yt.off'))}</p>
-         ${yt.running ? '' : `<a class="gb-btn small yt" href="#multichat">${esc(t('al.yt.go'))}</a>`}`;
-    $('[data-sources]').innerHTML = `
-      <div class="mc-source tw"><h3><span class="link-logo">${LOGO.twitch}</span> Twitch</h3>${twHtml}</div>
-      <div class="mc-source yt"><h3><span class="link-logo">${LOGO.youtube}</span> YouTube</h3>${ytHtml}</div>`;
+    el.className = html ? 'notice al-tw-action' : '';
+    el.innerHTML = html;
+    el.hidden = !html;
   }
 
   async function loadStatus() {
     const r = await api('/api/chat/status');
     if (!r.ok) {
-      $('[data-sources]').innerHTML = `<div class="notice error">${esc(errorText(r.data.error || 'offline'))}</div>`;
+      show(errorText(r.data.error || 'offline'));
       return;
     }
     chat = r.data.chat;

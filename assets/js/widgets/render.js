@@ -453,13 +453,15 @@ const ANIM_MS = 600;
  * Fala o texto. -> { ms, stop } (ms 0 = não falou)
  * 0.10.0: voz escolhida (voice do evento, senão a dos alertas); 'auto' = voz do computador no idioma, como antes.
  */
-function speak(text, g, volume = 1, voice = '') {
+function speak(text, g, volume = 1, voice = '', extra = 0) {
+  // extra: letras a mais além do limite (0.10.2: a frase do alerta não gasta o limite da mensagem)
+  const max = g.ttsMaxChars + extra;
   const v = TTS_VOICE_ALL.includes(voice) ? voice : (TTS_VOICE_ALL.includes(g.ttsVoice) ? g.ttsVoice : '');
   if (v) {
-    const h = speakText(String(text || '').slice(0, g.ttsMaxChars), v, (g.ttsVolume / 100) * volume);
+    const h = speakText(String(text || '').slice(0, max), v, (g.ttsVolume / 100) * volume);
     return { ms: h.ms, stop: h.stop };
   }
-  const ms = speakSystem(text, g, volume);
+  const ms = speakSystem(text, { ...g, ttsMaxChars: max }, volume);
   return { ms, stop() { try { speechSynthesis.cancel(); } catch (e) { /* ignora */ } } };
 }
 
@@ -616,9 +618,14 @@ function mountAlert(root, ctx) {
     if (!ctx.preview || ctx.previewSound) { // 0.9.0: o botão de som do editor liga os sons na prévia
       if (p.sounds) audio = playSound(e.kind === 'redeem' && e.sound ? e.sound : cfg.sound, cfg.volume);
       const value = Number(e.value) || 0;
-      if (p.tts && g.ttsEnabled && cfg.tts && e.text && value >= g.ttsMinValue) {
+      // 0.10.2: a frase do alerta (com variáveis) fala sempre que estiver preenchida; a mensagem de quem mandou
+      // continua dependendo de "Ligar leitura em voz" e do valor mínimo
+      const phrase = cfg.ttsText ? fillTemplate(cfg.ttsText, alertVars(e)).map((x) => x.v).join('').trim() : '';
+      const msg = g.ttsEnabled && cfg.tts && e.text && value >= g.ttsMinValue ? e.text : '';
+      const say = [phrase, msg].filter(Boolean).join('. ');
+      if (p.tts !== false && say) {
         // fala depois do som começar
-        voice = speak(e.text, g);
+        voice = speak(say, g, 1, '', phrase.length + 20);
       }
     }
     const ms = Math.max(cfg.duration * 1000, (voice ? voice.ms : 0) + 500);

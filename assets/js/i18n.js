@@ -14,6 +14,7 @@ import { PT as FASE8_PT, EN as FASE8_EN } from './strings-fase8.js';
 import { PT as FASE9_PT, EN as FASE9_EN } from './strings-fase9.js';
 import { PT as FASE10_PT, EN as FASE10_EN } from './strings-fase10.js';
 import { PT as FASE10B_PT, EN as FASE10B_EN } from './strings-fase10b.js'; // 0.10.1
+import { PT as FASE10C_PT, EN as FASE10C_EN } from './strings-fase10c.js'; // 0.10.2
 
 const STORAGE_KEY = 'site_lang';
 const SUPPORTED = ['pt', 'en'];
@@ -347,8 +348,8 @@ const STRINGS = {
   },
 };
 
-Object.assign(STRINGS.pt, FASE2_PT, FASE3_PT, FASE4_PT, FASE5_PT, FASE6_PT, GAMES7_PT, TOOLS7_PT, FASE8_PT, FASE9_PT, FASE10_PT, FASE10B_PT);
-Object.assign(STRINGS.en, FASE2_EN, FASE3_EN, FASE4_EN, FASE5_EN, FASE6_EN, GAMES7_EN, TOOLS7_EN, FASE8_EN, FASE9_EN, FASE10_EN, FASE10B_EN);
+Object.assign(STRINGS.pt, FASE2_PT, FASE3_PT, FASE4_PT, FASE5_PT, FASE6_PT, GAMES7_PT, TOOLS7_PT, FASE8_PT, FASE9_PT, FASE10_PT, FASE10B_PT, FASE10C_PT);
+Object.assign(STRINGS.en, FASE2_EN, FASE3_EN, FASE4_EN, FASE5_EN, FASE6_EN, GAMES7_EN, TOOLS7_EN, FASE8_EN, FASE9_EN, FASE10_EN, FASE10B_EN, FASE10C_EN);
 
 // fusos horários de países de língua portuguesa
 const PT_ZONE = /^(America\/(Sao_Paulo|Noronha|Fortaleza|Recife|Bahia|Maceio|Belem|Araguaina|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Eirunepe|Santarem)|Brazil\/|Europe\/Lisbon|Portugal$|Atlantic\/(Azores|Madeira|Cape_Verde)|Africa\/(Luanda|Maputo|Bissau|Sao_Tome)|Asia\/(Dili|Macau))/;

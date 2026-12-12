@@ -9,6 +9,7 @@ import { STORE_ITEM_SPEC, MAX_STORE, cleanBySpec, cleanCmdWord, POINTS_SPEC, VIT
 import { applyStoreLook } from './vitrine.js';
 import { safeImageUrl } from '../widgets/schema.js';
 import { wireMediaButtons } from './media-picker.js';
+import { historyBar, replaceContents } from '../history-bar.js';
 import { requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, randomId, applyDeps } from './live-common.js';
 
 // ordem dos campos no editor do item
@@ -101,6 +102,19 @@ export async function initStorePage(root) {
   const saver = autoSaver('points', () => points, $('[data-save-state]'), show);
   wireMediaButtons($('[data-items]').parentElement, show); // "Enviar do computador" / "Meus arquivos" na imagem e no som
   wireMediaButtons($('[data-look-panel]'), show);
+  // 0.10.2: desfazer / refazer / salvar (itens da loja e visual da vitrine)
+  const hist = historyBar({
+    get: () => points,
+    set: (copy) => {
+      replaceContents(points, copy);
+      if (openId && !points.store.some((x) => x.id === openId)) openId = '';
+      $('[data-look-panel] [data-look-form]').innerHTML = formHtml('shop.lk', POINTS_SPEC, points, VIT_LOOK_KEYS);
+      renderItems();
+      renderLookPreview();
+    },
+    saver,
+  });
+  $('[data-save-state]').before(hist.el);
 
   // 0.10.1: visual da vitrine pública, com uma prévia pequena (2 primeiros itens)
   const LOOK_DEPS = Object.fromEntries(VIT_LOOK_KEYS.filter((k) => k !== 'vitCustom').map((k) => [k, (o) => o.vitCustom]));
