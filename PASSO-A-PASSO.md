@@ -589,6 +589,31 @@ alerta de sub, o resub começa igual. Use {meses} (total de meses), {sequencia} 
 No sub de presente, quando alguém dá vários de uma vez, sai um alerta só: "{nome} deu {quantidade} subs".
 No editor, o widget de alertas tem a opção "Resubs" para ligar ou desligar. Teste no Simulador (botões Resub e Sub
 de presente). Não precisa entrar de novo com a Twitch: a permissão de subs já era pedida.
+## 23. Versão 0.10.7: chat da Twitch e do YouTube sempre ligados
+
+O que mudou:
+- Chat e alertas da Twitch ligam sozinhos. Não existe mais o botão "Ativar chat da Twitch". O site confere a cada
+  10 minutos (enquanto o painel ou o OBS está aberto) e liga de novo se a Twitch tiver desligado.
+- O chat do YouTube começa sozinho quando você abre a live e para quando ela acaba.
+- Com a aba TTS ligada, o !tts dela vence um item da loja com o mesmo comando. A Loja e a aba TTS avisam o conflito.
+
+Esta versão mexe no servidor. Publique o site e depois o servidor:
+
+```
+cd servidor
+npx.cmd wrangler deploy
+```
+
+Para conferir: abra https://SEU-SERVIDOR/api/health e veja `"fase": 10.7`. Não precisa de segredo novo.
+Depois de publicar o site, aperte Ctrl+F5.
+
+Permissões da Twitch: o login com a Twitch agora já pede, de uma vez, as permissões de chat e de alertas (as mesmas que
+antes eram pedidas pelos botões "Autorizar"). Na tela da Twitch aparece a lista: ler e enviar mensagens no chat,
+ver seguidores, ver subs, ver bits e ver quem está no chat. Quem já autorizou antes não precisa fazer nada. Se faltar
+alguma, o Multichat mostra um aviso com o botão "Autorizar chat da Twitch".
+
+YouTube: nenhuma permissão nova. O site procura a live a cada 3 minutos só com o painel ou o OBS aberto (1 unidade de
+cota por procura). Se você clicar em "Parar", a procura automática desliga até você clicar em "Ligar a leitura automática".
 ## Problemas comuns
 
 | O que aparece | O que fazer |

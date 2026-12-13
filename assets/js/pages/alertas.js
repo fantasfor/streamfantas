@@ -413,7 +413,7 @@ export async function initAlertsPage(root) {
     if (tw.linked && !tw.canAlerts) {
       html = `<span>${LOGO.twitch} ${esc(t('al.tw.needPerm'))}</span>
         <button type="button" class="gb-btn small tw" data-perm>${esc(t('al.tw.authorize'))}</button>`;
-    } else if (tw.linked && !tw.alertsEnabled) {
+    } else if (tw.linked && !tw.alertsEnabled && tw.auto === 'error') { // 0.10.7: liga sozinho; botão só se a Twitch falhou
       html = `<span>${LOGO.twitch} ${esc(t('al.tw.offShort'))}</span>
         <button type="button" class="gb-btn small tw" data-enable>${esc(t('al.tw.enable'))}</button>`;
     } else if (tw.linked && tw.alertsFailed && tw.alertsFailed.length) {

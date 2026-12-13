@@ -39,6 +39,9 @@ const RETRY_MS = 30_000;
 const TICK_MS = 60_000;
 const BACKUP_MS = 10 * 60_000;
 const CHATTERS_MS = 5 * 60_000;
+// 0.10.7: procura sozinha a live do YouTube (1 unidade de cota por procura) só enquanto o painel ou o OBS estão abertos
+export const YT_WATCH_MS = 3 * 60_000;      // sem live: procura de novo a cada 3 min (no máximo 20 unidades por hora)
+const YT_WATCH_SLOW_MS = 30 * 60_000;       // YouTube não vinculado, sem permissão ou sem cota: tenta de novo em 30 min
 const TOP_THROTTLE_MS = 10_000;
 const REPLY_WINDOW_MS = 30_000;
 const REPLY_MAX = 15;
@@ -191,6 +194,7 @@ export class CanalCore {
     for (const k of due) {
       try {
         if (k === 'yt') await this.ytPoll();
+        if (k === 'ytWatch') await this.ytWatch();
         if (k === 'tick') await this.tick();
         if (k === 'gwClose') await this.gw.close();
         if (k === 'gwAnnounce') await this.gw.sendAnnounce();
@@ -300,7 +304,7 @@ export class CanalCore {
     const usage = await this.usage();
     const live = await this.liveState();
     return {
-      youtube: { running: Boolean(yt.running), title: yt.title || '', reason: yt.reason || '', units: usage.units, budget: this.deps.budget },
+      youtube: { running: Boolean(yt.running), title: yt.title || '', reason: yt.reason || '', units: usage.units, budget: this.deps.budget, auto: !((await this.ctx.storage.get('ytAuto')) || {}).off },
       live: { twitch: Boolean(live.twitch), manual: Boolean(live.manual), youtube: Boolean(yt.running) },
       alerts: { paused: Boolean((await this.ctx.storage.get('alertctl') || {}).paused) },
       connected: { dash: this.sockets('dash').length, overlay: this.sockets('overlay').length },
@@ -462,7 +466,8 @@ export class CanalCore {
         if (e.blocked || e.kind === 'deleted') continue;
         if (this.points.onEvent(e, cfg.points) > 0) gave = true;
         if (e.kind === 'chat') {
-          const r = this.points.command(e, cfg.points, cfg.moderation.blockedUsers);
+          // 0.10.7: regra de conflito: o comando da aba TTS (ligada) tem prioridade sobre os comandos da loja
+          const r = this.points.command(e, cfg.points, cfg.moderation.blockedUsers, cfg.tts && cfg.tts.enabled ? [cfg.tts.command] : []);
           if (r) pointsCmd.add(e.id);
           if (r && r.shop) {
             const s = await this.shop.redeem(e, r.shop);
@@ -621,6 +626,8 @@ export class CanalCore {
     if (yt.running) {
       const tasks = (await this.ctx.storage.get('tasks')) || {};
       if (!tasks.yt) await this.schedule('yt', this.now() + 1000);
+    } else {
+      await this.ensureYtWatch(); // 0.10.7
     }
     const make = this.deps.makeResponse || ((ws) => new Response(null, { status: 101, webSocket: ws }));
     return make(client);
@@ -637,14 +644,37 @@ export class CanalCore {
   }
 
   // -------------------------------------------------------------- YouTube
-  async ytStart(uid) {
+  /** 0.10.7: liga a procura automática da live (se não foi desligada à mão e ainda não está marcada). */
+  async ensureYtWatch(delay = 3000) {
+    const auto = (await this.ctx.storage.get('ytAuto')) || {};
+    if (auto.off) return;
+    const tasks = (await this.ctx.storage.get('tasks')) || {};
+    if (!tasks.ytWatch && !tasks.yt) await this.schedule('ytWatch', this.now() + delay);
+  }
+
+  /** 0.10.7: procura a live ativa do canal vinculado; achou = começa a ler o chat. Só com alguém conectado. */
+  async ytWatch() {
+    if (!this.sockets().length) return; // ninguém olhando: para (volta quando o painel ou o OBS abrir)
+    if (((await this.ctx.storage.get('ytAuto')) || {}).off) return;
+    if ((await this.ytState()).running) return;
+    const uid = await this.uid();
+    if (!uid) return;
+    const r = await this.ytStart(uid, { auto: true });
+    if (r.ok) return;
+    const slow = ['not_linked', 'reauth_needed', 'forbidden', 'quota_budget', 'quota', 'no_channel'].includes(r.error);
+    await this.schedule('ytWatch', this.now() + (slow ? YT_WATCH_SLOW_MS : YT_WATCH_MS));
+  }
+
+  async ytStart(uid, opts = {}) {
     await this.rememberUid(uid);
+    if (!opts.auto) await this.ctx.storage.put('ytAuto', { off: false }); // 0.10.7: ligou à mão = automático de volta
     const usage = await this.usage();
     if (usage.units + COST.findLive > this.deps.budget) return { ok: false, error: 'quota_budget' };
     let token;
     try {
       token = await this.deps.youtubeToken(uid);
     } catch (e) {
+      if (opts.auto) await this.ctx.storage.put('yt', { ...(await this.ytState()), running: false, reason: e.code || 'reauth_needed' });
       return { ok: false, error: e.code || 'reauth_needed' };
     }
     let live;
@@ -660,6 +690,7 @@ export class CanalCore {
       return { ok: false, error: 'no_live' };
     }
     await this.ctx.storage.put('yt', { running: true, liveChatId: live.liveChatId, title: live.title, startedAt: live.startedAt || this.now(), videoId: live.videoId || '', pageToken: '', first: true, errors: 0, lastViewerAt: this.now() });
+    await this.unschedule('ytWatch');
     await this.schedule('yt', this.now() + 500);
     await this.ensureTick();
     await this.commands.ensureTimers();
@@ -672,6 +703,13 @@ export class CanalCore {
     const yt = await this.ytState();
     await this.ctx.storage.put('yt', { running: false, reason, title: yt.title || '' });
     await this.unschedule('yt');
+    // 0.10.7: parou à mão = não procura sozinho até ligar de novo; live acabou ou erro = volta a procurar
+    if (reason === 'stopped') {
+      await this.ctx.storage.put('ytAuto', { off: true });
+      await this.unschedule('ytWatch');
+    } else {
+      await this.ensureYtWatch(reason === 'chat_ended' ? YT_WATCH_MS : 5000);
+    }
     await this.pushStatus();
   }
 

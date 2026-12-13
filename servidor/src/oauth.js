@@ -15,7 +15,10 @@ export const PROVIDERS = {
     authorizeUrl: 'https://id.twitch.tv/oauth2/authorize',
     tokenUrl: 'https://id.twitch.tv/oauth2/token',
     revokeUrl: 'https://id.twitch.tv/oauth2/revoke',
-    scopes: [],
+    // 0.10.7: o login já pede ler/enviar no chat e os avisos dos alertas, para tudo ligar sozinho na primeira entrada
+    // (são as mesmas permissões que antes eram pedidas pelos botões "Autorizar")
+    scopes: ['user:read:chat', 'user:bot', 'channel:bot', 'user:write:chat',
+      'moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'moderator:read:chatters'],
     pkce: false, // a Twitch não usa PKCE: a proteção é o state + o client secret
     idKey: 'TWITCH_CLIENT_ID',
     secretKey: 'TWITCH_CLIENT_SECRET',
@@ -46,7 +49,7 @@ export const PROVIDERS = {
 /** Escopos de um pedido: os do login + os da permissão extra (se existir). */
 export function scopesFor(name, perm) {
   const p = PROVIDERS[name];
-  return [...p.scopes, ...((perm && p.perms[perm]) || [])];
+  return [...new Set([...p.scopes, ...((perm && p.perms[perm]) || [])])]; // 0.10.7: sem repetir os do login
 }
 
 export class OAuthError extends Error {

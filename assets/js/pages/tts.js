@@ -4,7 +4,7 @@ import { mountObsBar } from './obs-bar.js';
 import { t, getLang } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
-import { TTS_SPEC } from '../widgets/settings.js';
+import { TTS_SPEC, cleanCmdWord } from '../widgets/settings.js';
 import { TTS_VOICES, voiceLabel, speakText, loadVoiceInfo } from '../tts.js';
 import { onPiper, piperCached, piperState } from '../piper.js';
 import { TTS_EFFECTS, EFFECT_WORDS } from '../voice-fx.js';
@@ -47,6 +47,7 @@ export async function initTtsPage(root) {
           <p class="auth-small">${esc(t('tts.chatHint', { unit }))}</p>
           <div data-form>${formHtml('tts.f', TTS_SPEC, tts, GROUPS.chat)}</div>
           <p class="auth-small" data-points-off hidden>${esc(t('tts.pointsOff'))}</p>
+          <p class="notice error" data-clash hidden></p>
         </div>
         <div class="panel">
           <h2>${esc(t('tts.voice'))}</h2>
@@ -121,11 +122,15 @@ export async function initTtsPage(root) {
   const deps = () => {
     applyDeps(box, DEPS, tts);
     $('[data-points-off]').hidden = !(tts.enabled && tts.cost > 0 && settings.points && !settings.points.enabled);
+    // 0.10.7: item da loja com o mesmo comando do TTS
+    const clash = settings.points && tts.enabled ? (settings.points.store || []).find((i) => i.enabled && i.command === cleanCmdWord(tts.command, '!tts')) : null;
+    $('[data-clash]').hidden = !clash;
+    $('[data-clash]').textContent = clash ? t('tts.clash', { n: clash.name, c: clash.command }) : '';
   };
   deps();
   box.querySelectorAll('[data-form]').forEach((f) => f.addEventListener('input', (ev) => {
     if (readField(ev.target, TTS_SPEC, tts)) {
-      if (ev.target.dataset.k === 'command') return; // o servidor limpa (minúsculas, com !) ao gravar
+      if (ev.target.dataset.k === 'command') { deps(); return; } // o servidor limpa (minúsculas, com !) ao gravar
       deps();
       saver.schedule();
     }

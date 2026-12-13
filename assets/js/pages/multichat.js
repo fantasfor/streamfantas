@@ -227,15 +227,20 @@ export async function initMultichatPage(root, params) {
     let twHtml;
     if (!tw.linked) {
       twHtml = `<p>${esc(t('mc.tw.notLinked'))}</p><a class="gb-btn small tw" href="#painel">${esc(t('dash.link'))}</a>`;
-    } else if (!tw.canRead || tw.revoked) {
-      twHtml = `<p>${esc(tw.revoked ? t('mc.tw.revoked') : t('mc.tw.needPerm'))}</p>
-        <button type="button" class="gb-btn small tw" data-perm="twitch:chat">${esc(t('mc.tw.authorize'))}</button>`;
-    } else if (!tw.enabled) {
-      twHtml = `<button type="button" class="gb-btn small tw" data-tw-enable>${esc(t('mc.tw.enable'))}</button>
-        ${location.protocol !== 'https:' ? `<p class="auth-small">${esc(t('mc.tw.needsHttps'))}</p>` : ''}`;
+    } else if (!tw.canRead || tw.auto === 'need_permission') {
+      // 0.10.7: só aqui aparece botão: falta a permissão da Twitch
+      twHtml = `<div class="notice error"><p>${esc(t('mc.tw.needPerm2'))}</p>
+        <button type="button" class="gb-btn small tw" data-perm="twitch:alerts">${esc(t('mc.tw.authorize'))}</button></div>`;
+    } else if (tw.enabled) {
+      twHtml = `<p><span class="tag ok">OK</span> ${esc(t('mc.tw.onAuto'))}</p>`;
+    } else if (tw.auto === 'needs_https') {
+      twHtml = `<p class="auth-small">${esc(t('mc.tw.needsHttps'))}</p>`;
+    } else if (tw.auto === 'error') {
+      twHtml = `<p>${esc(t('mc.tw.autoError'))}</p><button type="button" class="gb-btn small tw" data-tw-retry>${esc(t('mc.tw.retry'))}</button>`;
     } else {
-      twHtml = `<p><span class="tag ok">OK</span> ${esc(t('mc.tw.on'))}</p>`;
+      twHtml = `<p>${esc(t('mc.tw.connecting'))}</p>`;
     }
+    twHtml += `<p class="auth-small">${esc(t('mc.tw.autoHint'))}</p>`;
 
     let ytHtml;
     if (!yt.linked) {
@@ -247,9 +252,14 @@ export async function initMultichatPage(root, params) {
       ytHtml = yt.running
         ? `<p><span class="tag ok">OK</span> ${esc(t('mc.yt.reading', { title: yt.title || '' }))}</p>
            <button type="button" class="gb-btn small" data-yt="stop">${esc(t('mc.yt.stop'))}</button>`
-        : `<button type="button" class="gb-btn small yt" data-yt="start">${esc(t('mc.yt.start'))}</button>
-           ${reason && !reason.startsWith('mc.') ? `<p class="auth-small">${esc(reason)}</p>` : ''}
-           <p class="auth-small">${esc(t('mc.yt.hint'))}</p>`;
+        : yt.auto !== false
+          // 0.10.7: procura a live sozinho; o botão só adianta a procura
+          ? `<p>${esc(t('mc.yt.searching'))}</p>
+             ${reason && !reason.startsWith('mc.') && yt.reason !== 'no_live' ? `<p class="auth-small">${esc(reason)}</p>` : ''}
+             <button type="button" class="gb-btn small yt" data-yt="start">${esc(t('mc.yt.searchNow'))}</button>`
+          : `<p>${esc(t('mc.yt.autoOff'))}</p>
+             <button type="button" class="gb-btn small yt" data-yt="start">${esc(t('mc.yt.autoOn'))}</button>`;
+      ytHtml += `<p class="auth-small">${esc(t('mc.yt.autoHint'))}</p>`;
       if (yt.budget) ytHtml += `<p class="auth-small">${esc(t('mc.yt.quota', { u: yt.units || 0, b: yt.budget }))}</p>`;
       if (!yt.canSend) {
         ytHtml += `<details class="mc-more"><summary>${esc(t('mc.yt.sendPerm'))}</summary>
@@ -278,8 +288,8 @@ export async function initMultichatPage(root, params) {
     hint.textContent = options.length ? '' : t('mc.sendNoPerm');
   }
 
-  async function loadStatus() {
-    const r = await api('/api/chat/status');
+  async function loadStatus(retry) {
+    const r = await api(retry ? '/api/chat/status?retry=1' : '/api/chat/status');
     if (!r.ok) {
       sources.innerHTML = `<div class="notice error">${esc(errorText(r.data.error || 'offline'))}</div>`;
       return;
@@ -301,17 +311,16 @@ export async function initMultichatPage(root, params) {
       }
       return;
     }
-    if (btn.hasAttribute('data-tw-enable')) {
+    if (btn.hasAttribute('data-tw-retry')) {
       btn.disabled = true;
-      const r = await api('/api/chat/twitch/enable', { method: 'POST', body: {} });
-      if (!r.ok) show(errorText(r.data.error || 'offline', 'twitch'));
-      await loadStatus();
+      await loadStatus(true); // 0.10.7: confere a Twitch agora
       return;
     }
     if (btn.dataset.yt) {
       btn.disabled = true;
       const r = await api(`/api/chat/youtube/${btn.dataset.yt}`, { method: 'POST', body: {} });
-      if (!r.ok) show(errorText(r.data.error || 'offline', 'youtube'));
+      // sem live agora não é erro: continua procurando sozinho
+      if (!r.ok) show(r.data.error === 'no_live' ? t('mc.yt.noLiveYet') : errorText(r.data.error || 'offline', 'youtube'), r.data.error === 'no_live' ? 'ok' : undefined);
       await loadStatus();
     }
   });

@@ -357,7 +357,7 @@ test('rotas: configurações, alertas da Twitch (EventSub), webhook de seguidor,
   // excluir a conta cancela todas as assinaturas do EventSub
   const r = await app.fetch(apiRequest('/api/account/delete', { method: 'POST', token, body: { confirm: 'EXCLUIR' } }));
   assert.equal(r.status, 200);
-  assert.equal(helix.filter((h) => h.method === 'DELETE').length, 8);
+  assert.ok(helix.filter((h) => h.method === 'DELETE').length >= 8); // 0.10.7: a conferência automática também assinou
 });
 
 test('excluir conta apaga configurações e a cópia dos pontos', async () => {

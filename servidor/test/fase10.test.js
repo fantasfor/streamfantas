@@ -413,3 +413,81 @@ test('0.10.6: resub e sub de presente com alertas próprios (Twitch EventSub e s
   const own = sanitizeSettings({ alerts: { types: { sub: { image: 'https://x.test/a.gif' }, resub: { text: 'volta {nome}', ttsEffect: 'robo', ttsRate: 150 } } } });
   assert.deepEqual([own.alerts.types.resub.text, own.alerts.types.resub.image, own.alerts.types.resub.ttsEffect, own.alerts.types.resub.ttsRate], ['volta {nome}', '', 'robo', 150]);
 });
+test('0.10.7: YouTube procura a live sozinho (com alguém conectado), lê e volta a procurar quando acaba', async () => {
+  const { YT_WATCH_MS } = await import('../src/canal.js');
+  const yt = { live: false, ended: false, finds: 0 };
+  const ok = (d) => new Response(JSON.stringify(d), { status: 200 });
+  const fetchFn = async (url) => {
+    const u = String(url);
+    if (u.includes('/liveBroadcasts')) { yt.finds += 1; return ok({ items: yt.live ? [{ id: 'v1', snippet: { liveChatId: 'c1', title: 'Minha live' } }] : [] }); }
+    if (u.includes('/liveChat/messages')) {
+      if (yt.ended) return new Response(JSON.stringify({ error: { errors: [{ reason: 'liveChatEnded' }] } }), { status: 403 });
+      return ok({ items: [], pollingIntervalMillis: 5000, nextPageToken: 'x' });
+    }
+    return ok({ items: [] });
+  };
+  let now = Date.parse('2026-12-12T20:00:00Z');
+  const { core, ctx } = makeCore({ fetchFn, now: () => now });
+  const tasks = () => ctx.data.get('tasks') || {};
+  await core.rememberUid('u1');
+  await core.connect({ role: 'overlay', overlayId: 'o1', keyVersion: 1 });
+  assert.ok(tasks().ytWatch, 'o OBS abriu: marca a procura');
+  // sem live: 1 unidade e procura de novo em 3 min
+  await core.ytWatch();
+  assert.deepEqual([yt.finds, ctx.data.get('usage').units, tasks().ytWatch - now], [1, 1, YT_WATCH_MS]);
+  assert.equal((await core.status()).youtube.auto, true);
+  // abriu a live: começa a ler sozinho
+  yt.live = true;
+  now += YT_WATCH_MS;
+  await core.ytWatch();
+  assert.equal(ctx.data.get('yt').running, true);
+  assert.equal(ctx.data.get('yt').title, 'Minha live');
+  assert.equal(tasks().ytWatch, undefined);
+  // a live acabou: para de ler e volta a procurar
+  yt.ended = true;
+  yt.live = false;
+  await core.ytPoll();
+  assert.deepEqual([ctx.data.get('yt').running, ctx.data.get('yt').reason], [false, 'chat_ended']);
+  assert.ok(tasks().ytWatch);
+  // Parar à mão: desliga a procura até ligar de novo
+  await core.ytStop('stopped');
+  assert.equal(tasks().ytWatch, undefined);
+  await core.connect({ role: 'dash' });
+  assert.equal(tasks().ytWatch, undefined);
+  assert.equal((await core.status()).youtube.auto, false);
+  yt.ended = false;
+  yt.live = true;
+  assert.equal((await core.ytStart('u1')).ok, true);
+  assert.equal((await core.status()).youtube.auto, true);
+  // ninguém conectado: não procura (não gasta cota)
+  const b = makeCore({ fetchFn, now: () => now });
+  await b.core.rememberUid('u2');
+  const before = yt.finds;
+  await b.core.ytWatch();
+  assert.equal(yt.finds, before);
+  assert.equal((b.ctx.data.get('tasks') || {}).ytWatch, undefined);
+});
+
+test('0.10.7: !tts da aba TTS vence item da loja com o mesmo comando; a loja mostra o conflito', async () => {
+  const { storeCommandClash, sanitizePart: sp } = await import('../../assets/js/widgets/settings.js');
+  const { core, box } = setup();
+  await core.rememberUid('u1');
+  const store = [{ id: 'itts1', name: 'TTS', cost: 10, action: 'tts', command: '!tts', enabled: true, cooldown: 0 }];
+  await core.setConfig({ points: { enabled: true, perMessage: 0, store }, tts: { enabled: true, cost: 0, cooldown: 0, userCooldown: 0 } });
+  await withViewers(core, [['1', 'Ana', 100]]);
+  const dash = (await core.connect({ role: 'dash' })).webSocket;
+  const ttsEvents = () => dash.messages('event').map((m) => m.e).filter((e) => e.kind === 'tts');
+  await core.publish([chat('1', 'Ana', '!tts olá chat')]);
+  assert.equal(ttsEvents().length, 1);
+  assert.equal(ttsEvents()[0].text, 'olá chat');
+  assert.equal(core.points.resolve('tw:1').pts, 100, 'não comprou o item da loja');
+  // aba TTS desligada: o item da loja volta a funcionar
+  box.t += 60_000;
+  await core.setConfig({ points: { enabled: true, perMessage: 0, store }, tts: { enabled: false } });
+  await core.publish([chat('1', 'Ana', '!tts oi de novo')]);
+  assert.equal(core.points.resolve('tw:1').pts, 90);
+  // aviso na tela
+  const pts = sp('points', { store: [...store, { id: 'idup1', name: 'Outro', command: '!tts' }, { id: 'ibuilt', name: 'X', command: '!loja' }, { id: 'iok01', name: 'Ok', command: '!falar' }] });
+  assert.deepEqual(storeCommandClash(pts, { enabled: true, command: '!tts' }), { itts1: 'tts', idup1: 'tts', ibuilt: 'builtin' });
+  assert.deepEqual(storeCommandClash(pts, { enabled: false, command: '!tts' }), { idup1: 'dup', ibuilt: 'builtin' });
+});

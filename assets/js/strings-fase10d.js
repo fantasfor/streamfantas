@@ -135,4 +135,45 @@ Object.assign(EN, {
   'tts.ppSaved': 'saved',
   'tts.ppSize': '{m} MB',
   'tts.ppLic': 'License: {l}',
+});// 0.10.7: chat sempre ligado e conflito de comandos
+Object.assign(PT, {
+  'shop.clash.tts': 'O comando {c} é o mesmo da aba TTS. Com o TTS ligado, a aba TTS tem prioridade: quem digitar {c} usa o TTS, não este item. Troque o comando do item (ex.: !falar) ou deixe em branco.',
+  'shop.clash.builtin': 'O comando {c} já é um comando pronto da loja ou dos pontos e tem prioridade. Troque o comando deste item.',
+  'shop.clash.dup': 'Outro item já usa o comando {c}; só o primeiro da lista é comprado. Troque o comando deste item.',
+  'shop.clashTag': 'comando em conflito',
+  'tts.clash': 'Atenção: o item "{n}" da loja usa o mesmo comando ({c}). A aba TTS tem prioridade, então esse item não é comprado por esse comando. Troque o comando dele na Loja.',
+});
+Object.assign(EN, {
+  'shop.clash.tts': 'The command {c} is the same as the TTS tab. With TTS on, the TTS tab wins: typing {c} uses TTS, not this item. Change this item\'s command (e.g. !speak) or leave it empty.',
+  'shop.clash.builtin': 'The command {c} is already a built-in shop or points command and wins. Change this item\'s command.',
+  'shop.clash.dup': 'Another item already uses {c}; only the first one in the list is bought. Change this item\'s command.',
+  'shop.clashTag': 'command conflict',
+  'tts.clash': 'Heads up: the shop item "{n}" uses the same command ({c}). The TTS tab wins, so that item is not bought with this command. Change its command in the Shop.',
+});Object.assign(PT, {
+  'mc.tw.onAuto': 'Chat da Twitch ligado (automático).',
+  'mc.tw.connecting': 'Ligando o chat da Twitch...',
+  'mc.tw.autoError': 'A Twitch não respondeu agora. O site tenta de novo sozinho em 1 minuto.',
+  'mc.tw.retry': 'Tentar agora',
+  'mc.tw.needPerm2': 'Falta a permissão da Twitch para ler o chat e receber os alertas. Clique para autorizar (uma vez só).',
+  'mc.tw.autoHint': 'O chat e os alertas da Twitch ligam sozinhos quando você entra com a Twitch. O site confere a cada 10 minutos (quando o painel ou o OBS está aberto) e liga de novo se a Twitch tiver desligado.',
+  'mc.yt.searching': 'Esperando a live do YouTube: quando você abrir a live, o chat começa a aparecer sozinho.',
+  'mc.yt.searchNow': 'Procurar a live agora',
+  'mc.yt.autoOff': 'A leitura automática do YouTube está desligada (você clicou em Parar).',
+  'mc.yt.autoOn': 'Ligar a leitura automática',
+  'mc.yt.noLiveYet': 'Nenhuma live aberta agora no YouTube. O site continua procurando sozinho.',
+  'mc.yt.autoHint': 'Como funciona: enquanto o painel ou o OBS está aberto, o site procura uma live ativa no seu canal a cada 3 minutos (cada procura gasta 1 unidade da cota diária do YouTube, no máximo 20 por hora). Achou: lê o chat (5 unidades por leitura, no ritmo que o YouTube pede). A live acabou: para de ler e volta a procurar. Com tudo fechado, não gasta nada. Clicar em Parar desliga a procura até você ligar de novo.',
+});
+Object.assign(EN, {
+  'mc.tw.onAuto': 'Twitch chat is on (automatic).',
+  'mc.tw.connecting': 'Turning on Twitch chat...',
+  'mc.tw.autoError': 'Twitch did not answer right now. The site tries again by itself in 1 minute.',
+  'mc.tw.retry': 'Try now',
+  'mc.tw.needPerm2': 'Twitch permission to read the chat and receive alerts is missing. Click to authorize (only once).',
+  'mc.tw.autoHint': 'Twitch chat and alerts turn on by themselves when you sign in with Twitch. The site checks every 10 minutes (while the dashboard or OBS is open) and turns them back on if Twitch switched them off.',
+  'mc.yt.searching': 'Waiting for your YouTube live: when you start it, the chat shows up by itself.',
+  'mc.yt.searchNow': 'Look for the live now',
+  'mc.yt.autoOff': 'Automatic YouTube reading is off (you clicked Stop).',
+  'mc.yt.autoOn': 'Turn automatic reading on',
+  'mc.yt.noLiveYet': 'No YouTube live right now. The site keeps looking by itself.',
+  'mc.yt.autoHint': 'How it works: while the dashboard or OBS is open, the site looks for an active live on your channel every 3 minutes (each look costs 1 unit of the daily YouTube quota, at most 20 per hour). Found it: reads the chat (5 units per read, at the pace YouTube asks). Live ended: stops reading and goes back to looking. With everything closed, it spends nothing. Clicking Stop turns the search off until you turn it back on.',
 });

@@ -214,13 +214,14 @@ export class Points {
   }
 
   /** Comandos do chat. Devolve { reply?, redeem? } ou null quando não é comando. */
-  command(e, cfg, blocked = []) {
+  command(e, cfg, blocked = [], reserved = []) {
     const text = messageText(e);
     if (!cfg.enabled || !text.startsWith('!')) return null;
     const k = viewerKey(e);
     if (!k) return null;
     const [cmd, ...args] = text.split(/\s+/);
     const c = lower(cmd);
+    if (reserved.includes(c)) return null; // 0.10.7: ex.: o !tts da aba TTS (ligada) vence um item da loja com o mesmo comando
     const me = this.resolve(k) || this.touchEvent(e);
     const name = e.user.name;
     const unit = cfg.name;

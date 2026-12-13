@@ -1,6 +1,31 @@
 [
   {
-    "version": "0.10.6",
+    "version": "0.10.7",
+    "date": "2026-12-12",
+    "pt": {
+      "added": [
+        "Chat e alertas da Twitch sempre ligados: ligam sozinhos quando você entra com a Twitch (e para quem já estava logado), sem precisar do botão \"Ativar chat da Twitch\". O site confere a cada 10 minutos, enquanto o painel ou o OBS está aberto, e liga de novo se a Twitch tiver desligado",
+        "Chat do YouTube automático: quando você abre uma live no YouTube, o chat começa a aparecer sozinho, e para quando a live acaba. O site procura a live a cada 3 minutos só enquanto o painel ou o OBS está aberto (gasta pouca cota; o \"?\" do Multichat explica)",
+        "Aviso de conflito de comando: na Loja (no cartão e no item) e na aba TTS, quando um item da loja usa o mesmo comando do TTS, um comando pronto (!loja, !pontos...) ou o comando de outro item"
+      ],
+      "changed": [
+        "Entrar com a Twitch já pede as permissões de chat e de alertas, então tudo liga de primeira. Se faltar alguma, aparece um aviso com o botão para autorizar (só nesse caso)",
+        "Regra do !tts: com a aba TTS ligada, o comando dela tem prioridade sobre um item da loja com o mesmo comando"
+      ]
+    },
+    "en": {
+      "added": [
+        "Twitch chat and alerts always on: they turn on by themselves when you sign in with Twitch (and for those already signed in), without the \"Turn on Twitch chat\" button. The site checks every 10 minutes while the dashboard or OBS is open and turns them back on if Twitch switched them off",
+        "Automatic YouTube chat: when you start a live on YouTube, the chat shows up by itself and stops when the live ends. The site looks for the live every 3 minutes only while the dashboard or OBS is open (low quota use; the Multichat \"?\" explains)",
+        "Command conflict warning: in the Shop (on the card and the item) and on the TTS tab, when a shop item uses the TTS command, a built-in command (!loja, !pontos...) or another item's command"
+      ],
+      "changed": [
+        "Signing in with Twitch already asks for the chat and alert permissions, so everything turns on the first time. If one is missing, a notice with the button to authorize shows up (only then)",
+        "!tts rule: with the TTS tab on, its command wins over a shop item with the same command"
+      ]
+    }
+  },
+  {    "version": "0.10.6",
     "date": "2026-12-12",
     "pt": {
       "added": [

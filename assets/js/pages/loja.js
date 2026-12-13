@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { LOGO } from '../icons.js';
-import { STORE_ITEM_SPEC, MAX_STORE, cleanBySpec, cleanCmdWord, POINTS_SPEC, VIT_LOOK_KEYS } from '../widgets/settings.js';
+import { STORE_ITEM_SPEC, MAX_STORE, cleanBySpec, cleanCmdWord, POINTS_SPEC, VIT_LOOK_KEYS, storeCommandClash } from '../widgets/settings.js';
 import { applyStoreLook } from './vitrine.js';
 import { safeImageUrl } from '../widgets/schema.js';
 import { wireMediaButtons } from './media-picker.js';
@@ -145,8 +145,11 @@ export async function initStorePage(root) {
   const fmt = (n) => Number(n).toLocaleString('pt-BR');
   const stockOf = (id) => shop.items.find((x) => x.id === id) || { sold: 0, left: null };
 
+  // 0.10.7: comando que não vai funcionar (aba TTS, comando pronto ou repetido)
+  const clashOf = (it) => storeCommandClash(points, settings.tts)[it.id] || '';
   function badges(it) {
     const out = [];
+    if (clashOf(it)) out.push(`<span class="tag gw-bad">${esc(t('shop.clashTag'))}</span>`);
     const st = stockOf(it.id);
     if (!it.enabled) out.push(`<span class="tag">${esc(t('pt.off'))}</span>`);
     if (it.stock > 0 && it.action !== 'tts') out.push(`<span class="tag ${st.left === 0 ? 'gw-bad' : ''}">${esc(st.left === 0 ? t('shop.soldOut') : t('shop.left', { n: st.left ?? it.stock }))}</span>`);
@@ -196,6 +199,7 @@ export async function initStorePage(root) {
         ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.main)}
         <h3 class="shop-sub">${esc(t('shop.sec.what'))}</h3>
         ${formHtml('pt.i', STORE_ITEM_SPEC, it, ITEM_KEYS.what)}
+        <p class="notice error" data-clash hidden></p>
         <p class="auth-small">${esc(t('shop.cmdHint'))}</p>
         <p class="auth-small" data-hint-text>${esc(t('shop.textHint'))}</p>
         <p class="auth-small" data-hint-game>${esc(t('shop.gameHint'))}</p>
@@ -219,6 +223,10 @@ export async function initStorePage(root) {
     ed.querySelector('[data-sold-row]').hidden = it.action === 'tts'; // 0.10.1: sem "quantidade resgatada"
     ed.querySelector('[data-hint-text]').hidden = !ITEM_DEPS.text(it);
     ed.querySelector('[data-hint-game]').hidden = it.action !== 'game';
+    const clash = clashOf(it);
+    const warn = ed.querySelector('[data-clash]');
+    warn.hidden = !clash;
+    warn.textContent = clash ? t(`shop.clash.${clash}`, { c: it.command }) : '';
   }
 
   function renderItems() {
@@ -266,6 +274,8 @@ export async function initStorePage(root) {
     if (!it) return;
     it[k] = cleanCmdWord(ev.target.value, k === 'command' ? '' : '!entrar');
     ev.target.value = it[k];
+    editorDeps();
+    if (k === 'command' && clashOf(it)) show(t(`shop.clash.${clashOf(it)}`, { c: it.command })); // 0.10.7
     refreshSummaries();
     saver.schedule();
   });

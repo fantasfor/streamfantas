@@ -60,9 +60,12 @@ export const TWITCH_ALERT_SCOPES = ['moderator:read:followers', 'channel:read:su
 export const TWITCH_CHATTERS_SCOPES = ['moderator:read:chatters'];
 export const YOUTUBE_SEND_SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl'];
 
+// 0.10.7: o chat e os alertas da Twitch ligam sozinhos; o servidor confere de novo a cada 10 min (quando o painel ou o OBS abre)
+export const TWITCH_ENSURE_MS = 10 * 60_000;
+
 const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/;
 
-export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, now, sessionUid, readBody, json, allowedOrigins }) {
+export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, now, sessionUid, readBody, json, allowedOrigins, waitUntil }) {
   /** Mapa { 'set/versão': url } das insígnias do canal (null se a Twitch não respondeu; tenta de novo em 10 min). */
   async function badgesOf(broadcasterId) {
     const hit = badgeCache.get(broadcasterId);
@@ -178,6 +181,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
         canRead: Boolean(tw) && await tokens.hasScopes(uid, 'twitch', TWITCH_READ_SCOPES),
         canSend: Boolean(tw) && await tokens.hasScopes(uid, 'twitch', TWITCH_SEND_SCOPES),
         enabled: Boolean(settings.twitchChat && settings.twitchChat.enabled),
+        auto: (settings.twitchAuto && settings.twitchAuto.state) || '', // 0.10.7: on | need_permission | needs_https | error
         revoked: (settings.twitchChat && settings.twitchChat.revoked) || '',
         canAlerts: Boolean(tw) && await tokens.hasScopes(uid, 'twitch', [...TWITCH_READ_SCOPES, ...TWITCH_ALERT_SCOPES]),
         alertsEnabled: Boolean(settings.twitchAlerts && settings.twitchAlerts.enabled),
@@ -221,6 +225,57 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     const ids = [...new Set([...(prev.subIds || []), ...r.ids])].slice(0, 20);
     await store.commit([{ op: 'merge', path: settingsPath(uid), data: { twitchAlerts: { enabled: true, subIds: ids, failed: r.failed, enabledAt: new Date(now()) } } }]);
     return { ok: true, failed: r.failed };
+  }
+
+  /**
+   * 0.10.7: deixa o chat (e os alertas, se tiver a permissão) da Twitch sempre assinados no EventSub, sem botão.
+   * Roda quando o painel, a página do multichat ou o OBS abre, no máximo a cada 10 min (force = agora).
+   * Assinar de novo o que já existe não duplica (a Twitch responde 409 = já está). Caiu (ex.: o servidor ficou
+   * fora do ar e a Twitch desligou) = assina de novo. Sem permissão: não tenta; a página mostra o botão de autorizar.
+   * Devolve { state: 'on' | 'need_permission' | 'not_linked' | 'needs_https' | 'error' | 'skipped' }.
+   */
+  async function ensureTwitch(uid, origin, force = false) {
+    if (!providerConfigured(env, 'twitch')) return { state: 'skipped' };
+    const s = (await store.get(settingsPath(uid))) || {};
+    const auto = s.twitchAuto || {};
+    // sem permissão / sem vínculo: confere de novo a cada vez (não chama a Twitch); ligado ou erro: espera o intervalo
+    const waits = auto.state === 'on' || auto.state === 'error';
+    if (!force && waits && now() - (Number(auto.checkedAt) || 0) < TWITCH_ENSURE_MS) return { state: auto.state };
+    const me = await accounts.me(uid);
+    let state = 'on';
+    let failed = [];
+    if (!me || !me.accounts.twitch) state = 'not_linked';
+    else if (!await tokens.hasScopes(uid, 'twitch', TWITCH_READ_SCOPES)) state = 'need_permission';
+    else if (!String(origin || '').startsWith('https://')) state = 'needs_https';
+    else {
+      const id = me.accounts.twitch.id;
+      const callback = `${origin}/eventsub`;
+      const chat = await subscribeChat({ env, fetchFn, broadcasterId: id, callback }).catch((e) => ({ ok: false, message: e && e.message }));
+      const writes = {};
+      if (chat.ok) writes.twitchChat = { enabled: true, subId: chat.id || (s.twitchChat || {}).subId || '', enabledAt: new Date(now()), revoked: '' };
+      else {
+        state = chat.status === 403 || chat.status === 401 ? 'need_permission' : 'error'; // a Twitch não aceitou a autorização
+        console.error('OVL_EVENTSUB_AUTO', chat.status, chat.message);
+      }
+      if (await tokens.hasScopes(uid, 'twitch', TWITCH_ALERT_SCOPES)) {
+        const r = await subscribeAlerts({ env, fetchFn, broadcasterId: id, callback }).catch(() => ({ ids: [], failed: ['all'] }));
+        failed = r.failed;
+        const prev = s.twitchAlerts || {};
+        if (r.ids.length || !r.failed.length) writes.twitchAlerts = { enabled: true, subIds: [...new Set([...(prev.subIds || []), ...r.ids])].slice(0, 20), failed: r.failed, enabledAt: new Date(now()) };
+      }
+      if (Object.keys(writes).length) await store.commit([{ op: 'merge', path: settingsPath(uid), data: writes }]);
+    }
+    // 'error' tenta de novo em 1 min (e não a cada página aberta); o resto espera os 10 min
+    const checkedAt = state === 'error' ? now() - TWITCH_ENSURE_MS + 60_000 : now();
+    await store.commit([{ op: 'merge', path: settingsPath(uid), data: { twitchAuto: { checkedAt, state, failed } } }]);
+    return { state, failed };
+  }
+
+  /** Roda ensureTwitch sem atrasar a resposta (em produção) e sem deixar um erro derrubar a rota. */
+  function ensureTwitchSoon(uid, origin) {
+    const p = ensureTwitch(uid, origin).catch((e) => console.error('OVL_TW_AUTO', e && e.message));
+    if (waitUntil) { waitUntil(p); return Promise.resolve(); }
+    return p;
   }
 
   async function unsubscribeAll(uid) {
@@ -283,7 +338,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     if (!mapping) return new Response(null, { status: 204 });
     if (type === 'revocation') {
       if (sub.type === 'channel.chat.message') {
-        await store.commit([{ op: 'merge', path: settingsPath(mapping.uid), data: { twitchChat: { enabled: false, subId: '', revoked: String(sub.status || 'revoked') } } }]);
+        await store.commit([{ op: 'merge', path: settingsPath(mapping.uid), data: { twitchChat: { enabled: false, subId: '', revoked: String(sub.status || 'revoked') }, twitchAuto: { checkedAt: 0 } } }]); // 0.10.7: assina de novo na próxima página/OBS aberto
       } else {
         const prev = ((await store.get(settingsPath(mapping.uid))) || {}).twitchAlerts || {};
         await store.commit([{ op: 'merge', path: settingsPath(mapping.uid), data: { twitchAlerts: { ...prev, enabled: false, subIds: (prev.subIds || []).filter((x) => x !== sub.id), revoked: String(sub.status || 'revoked') } } }]);
@@ -346,6 +401,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       const body = await readBody(request);
       const r = await overlays.connect(String(body.id || ''), String(body.key || ''));
       const ticket = await wsTicket({ uid: r.uid, role: 'overlay', overlayId: r.overlay.id, keyVersion: r.keyVersion });
+      await ensureTwitchSoon(r.uid, url.origin); // 0.10.7: o OBS abriu: confere o chat e os alertas da Twitch
       return json({ ok: true, overlay: r.overlay, ticket, realtime: Boolean(env.CANAL) });
     }
 
@@ -412,7 +468,10 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     }
 
     const routes = {
-      'POST /api/realtime/ticket': async (uid) => json({ ok: true, ticket: await wsTicket({ uid, role: 'dash' }), realtime: Boolean(env.CANAL) }),
+      'POST /api/realtime/ticket': async (uid) => {
+        await ensureTwitchSoon(uid, url.origin); // 0.10.7: abriu uma página do painel: confere o chat e os alertas da Twitch
+        return json({ ok: true, ticket: await wsTicket({ uid, role: 'dash' }), realtime: Boolean(env.CANAL) });
+      },
       'POST /api/test-event': async (uid) => {
         const body = await readBody(request);
         const value = Number(body.value);
@@ -432,7 +491,10 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
         const r = await callCanal(uid, '/event', { events: [e] });
         return json({ ok: true, event: e, sent: r.sent || 0 });
       },
-      'GET /api/chat/status': async (uid) => json({ ok: true, chat: await chatStatus(uid) }),
+      'GET /api/chat/status': async (uid) => {
+        await ensureTwitch(uid, url.origin, url.searchParams.get('retry') === '1').catch((e) => console.error('OVL_TW_AUTO', e && e.message)); // 0.10.7
+        return json({ ok: true, chat: await chatStatus(uid) });
+      },
       'POST /api/chat/twitch/enable': async (uid) => {
         if (!providerConfigured(env, 'twitch')) throw new AppError('provider_not_configured', 503);
         return json(await enableTwitch(uid, url.origin));

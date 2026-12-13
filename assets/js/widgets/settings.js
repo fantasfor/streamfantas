@@ -314,8 +314,27 @@ function cleanPoints(raw) {
   return { ...out, store };
 }
 
-/** Comando de uma palavra, minúsculo, começando com ! (vazio = sem comando). */
-export function cleanCmdWord(v, fallback) {
+/**
+ * 0.10.7: conflitos de comando dos itens da loja. Regra (a mesma do servidor): primeiro os comandos prontos da loja e
+ * dos pontos, depois o comando da aba TTS (se ligada), depois o comando de cada item (o primeiro da lista vence).
+ * Devolve { [id do item]: 'builtin' | 'tts' | 'dup' } só para os itens que perdem o comando.
+ */
+export function storeCommandClash(points, tts) {
+  const out = {};
+  if (!points || !Array.isArray(points.store)) return out;
+  const builtin = new Set(['!pontos', '!points', '!top', '!loja', '!resgatar', '!comprar', '!redeem', '!unir', '!link', `!${String(points.name || '').toLowerCase()}`]);
+  const seen = new Set();
+  for (const it of points.store) {
+    if (!it.enabled || !it.command) continue;
+    if (builtin.has(it.command)) out[it.id] = 'builtin';
+    else if (tts && tts.enabled && it.command === tts.command) out[it.id] = 'tts';
+    else if (seen.has(it.command)) out[it.id] = 'dup';
+    seen.add(it.command);
+  }
+  return out;
+}
+
+/** Comando de uma palavra, minúsculo, começando com ! (vazio = sem comando). */export function cleanCmdWord(v, fallback) {
   const w = String(v || '').trim().toLowerCase().split(/\s+/)[0].replace(/[^\p{L}\p{N}!_-]/gu, '').slice(0, 24);
   if (!w || w === '!') return fallback;
   return w.startsWith('!') ? w : `!${w}`;

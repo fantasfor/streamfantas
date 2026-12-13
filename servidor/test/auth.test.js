@@ -9,14 +9,14 @@ const me = async (app, token) => {
   return { status: r.status, body: await r.json() };
 };
 
-test('start manda para a Twitch com state, sem escopos e com cookie protegido', async () => {
+test('start manda para a Twitch com state, escopos do chat e dos alertas (0.10.7) e cookie protegido', async () => {
   const { app } = makeTestApp();
   const r = await app.fetch(new Request(`${API}/auth/twitch/start?mode=login&challenge=${await pkceChallenge(randomToken(48))}&return=${encodeURIComponent(`${SITE}/`)}`));
   const loc = new URL(r.headers.get('Location'));
   assert.equal(loc.origin + loc.pathname, 'https://id.twitch.tv/oauth2/authorize');
   assert.equal(loc.searchParams.get('client_id'), 'tw-id');
   assert.equal(loc.searchParams.get('redirect_uri'), `${API}/auth/twitch/callback`);
-  assert.equal(loc.searchParams.get('scope'), '');
+  assert.equal(loc.searchParams.get('scope'), 'user:read:chat user:bot channel:bot user:write:chat moderator:read:followers channel:read:subscriptions bits:read moderator:read:chatters'); // 0.10.7: tudo ligado já no login
   assert.ok(loc.searchParams.get('state').length >= 32);
   assert.equal(loc.searchParams.get('code_challenge'), null, 'Twitch sem PKCE');
   const cookie = r.headers.get('Set-Cookie');

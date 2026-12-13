@@ -314,11 +314,11 @@ test('chat da Twitch: permissão extra no vínculo, ativar (EventSub), webhook c
   const q = new URLSearchParams({ mode: 'link', challenge, return: `${SITE}/`, ticket: tk.ticket, perm: 'chat' });
   const start = await app.fetch(new Request(`${API}/auth/twitch/start?${q}`));
   const scope = new URL(start.headers.get('Location')).searchParams.get('scope');
-  assert.equal(scope, 'user:read:chat user:bot channel:bot user:write:chat');
+  assert.equal(scope, 'user:read:chat user:bot channel:bot user:write:chat moderator:read:followers channel:read:subscriptions bits:read moderator:read:chatters'); // 0.10.7: o login já pede tudo; o vínculo repete sem duplicar
   // permissão inventada é ignorada
   const q2 = new URLSearchParams({ mode: 'link', challenge, return: `${SITE}/`, ticket: tk.ticket, perm: 'admin' });
   const s2 = await app.fetch(new Request(`${API}/auth/twitch/start?${q2}`));
-  assert.equal(new URL(s2.headers.get('Location')).searchParams.get('scope'), '');
+  assert.equal(new URL(s2.headers.get('Location')).searchParams.get('scope'), 'user:read:chat user:bot channel:bot user:write:chat moderator:read:followers channel:read:subscriptions bits:read moderator:read:chatters');
 
   // simula a Twitch tendo devolvido os escopos de chat no vínculo
   const scopes = ['user:read:chat', 'user:bot', 'channel:bot', 'user:write:chat'];
@@ -381,11 +381,17 @@ test('chat da Twitch: permissão extra no vínculo, ativar (EventSub), webhook c
   const yt = await (await app.fetch(apiRequest('/api/chat/send', { method: 'POST', token, body: { platform: 'youtube', text: 'oi' } }))).json();
   assert.equal(yt.error, 'need_permission');
 
-  // revogação pela Twitch desliga o chat
-  await app.fetch(hook('revocation', { subscription: { type: 'channel.chat.message', status: 'authorization_revoked', condition: { broadcaster_user_id: '1001' } } }, 'r1'));
+  // revogação pela Twitch desliga o chat...
+  await app.fetch(hook('revocation', { subscription: { type: 'channel.chat.message', status: 'notification_failures_exceeded', condition: { broadcaster_user_id: '1001' } } }, 'r1'));
+  const off = await ctx.store.get(`ovl_settings/${login.data.me.uid || (await ctx.store.queryEq('ovl_tokens', 'provider', 'twitch', 5))[0].uid}`);
+  assert.equal(off.twitchChat.enabled, false);
+  assert.equal(off.twitchChat.revoked, 'notification_failures_exceeded');
+  // ...e 0.10.7: na próxima página aberta o servidor assina de novo sozinho
+  const subsBefore = helix.filter((h) => h.url.endsWith('/eventsub/subscriptions') && h.body && h.body.type === 'channel.chat.message').length;
   const st = await (await app.fetch(apiRequest('/api/chat/status', { token }))).json();
-  assert.equal(st.chat.twitch.enabled, false);
-  assert.equal(st.chat.twitch.revoked, 'authorization_revoked');
+  assert.equal(st.chat.twitch.enabled, true);
+  assert.equal(st.chat.twitch.revoked, '');
+  assert.equal(helix.filter((h) => h.url.endsWith('/eventsub/subscriptions') && h.body && h.body.type === 'channel.chat.message').length, subsBefore + 1);
   assert.ok(CANAL.cores.size >= 1);
 });
 
@@ -398,4 +404,37 @@ test('sem Durable Object configurado: rotas de tempo real respondem 503, overlay
   const o = await app.fetch(apiRequest('/api/overlays', { method: 'POST', token: data.token, body: {} }));
   assert.equal(o.status, 200);
   void FakePair;
+});
+
+test('0.10.7: chat e alertas da Twitch ligam sozinhos (sem botão), conferem a cada 10 min e pedem permissão só quando falta', async () => {
+  resetAppTokenCache();
+  let refuse = false;
+  const ctx = makeApp({ extraFetch: (u, init) => (refuse && u.endsWith('/eventsub/subscriptions') && init.method === 'POST' ? new Response(JSON.stringify({ message: 'no auth' }), { status: 403 }) : null) });
+  const { app, helix, store } = ctx;
+  const login = await runOAuth(app, 'twitch');
+  const token = login.data.token;
+  const subs = () => helix.filter((h) => h.url.endsWith('/eventsub/subscriptions') && h.method === 'POST');
+  // sem as permissões no token: não chama a Twitch e pede autorização
+  let st = (await (await app.fetch(apiRequest('/api/chat/status', { token }))).json()).chat.twitch;
+  assert.deepEqual([st.enabled, st.auto, subs().length], [false, 'need_permission', 0]);
+  // com as permissões (o login novo já pede): a próxima página aberta liga o chat e os 8 avisos dos alertas
+  const tokenDoc = (await store.queryEq('ovl_tokens', 'provider', 'twitch', 5))[0];
+  await store.commit([{ op: 'merge', path: `ovl_tokens/${tokenDoc.id}`, data: { scopes: ['user:read:chat', 'user:bot', 'channel:bot', 'user:write:chat', 'moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'moderator:read:chatters'] } }]);
+  st = (await (await app.fetch(apiRequest('/api/chat/status', { token }))).json()).chat.twitch;
+  assert.deepEqual([st.enabled, st.alertsEnabled, st.auto], [true, true, 'on']);
+  assert.equal(subs().length, 9);
+  assert.ok(subs().some((h) => h.body.type === 'channel.chat.message'));
+  // abrir outra página ou o OBS logo depois: não chama a Twitch de novo (intervalo de 10 min)
+  await app.fetch(apiRequest('/api/realtime/ticket', { method: 'POST', token, body: {} }));
+  assert.equal(subs().length, 9);
+  // passaram 10 min: confere de novo (assinar o que já existe não duplica na Twitch)
+  const uid = (await store.get('ovl_accounts/twitch_1001')).uid;
+  await store.commit([{ op: 'merge', path: `ovl_settings/${uid}`, data: { twitchAuto: { checkedAt: Date.now() - 11 * 60_000, state: 'on' } } }]);
+  const ov = await (await app.fetch(apiRequest('/api/overlays', { method: 'POST', token, body: { name: 'OBS', template: 'chat' } }))).json();
+  await app.fetch(apiRequest('/api/overlay/connect', { method: 'POST', body: { id: ov.overlay.id, key: ov.overlay.key } }));
+  assert.equal(subs().length, 18, 'o OBS abrindo também confere');
+  // a Twitch recusou (autorização retirada): aviso com botão para autorizar
+  refuse = true;
+  st = (await (await app.fetch(apiRequest('/api/chat/status?retry=1', { token }))).json()).chat.twitch;
+  assert.equal(st.auto, 'need_permission');
 });
