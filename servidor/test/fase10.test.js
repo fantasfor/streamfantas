@@ -78,7 +78,7 @@ test('configurações: aba TTS, voz nos alertas e campos novos dos itens da loja
   assert.equal(voiceFromWord('US'), 'g:en-US');
   assert.equal(voiceFromWord('de'), '', 'palavras comuns não trocam a voz');
   assert.equal(voiceFromWord('pt-BR'), '');
-  assert.ok(TTS_VOICE_IDS.every((v) => /^(g|sys|az):/.test(v))) // 0.10.5: az = voz com nome (Azure);
+  assert.ok(TTS_VOICE_IDS.every((v) => /^(g|sys|az|pp):[\x20-\x7e]+$/.test(v))) // 0.10.5: az (Azure); 0.10.6: pp (Piper), só ASCII;
 });
 
 test('TTS pelo chat: cobra pontos, escolhe a voz, tira links, respeita as esperas e o saldo', async () => {
@@ -333,4 +333,83 @@ test('0.10.5: mais idiomas sem chave e vozes com nome da Azure (desligadas sem o
   const words = TTS_VOICES.filter((v) => v.word).map((v) => v.word);
   assert.equal(new Set(words).size, words.length);
   assert.ok(words.every((w) => !EFFECT_WORDS[w]));
+});
+test('0.10.6: vozes locais (Piper): códigos no chat, configurações aceitas, OBS recebe a lista para baixar', async () => {
+  const { TTS_VOICES, voiceFromWord, piperVoicesIn, resolveVoice } = await import('../../assets/js/tts.js');
+  const { EFFECT_WORDS } = await import('../../assets/js/voice-fx.js');
+  const { sanitizeSettings } = await import('../../assets/js/widgets/settings.js');
+  const pp = TTS_VOICES.filter((v) => v.pp);
+  assert.ok(pp.length >= 13);
+  for (const w of ['faber', 'cadu', 'jeff', 'edresson']) assert.equal(voiceFromWord(w), `pp:pt_BR-${w}-${w === 'edresson' ? 'low' : 'medium'}`);
+  assert.equal(voiceFromWord('Tugão'), 'pp:pt_PT-tugao-medium');
+  assert.equal(resolveVoice('pp:pt_PT-tugao-medium').path, 'pt/pt_PT/tugão/medium/pt_PT-tugão-medium.onnx');
+  // cada voz local tem voz do Google de reserva, licença e tamanho
+  for (const v of pp) {
+    assert.ok(TTS_VOICES.some((g) => g.id === v.fallback), v.id);
+    assert.ok(v.lic && v.mb > 0 && v.path.endsWith('.onnx'), v.id);
+  }
+  // códigos únicos, sem conflito com efeitos
+  const words = TTS_VOICES.filter((v) => v.word).map((v) => v.word);
+  assert.equal(new Set(words).size, words.length);
+  assert.ok(words.every((w) => !EFFECT_WORDS[w]));
+  // configuração salva aceita a voz local (alerta, aba TTS)
+  const s = sanitizeSettings({ tts: { voice: 'pp:pt_BR-faber-medium' }, alerts: { types: { follow: { ttsVoice: 'pp:pt_BR-cadu-medium' } } } });
+  assert.equal(s.tts.voice, 'pp:pt_BR-faber-medium');
+  assert.equal(s.alerts.types.follow.ttsVoice, 'pp:pt_BR-cadu-medium');
+  assert.deepEqual([...piperVoicesIn(s)].sort(), ['pp:pt_BR-cadu-medium', 'pp:pt_BR-faber-medium']);
+});
+test('0.10.6: !tts com voz local pelo nome (!tts faber olá), junto com efeito, sem confundir com idioma', async () => {
+  const { core, box } = setup();
+  await core.rememberUid('u1');
+  await core.setConfig({ points: { perMessage: 0 }, tts: { enabled: true, cost: 0, cooldown: 0, userCooldown: 0, voice: 'g:pt-BR', viewerVoice: true, viewerEffect: true } });
+  await withViewers(core, [['1', 'Ana', 0]]);
+  const dash = (await core.connect({ role: 'dash' })).webSocket;
+  const said = () => dash.messages('event').map((m) => m.e).filter((e) => e.kind === 'tts').at(-1);
+  await core.publish([chat('1', 'Ana', '!tts faber olá chat')]);
+  assert.deepEqual([said().text, said().voice], ['olá chat', 'pp:pt_BR-faber-medium']);
+  box.t += 1000;
+  await core.publish([chat('1', 'Ana', '!tts robô Cadu bom dia')]);
+  assert.deepEqual([said().text, said().voice, said().effect], ['bom dia', 'pp:pt_BR-cadu-medium', 'robo']);
+  box.t += 1000;
+  await core.publish([chat('1', 'Ana', '!tts tugão olá')]);
+  assert.equal(said().voice, 'pp:pt_PT-tugao-medium');
+  box.t += 1000;
+  await core.publish([chat('1', 'Ana', '!tts br faber é legal')]);
+  assert.deepEqual([said().text, said().voice], ['faber é legal', 'g:pt-BR'], 'uma voz só: a segunda palavra fica no texto');
+});
+test('0.10.6: resub e sub de presente com alertas próprios (Twitch EventSub e simulador)', async () => {
+  const { fromTwitchNotification, simEvent, testEvent } = await import('../src/events.js');
+  const { alertTypeOf, alertVars, fillTemplate, sanitizeSettings, ALERT_TYPES } = await import('../../assets/js/widgets/settings.js');
+  const fill = (tpl, e) => fillTemplate(tpl, alertVars(e)).map((x) => x.v).join('');
+  // resub de verdade: meses, sequência e mensagem
+  const r = fromTwitchNotification('channel.subscription.message', { user_id: '9', user_login: 'ana', user_name: 'Ana', tier: '1000', cumulative_months: 14, streak_months: 5, message: { text: 'bora!' } }, 'm1');
+  assert.deepEqual([r.kind, r.resub, r.months, r.streak, r.text], ['sub', true, 14, 5, 'bora!']);
+  assert.equal(alertTypeOf(r), 'resub');
+  assert.equal(fill('{nome} {meses} meses, {sequencia} seguidos: {mensagem}', r), 'Ana 14 meses, 5 seguidos: bora!');
+  // sem sequência compartilhada: {sequencia} cai nos meses
+  const r2 = fromTwitchNotification('channel.subscription.message', { user_id: '9', user_name: 'Ana', tier: '1000', cumulative_months: 3, streak_months: null, message: { text: '' } }, 'm2');
+  assert.equal(fill('{sequencia}', r2), '3');
+  // sub novo continua no alerta de sub
+  const s = fromTwitchNotification('channel.subscribe', { user_id: '8', user_name: 'Beto', tier: '1000', is_gift: false }, 'm3');
+  assert.equal(alertTypeOf(s), 'sub');
+  // presente em massa: um evento só com a quantidade; os subs ganhos de presente não viram alertas
+  const g = fromTwitchNotification('channel.subscription.gift', { user_id: '7', user_name: 'Caio', tier: '1000', total: 10, is_anonymous: false }, 'm4');
+  assert.deepEqual([g.kind, g.count, alertTypeOf(g)], ['gift', 10, 'gift']);
+  assert.equal(fill('{nome} deu {quantidade} subs', g), 'Caio deu 10 subs');
+  assert.equal(fromTwitchNotification('channel.subscribe', { user_id: '1', user_name: 'X', tier: '1000', is_gift: true }, 'm5'), null);
+  // simulador e botão Testar
+  const sim = simEvent({ type: 'resub', platform: 'twitch', name: 'Duda', value: 8, text: 'oi chat' });
+  assert.deepEqual([sim.kind, sim.resub, sim.months, sim.text, sim.user.name], ['sub', true, 8, 'oi chat', 'Duda']);
+  assert.ok(sim.streak >= 1 && sim.streak <= 8);
+  assert.equal(simEvent({ type: 'resub', platform: 'twitch' }).months, 6);
+  assert.equal(alertTypeOf(testEvent('resub', 'twitch')), 'resub');
+  assert.equal(alertTypeOf(simEvent({ type: 'gift', platform: 'twitch', value: 10 })), 'gift');
+  // tipo novo nas configurações; quem já tinha o sub configurado ganha o resub com o mesmo visual e som
+  assert.ok(ALERT_TYPES.includes('resub'));
+  const cfg = sanitizeSettings({ alerts: { types: { sub: { image: 'https://x.test/a.gif', sound: 'https://x.test/a.mp3', ttsVoice: 'pp:pt_BR-faber-medium' } } } });
+  assert.equal(cfg.alerts.types.resub.image, 'https://x.test/a.gif');
+  assert.equal(cfg.alerts.types.resub.ttsVoice, 'pp:pt_BR-faber-medium');
+  assert.match(cfg.alerts.types.resub.text, /\{meses\}/);
+  const own = sanitizeSettings({ alerts: { types: { sub: { image: 'https://x.test/a.gif' }, resub: { text: 'volta {nome}', ttsEffect: 'robo', ttsRate: 150 } } } });
+  assert.deepEqual([own.alerts.types.resub.text, own.alerts.types.resub.image, own.alerts.types.resub.ttsEffect, own.alerts.types.resub.ttsRate], ['volta {nome}', '', 'robo', 150]);
 });

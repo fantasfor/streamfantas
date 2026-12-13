@@ -1,10 +1,10 @@
 // Textos da Fase 3 (alertas, metas, pontos, moderação). Juntados em i18n.js.
 const TYPES_PT = {
-  follow: 'Seguidor', sub: 'Inscrito / sub', gift: 'Sub de presente', bits: 'Bits', raid: 'Raid',
+  follow: 'Seguidor', sub: 'Inscrito / sub', resub: 'Resub (sub renovado)', gift: 'Sub de presente', bits: 'Bits', raid: 'Raid',
   superchat: 'Super Chat', supersticker: 'Super Sticker', member: 'Membro novo', milestone: 'Marco de membro', redeem: 'Resgate da loja',
 };
 const TYPES_EN = {
-  follow: 'Follower', sub: 'Subscriber', gift: 'Gift sub', bits: 'Bits', raid: 'Raid',
+  follow: 'Follower', sub: 'Subscriber', resub: 'Resub (renewed sub)', gift: 'Gift sub', bits: 'Bits', raid: 'Raid',
   superchat: 'Super Chat', supersticker: 'Super Sticker', member: 'New member', milestone: 'Member milestone', redeem: 'Store redemption',
 };
 const GOAL_TYPES_PT = { follow: 'Seguidores (Twitch)', sub: 'Subs (Twitch)', bits: 'Bits (Twitch)', superchat: 'Super Chat (valor somado)', member: 'Membros (YouTube)', manual: 'Manual (eu atualizo)' };
@@ -67,7 +67,7 @@ export const PT = {
   'al.value.money': 'Valor do teste',
   'al.value.count': 'Quantidade do teste',
   'al.value.months': 'Meses do teste',
-  'al.vars': 'No texto: {nome} {valor} {mensagem} {meses} {tier} {quantidade} {item}',
+  'al.vars': 'No texto: {nome} {valor} {mensagem} {meses} {sequencia} {tier} {quantidade} {item}',
   ...prefixed('al.type', TYPES_PT),
   'al.desc.follow': 'Alguém começou a seguir o canal na Twitch.',
   'al.desc.sub': 'Inscrição nova ou renovada na Twitch, com meses e tier.',
@@ -310,7 +310,7 @@ export const EN = {
   'al.value.money': 'Test value',
   'al.value.count': 'Test amount',
   'al.value.months': 'Test months',
-  'al.vars': 'In the text: {nome} (name) {valor} (value) {mensagem} (message) {meses} (months) {tier} {quantidade} (amount) {item}',
+  'al.vars': 'In the text: {nome} (name) {valor} (value) {mensagem} (message) {meses} (months) {sequencia} (months in a row) {tier} {quantidade} (amount) {item}',
   ...prefixed('al.type', TYPES_EN),
   'al.desc.follow': 'Someone followed the channel on Twitch.',
   'al.desc.sub': 'New or renewed Twitch subscription, with months and tier.',

@@ -1,11 +1,39 @@
 [
   {
-    "version": "0.10.5",
+    "version": "0.10.6",
+    "date": "2026-12-12",
+    "pt": {
+      "added": [
+        "Vozes locais no TTS, grátis e sem conta: Faber, Cadu, Jeff e Edresson (Brasil), Tugão (Portugal), Kristin, Kathleen, Joe, John e Norman (inglês dos EUA), Davefx e Carlfm (Espanha) e Ald (México). A voz é feita no seu próprio computador (no navegador e no OBS) e o texto não sai dele",
+        "Elas aparecem em todas as listas de voz (aba TTS, alertas, loja e editor) e funcionam com a velocidade e os efeitos de voz. No chat, o código é o nome da voz: !tts faber olá (dá para juntar com efeito: !tts robô faber olá)",
+        "Cada voz baixa só na primeira vez que é escolhida ou usada (cerca de 60 MB; a primeira também baixa o motor de voz, uns 30 MB), mostra o progresso na tela e fica guardada no navegador. O OBS já baixa a voz configurada quando abre o overlay, para o primeiro alerta não atrasar",
+        "Página de privacidade: licenças das vozes locais e dos programas usados",
+        "Alerta próprio para resub (sub renovado), separado do sub novo: imagem ou vídeo, som, texto, frase falada, voz, velocidade e efeito. Variáveis novas e úteis: {meses} (total), {sequencia} (meses seguidos) e {mensagem} (o que a pessoa escreveu). Quem já tinha o alerta de sub configurado começa com o resub igual a ele",
+        "Sub de presente: quando alguém dá vários de uma vez, aparece um alerta só (ex.: {nome} deu {quantidade} subs), sem um alerta para cada sub. Os dois dá para testar no simulador e no botão Testar"
+      ],
+      "changed": [
+        "Se a voz local não conseguir baixar, fala a voz do Google do mesmo idioma e avisa na tela. No OBS, se a voz ainda estiver baixando, o alerta não espera mais de 8 segundos: fala com a do Google dessa vez"
+      ]
+    },
+    "en": {
+      "added": [
+        "Local TTS voices, free and with no account: Faber, Cadu, Jeff and Edresson (Brazil), Tugão (Portugal), Kristin, Kathleen, Joe, John and Norman (US English), Davefx and Carlfm (Spain) and Ald (Mexico). The voice is made on your own computer (in the browser and in OBS) and the text never leaves it",
+        "They show up in every voice list (TTS tab, alerts, shop and editor) and work with speed and voice effects. In chat, the code is the voice name: !tts faber hello (it can be combined with an effect: !tts robot faber hello)",
+        "Each voice downloads only the first time it is picked or used (about 60 MB; the first one also downloads the voice engine, about 30 MB), shows the progress on screen and stays saved in the browser. OBS downloads the configured voice when the overlay opens, so the first alert is not delayed",
+        "Privacy page: licenses of the local voices and of the software used",
+        "Its own alert for resubs (renewed subs), apart from new subs: image or video, sound, text, spoken phrase, voice, speed and effect. Useful variables: {meses} (total months), {sequencia} (months in a row) and {mensagem} (what the person wrote). If you had already set up the sub alert, the resub starts the same as it",
+        "Gift subs: when someone gifts several at once, a single alert shows (e.g. {nome} gifted {quantidade} subs), not one alert per sub. Both can be tested in the simulator and with the Test button"
+      ],
+      "changed": [
+        "If a local voice fails to download, the Google voice of the same language speaks and a notice shows on screen. In OBS, if the voice is still downloading, the alert waits at most 8 seconds: the Google voice speaks that time"
+      ]
+    }
+  },
+  {    "version": "0.10.5",
     "date": "2026-12-12",
     "pt": {
       "added": [
         "28 vozes novas no TTS, sem chave e sem custo: russo, ucraniano, polonês, tcheco, eslovaco, húngaro, romeno, grego, holandês, sueco, dinamarquês, norueguês, finlandês, catalão, turco, árabe, hebraico, hindi, bengali, tâmil, tailandês, vietnamita, indonésio, malaio, filipino, chinês (mandarim e Taiwan) e cantonês. No chat, o código é o nome do idioma: !tts russo texto",
-        "Vozes com nome (Francisca, Antonio, Thalita e outras, do Microsoft Azure): já estão prontas, mas só aparecem depois que a chave da Azure for configurada no servidor (plano grátis de 500 mil letras por mês). Sem a chave, nada muda",
         "Multichat (página e OBS): as insígnias da Twitch agora aparecem como imagens, inclusive as do seu canal (as medalhas de sub por meses que você personalizou), além de moderador, VIP e as outras",
         "Contador de espectadores: bolinha vermelha de \"ao vivo\" ao lado do total somado"
       ],
@@ -18,7 +46,6 @@
     "en": {
       "added": [
         "28 new TTS voices, no key and no cost: Russian, Ukrainian, Polish, Czech, Slovak, Hungarian, Romanian, Greek, Dutch, Swedish, Danish, Norwegian, Finnish, Catalan, Turkish, Arabic, Hebrew, Hindi, Bengali, Tamil, Thai, Vietnamese, Indonesian, Malay, Filipino, Chinese (Mandarin and Taiwan) and Cantonese. In chat, the code is the language name in Portuguese: !tts russo text",
-        "Named voices (Francisca, Antonio, Thalita and others, from Microsoft Azure): ready, but they only show up after the Azure key is set on the server (free plan of 500 thousand characters per month). Without the key, nothing changes",
         "Multichat (page and OBS): Twitch badges now show as images, including your channel's own (the custom sub badges by months), plus moderator, VIP and the others",
         "Viewer counter: red \"live\" dot next to the combined total"
       ],

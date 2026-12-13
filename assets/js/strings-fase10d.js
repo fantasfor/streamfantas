@@ -109,3 +109,30 @@ Object.assign(EN, {
   'al.voiceBox': 'Spoken phrase and voice for this alert',
   'al.voiceDefaultIs': 'The voice from "General and text-to-speech" is now: {v}. Pick another in "Phrase voice" to give this alert its own voice.',
 });
+// 0.10.6: vozes locais (Piper)
+Object.assign(PT, {
+  'pp.loading': 'Baixando a voz {n}: {p}% ({a} de {b} MB). Só na primeira vez; depois ela fica guardada neste navegador.',
+  'pp.ready': 'Voz {n} pronta.',
+  'pp.opening': 'Abrindo a voz {n}...',
+  'pp.error': 'A voz {n} não baixou ({m}). Enquanto isso, fala a voz do Google do mesmo idioma.',
+  'pp.fallback': 'A voz {n} não funcionou agora; falou a voz {g} no lugar.',
+  'pp.stillLoading': 'A voz {n} ainda está baixando; desta vez falou a voz {g}.',
+  'tts.ppTitle': 'Vozes locais (geradas no seu computador)',
+  'tts.ppHint': 'Estas vozes são geradas no próprio navegador e no OBS, sem servidor. Cada uma é baixada só na primeira vez que é usada (cerca de 60 MB, mais uns 30 MB do motor de voz uma vez só) e fica guardada. O OBS já baixa a voz escolhida ao abrir o overlay. Se o download falhar, fala a voz do Google do mesmo idioma.',
+  'tts.ppSaved': 'guardada',
+  'tts.ppSize': '{m} MB',
+  'tts.ppLic': 'Licença: {l}',
+});
+Object.assign(EN, {
+  'pp.loading': 'Downloading voice {n}: {p}% ({a} of {b} MB). First time only; then it stays saved in this browser.',
+  'pp.ready': 'Voice {n} ready.',
+  'pp.opening': 'Opening voice {n}...',
+  'pp.error': 'Voice {n} did not download ({m}). Meanwhile, the Google voice of the same language speaks.',
+  'pp.fallback': 'Voice {n} did not work now; {g} spoke instead.',
+  'pp.stillLoading': 'Voice {n} is still downloading; {g} spoke this time.',
+  'tts.ppTitle': 'Local voices (generated on your computer)',
+  'tts.ppHint': 'These voices are generated in the browser and in OBS, with no server. Each one is downloaded only the first time it is used (about 60 MB, plus about 30 MB for the voice engine once) and stays saved. OBS downloads the chosen voice when the overlay opens. If the download fails, the Google voice of the same language speaks.',
+  'tts.ppSaved': 'saved',
+  'tts.ppSize': '{m} MB',
+  'tts.ppLic': 'License: {l}',
+});

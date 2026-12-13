@@ -160,6 +160,7 @@ export const WIDGETS = {
       profile: { type: 'ref', def: '' }, // Fase 6: perfil de alertas (vazio = o principal)
       follow: P.bool(true),
       sub: P.bool(true),
+      resub: P.bool(true), // 0.10.6
       gift: P.bool(true),
       bits: P.bool(true),
       raid: P.bool(true),

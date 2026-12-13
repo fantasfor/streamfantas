@@ -552,33 +552,43 @@ O servidor mudou, então precisa **publicar o servidor de novo**.
 4. Em **Sorteio**, escolha "Arena medieval", clique em "+10 bots" e em "Sortear": os golpes não saem mais todos
    juntos, e às vezes aparece "esquivou!".
 
-### Vozes com nome (Francisca, Antonio...): opcional
-
-Essas vozes são do Microsoft Azure e precisam de uma chave. O plano grátis (F0) dá 500 mil letras por mês e não cobra
-nada: quando o limite do mês acaba, as vozes com nome falam com a voz do mesmo idioma até o mês virar.
-
-1. Crie uma conta em `https://azure.microsoft.com/free` (pede cartão e telefone só para confirmar quem você é; o
-   plano F0 não cobra).
-2. No portal da Azure (`https://portal.azure.com`), clique em "Criar um recurso", procure **Speech** (Serviço de
-   Fala) e clique em "Criar".
-3. Preencha: grupo de recursos novo (ex.: `streamfantas`), região **Brazil South**, um nome qualquer e o tipo de
-   preço **Free F0**. Clique em "Revisar + criar" e depois em "Criar".
-4. Quando terminar, abra o recurso e vá em **Chaves e Ponto de Extremidade**. Copie a **CHAVE 1** e veja a
-   **Localização/Região** (ex.: `brazilsouth`, tudo minúsculo e sem espaço).
-5. No terminal, na pasta `servidor`, rode um comando de cada vez e cole o valor quando ele pedir:
-
-   ```powershell
-   npx.cmd wrangler secret put AZURE_SPEECH_KEY
-   ```
-
-   ```powershell
-   npx.cmd wrangler secret put AZURE_SPEECH_REGION
-   ```
-
-6. Abra o `/api/health` de novo: deve aparecer `"vozesComNome": "ok (Azure)"`. Recarregue o site com Ctrl+F5: as vozes
-   com nome aparecem nas listas de voz e na aba TTS (no chat: `!tts francisca texto`).
+(As vozes com nome do Microsoft Azure ficaram de fora: pedem cartão de crédito. No lugar delas, a 0.10.6 trouxe as
+vozes locais, que não precisam de conta nenhuma.)
 
 Depois de publicar o site, aperte Ctrl+F5.
+## 22. Versão 0.10.6: vozes locais (Faber, Cadu, Jeff...)
+
+O que mudou: 13 vozes novas que rodam no seu computador (no navegador e no OBS), sem conta, sem cartão e sem custo.
+Brasil: Faber, Cadu, Jeff e Edresson. Portugal: Tugão. Inglês: Kristin, Kathleen, Joe, John e Norman.
+Espanhol: Davefx, Carlfm e Ald.
+
+Esta versão mexe no servidor (aceitar essas vozes nas configurações). Publique o site e depois o servidor:
+
+```
+cd servidor
+npx.cmd wrangler deploy
+```
+
+Para conferir: abra https://SEU-SERVIDOR/api/health e veja `"fase": 10.6`. Não precisa de nenhum segredo novo.
+Depois de publicar o site, aperte Ctrl+F5.
+
+Como usar:
+1. Na aba TTS (ou em Alertas, Loja, Editor), escolha uma voz que termina em "voz local".
+2. Na primeira vez ela baixa (cerca de 60 MB, mais uns 30 MB do motor de voz na primeiríssima vez). O progresso aparece
+   no canto da tela. Depois fica guardada no navegador e não baixa de novo.
+3. No OBS, a voz baixa sozinha quando o overlay abre. Deixe a fonte do navegador aberta uns segundos antes da live.
+4. No chat: `!tts faber olá` (pode juntar com efeito: `!tts robô faber olá`).
+
+Se a voz local não funcionar (internet caiu no download, por exemplo), fala a voz do Google do mesmo idioma e aparece
+um aviso. As licenças das vozes estão na página de Privacidade.
+
+### Resub e sub de presente
+
+Na página Alertas há agora o tipo "Resub (sub renovado)", separado do sub novo. Se você já tinha configurado o
+alerta de sub, o resub começa igual. Use {meses} (total de meses), {sequencia} (meses seguidos) e {mensagem}.
+No sub de presente, quando alguém dá vários de uma vez, sai um alerta só: "{nome} deu {quantidade} subs".
+No editor, o widget de alertas tem a opção "Resubs" para ligar ou desligar. Teste no Simulador (botões Resub e Sub
+de presente). Não precisa entrar de novo com a Twitch: a permissão de subs já era pedida.
 ## Problemas comuns
 
 | O que aparece | O que fazer |

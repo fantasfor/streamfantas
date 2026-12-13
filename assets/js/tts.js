@@ -5,16 +5,46 @@
 //  - 'se:<Nome>': vozes da StreamElements usadas na 0.10.0. Em 12/2026 a StreamElements passou a exigir chave
 //    ("No API key was found"), então esses nomes viraram apelidos da voz do mesmo idioma (configs antigas e
 //    "!tts brian ..." continuam valendo). Não aparecem mais na lista.
+//  - 'pp:<modelo>' (0.10.6): voz Piper, gerada no próprio navegador/OBS (piper.js). Se não baixar, usa a 'g:' do idioma.
 import { API_BASE } from './config.js';
 import { TTS_EFFECTS, FX_SPEED, FX_SYS_PITCH, attachEffect } from './voice-fx.js';
+import { piperSpeak, piperLoad, piperSupported, piperState } from './piper.js';
 
 export { TTS_EFFECTS, effectFromWord } from './voice-fx.js';
 
 const AZ_PLACE_PT = { 'pt-BR': 'Brasil', 'pt-PT': 'Portugal', 'en-US': 'EUA', 'es-MX': 'México', 'es-ES': 'Espanha' };
 const AZ_PLACE_EN = { 'pt-BR': 'Brazil', 'pt-PT': 'Portugal', 'en-US': 'US', 'es-MX': 'Mexico', 'es-ES': 'Spain' };
 
+// 0.10.6: vozes Piper (geradas no próprio navegador/OBS; o modelo de cada voz é baixado só quando ela é usada).
+// [pasta no rhasspy/piper-voices v1.0.0, idioma, nome, código no chat, MB, licença do modelo]
+// Só modelos com licença que permite uso em live monetizada (CC0, domínio público, CC BY 4.0, Unlicense).
+export const PIPER_LIST = [
+  ['pt/pt_BR/faber/medium/pt_BR-faber-medium', 'pt-BR', 'Faber', 'faber', 63, 'CC0'],
+  ['pt/pt_BR/cadu/medium/pt_BR-cadu-medium', 'pt-BR', 'Cadu', 'cadu', 63, 'CC0'],
+  ['pt/pt_BR/jeff/medium/pt_BR-jeff-medium', 'pt-BR', 'Jeff', 'jeff', 63, 'CC0'],
+  ['pt/pt_BR/edresson/low/pt_BR-edresson-low', 'pt-BR', 'Edresson', 'edresson', 63, 'CC BY 4.0 (Edresson Casanova)'],
+  ['pt/pt_PT/tugão/medium/pt_PT-tugão-medium', 'pt-PT', 'Tugão', 'tugao', 63, 'CC0'],
+  ['en/en_US/kristin/medium/en_US-kristin-medium', 'en-US', 'Kristin', 'kristin', 64, 'domínio público / public domain'],
+  ['en/en_US/kathleen/low/en_US-kathleen-low', 'en-US', 'Kathleen', 'kathleen', 63, 'CC0'],
+  ['en/en_US/joe/medium/en_US-joe-medium', 'en-US', 'Joe', 'joe', 63, 'CC0'],
+  ['en/en_US/john/medium/en_US-john-medium', 'en-US', 'John', 'john', 64, 'domínio público / public domain'],
+  ['en/en_US/norman/medium/en_US-norman-medium', 'en-US', 'Norman', 'norman', 64, 'domínio público / public domain'],
+  ['es/es_ES/davefx/medium/es_ES-davefx-medium', 'es-ES', 'Davefx', 'davefx', 63, 'CC0'],
+  ['es/es_ES/carlfm/x_low/es_ES-carlfm-x_low', 'es-ES', 'Carlfm', 'carlfm', 28, 'domínio público / public domain'],
+  ['es/es_MX/ald/medium/es_MX-ald-medium', 'es-MX', 'Ald', 'ald', 63, 'Unlicense'],
+];
+const PP_PLACE_PT = { 'pt-BR': 'Brasil', 'pt-PT': 'Portugal', 'en-US': 'EUA', 'es-ES': 'Espanha', 'es-MX': 'México' };
+const PP_PLACE_EN = { 'pt-BR': 'Brazil', 'pt-PT': 'Portugal', 'en-US': 'US', 'es-ES': 'Spain', 'es-MX': 'Mexico' };
+/** Voz do Google do mesmo idioma: usada se o modelo Piper não baixar ou não rodar. */
+const PP_FALLBACK = { 'pt-BR': 'g:pt-BR', 'pt-PT': 'g:pt-PT', 'en-US': 'g:en-US', 'es-ES': 'g:es-ES', 'es-MX': 'g:es-US' };
+
 export const TTS_VOICES = [
   { id: 'g:pt-BR', name: 'Português (Brasil)', en: 'Portuguese (Brazil)', lang: 'pt-BR', word: 'br' },
+  ...PIPER_LIST.map(([dir, lang, n, word, mb, lic]) => ({
+    id: `pp:${dir.split('/').pop().normalize('NFD').replace(/[̀-ͯ]/g, '')}`, pp: true, // id só com ASCII (tugão -> tugao)
+    path: `${dir}.onnx`, lang, word, mb, lic, fallback: PP_FALLBACK[lang],
+    name: `${n} (${PP_PLACE_PT[lang]}, voz local)`, en: `${n} (${PP_PLACE_EN[lang]}, local voice)`,
+  })),
   { id: 'g:pt-PT', name: 'Português (Portugal)', en: 'Portuguese (Portugal)', lang: 'pt-PT', word: 'pt' },
   { id: 'g:en-US', name: 'Inglês (EUA)', en: 'English (US)', lang: 'en-US', word: 'us' },
   { id: 'g:en-GB', name: 'Inglês (Reino Unido)', en: 'English (UK)', lang: 'en-GB', word: 'uk' },
@@ -177,12 +207,13 @@ export function speakText(text, voiceId, volume = 0.8, ratePct = TTS_RATE.def, e
   const nothing = { ms: 0, stop() {}, done: Promise.resolve() };
   if (!clean) return nothing;
   const fx = TTS_EFFECTS.includes(effect) ? effect : 'none';
-  const online = v.id.startsWith('g:') || v.id.startsWith('az:'); // 0.10.5: az = voz com nome (Azure)
+  const online = v.id.startsWith('g:') || v.id.startsWith('az:') || Boolean(v.pp); // 0.10.5: az (Azure); 0.10.6: pp (Piper)
   // 0.10.4: efeitos de tom aceleram/desaceleram o áudio online (sem segurar o tom)
   const rate = rateOf(ratePct) * (online ? (FX_SPEED[fx] || 1) : 1);
   const est = Math.min(60_000, 1500 + (clean.length * 75) / rate);
   const vol = Math.max(0, Math.min(1, Number(volume) || 0));
   try {
+    if (v.pp) return speakPiper(v, clean, { vol, rate, fx, est, volume, ratePct, effect });
     if (online) {
       // pedaços tocados um depois do outro; o próximo já começa a baixar enquanto o atual toca
       const parts = splitForVoice(clean).map((p) => {
@@ -240,5 +271,103 @@ export function speakText(text, voiceId, volume = 0.8, ratePct = TTS_RATE.def, e
     return { ms: est, stop() { try { speechSynthesis.cancel(); } catch (e) { /* ignora */ } }, done };
   } catch (e) {
     return nothing;
+  }
+}
+
+// ---------------------------------------------------------------- 0.10.6: vozes Piper (locais)
+/** Quanto a fala espera a voz local terminar de baixar antes de usar a do Google (OBS: 8 s; páginas: sem limite). */
+let piperWaitMs = 8000;
+export function setPiperWait(ms) { piperWaitMs = ms; }
+
+/** Avisos de voz local que não funcionou e caiu na voz do Google (as páginas mostram). fn({ voice, fallback, msg }) */
+const fallbackListeners = new Set();
+export function onVoiceFallback(fn) {
+  fallbackListeners.add(fn);
+  return () => fallbackListeners.delete(fn);
+}
+
+/**
+ * Fala com uma voz Piper: gera um pedaço enquanto o anterior toca. Se o modelo não baixar ou não rodar, o que falta
+ * é falado pela voz do Google do mesmo idioma (com a mesma velocidade e efeito) e quem escuta recebe um aviso.
+ */
+function speakPiper(v, text, o) {
+  const chunks = splitForVoice(text);
+  let stopped = false;
+  let current = null;
+  let sub = null;
+  const h = {
+    ms: o.est + (piperSupported() ? 1500 : 0),
+    failed: false,
+    fellBack: false,
+    stop() {
+      stopped = true;
+      try { if (current) current.pause(); } catch (e) { /* ignora */ }
+      if (sub) sub.stop();
+    },
+    audio: null,
+  };
+  const make = (i) => piperSpeak(v, chunks[i]);
+  h.done = (async () => {
+    let i = 0;
+    try {
+      // ainda baixando: no OBS espera no máximo alguns segundos (o alerta não pode ficar parado); o download segue
+      if ((piperState.get(v.id) || {}).state !== 'ready' && Number.isFinite(piperWaitMs)) {
+        let timer = 0;
+        const slow = new Promise((ok, bad) => { timer = setTimeout(() => bad(new Error('still_downloading')), piperWaitMs); });
+        try { await Promise.race([piperLoad(v), slow]); } finally { clearTimeout(timer); }
+      }
+      let next = make(0);
+      for (; i < chunks.length; i++) {
+        const { url } = await next;
+        if (stopped) { URL.revokeObjectURL(url); break; }
+        if (i + 1 < chunks.length) next = make(i + 1);
+        const a = new Audio(url);
+        a.volume = o.vol;
+        if (o.fx !== 'none') attachEffect(a, o.fx, o.vol);
+        a.preservesPitch = !FX_SPEED[o.fx];
+        a.playbackRate = o.rate;
+        a.defaultPlaybackRate = o.rate;
+        current = a;
+        h.audio = h.audio || a;
+        await new Promise((ok) => {
+          const end = () => { clearTimeout(t); URL.revokeObjectURL(url); ok(); };
+          const bad = () => { if (!stopped) h.failed = true; end(); };
+          const t = setTimeout(end, 60_000);
+          a.addEventListener('ended', end, { once: true });
+          a.addEventListener('error', bad, { once: true });
+          a.play().catch(bad);
+        });
+      }
+    } catch (e) {
+      if (stopped) return;
+      // voz local falhou: o resto do texto vai na voz do Google do mesmo idioma
+      h.fellBack = true;
+      for (const fn of fallbackListeners) { try { fn({ voice: v.id, fallback: v.fallback, msg: String((e && e.message) || e) }); } catch (x) { /* ignora */ } }
+      const rest = chunks.slice(i).join(' ');
+      sub = speakText(rest, v.fallback || DEFAULT_VOICE, o.volume, o.ratePct, o.effect);
+      await sub.done;
+      h.failed = Boolean(sub.failed);
+    }
+  })();
+  return h;
+}
+
+/** Ids de vozes Piper usadas numa configuração (qualquer campo de voz, em qualquer lugar). */
+export function piperVoicesIn(obj, out = new Set(), depth = 0) {
+  if (depth > 6 || !obj) return out;
+  if (typeof obj === 'string') {
+    const v = obj.startsWith('pp:') ? TTS_VOICES.find((x) => x.id === obj) : null;
+    if (v) out.add(v.id);
+  } else if (typeof obj === 'object') {
+    for (const x of Object.values(obj)) piperVoicesIn(x, out, depth + 1);
+  }
+  return out;
+}
+
+/** Baixa/prepara as vozes Piper de uma lista de ids (o OBS chama ao abrir, para o 1º alerta não atrasar). */
+export function preloadPiper(ids) {
+  for (const id of ids) {
+    const v = TTS_VOICES.find((x) => x.id === id && x.pp);
+    if (v) piperLoad(v).catch(() => { /* fica marcado como erro; na hora de falar usa a voz do Google */ });
   }
 }

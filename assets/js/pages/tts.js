@@ -6,6 +6,7 @@ import { api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { TTS_SPEC } from '../widgets/settings.js';
 import { TTS_VOICES, voiceLabel, speakText, loadVoiceInfo } from '../tts.js';
+import { onPiper, piperCached, piperState } from '../piper.js';
 import { TTS_EFFECTS, EFFECT_WORDS } from '../voice-fx.js';
 import { onLeavePage } from '../page-life.js';
 import {
@@ -36,6 +37,7 @@ export async function initTtsPage(root) {
   const lang = getLang();
   const vi = await loadVoiceInfo(); // 0.10.5: vozes com nome (Azure) só com a chave no servidor
   const online = TTS_VOICES.filter((v) => v.id.startsWith('g:') || (v.az && vi.azure));
+  const local = TTS_VOICES.filter((v) => v.pp); // 0.10.6: vozes Piper
 
   box.insertAdjacentHTML('beforeend', `
     <div class="lv-grid">
@@ -68,9 +70,20 @@ export async function initTtsPage(root) {
           <p class="auth-small">${esc(t('tts.testHint'))}</p>
         </div>
         <div class="panel">
+          <h2>${esc(t('tts.ppTitle'))}</h2>
+          <p class="auth-small">${esc(t('tts.ppHint'))}</p>
+          <div class="tts-voices">
+            ${local.map((v) => `n              <div class="tts-voice" data-pp="${esc(v.id)}">
+                <span><strong>${esc(voiceLabel(v.id, lang))}</strong><br><code>${esc(tts.command)} ${esc(v.word)} ...</code><br>
+                  <span class="pp-meta">${esc(t('tts.ppSize', { m: v.mb }))} · ${esc(t('tts.ppLic', { l: v.lic }))} <span data-pp-saved hidden>· ${esc(t('tts.ppSaved'))}</span></span>
+                  <span class="pp-prog" hidden><span></span></span></span>
+                <button type="button" class="gb-btn small" data-hear="${esc(v.id)}" aria-label="${esc(t('tts.hear', { n: voiceLabel(v.id, lang) }))}">▶</button>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div class="panel">
           <h2>${esc(t('tts.voices'))}</h2>
           <p class="auth-small">${esc(t('tts.voicesHint', { cmd: tts.command }))}</p>
-          <p class="auth-small">${esc(t(vi.azure ? 'tts.azOn' : 'tts.azOff'))}</p>
           <div class="tts-voices">
             ${online.map((v) => `
               <div class="tts-voice">
@@ -133,7 +146,22 @@ export async function initTtsPage(root) {
     await h.done;
     if (h.failed && playing === h) show(t('tts.fail')); // 0.10.1: antes ficava mudo sem dizer nada
   };
-  onLeavePage(() => { if (playing) playing.stop(); });
+  // 0.10.6: progresso e "guardada" em cada voz local
+  const ppCard = (id) => box.querySelector(`[data-pp="${CSS.escape(id)}"]`);
+  const markSaved = (id) => { const c = ppCard(id); if (c) c.querySelector('[data-pp-saved]').hidden = false; };
+  for (const v of local) {
+    if ((piperState.get(v.id) || {}).state === 'ready') markSaved(v.id);
+    else piperCached(v).then((yes) => { if (yes) markSaved(v.id); });
+  }
+  const offPiper = onPiper((s) => {
+    const c = ppCard(s.voice);
+    if (!c) return;
+    const prog = c.querySelector('.pp-prog');
+    prog.hidden = s.state !== 'loading';
+    if (s.total) prog.firstElementChild.style.width = `${Math.round((s.loaded / s.total) * 100)}%`;
+    if (s.state === 'ready') markSaved(s.voice);
+  });
+  onLeavePage(() => { if (playing) playing.stop(); offPiper(); });
   $('[data-test-here]').addEventListener('click', () => hear($('[data-test-text]').value || t('tts.sample'), tts.voice));
   box.querySelectorAll('[data-hear]').forEach((b) => b.addEventListener('click', () => hear(t('tts.sample'), b.dataset.hear)));
   // 0.10.4: ouvir cada efeito na voz padrão

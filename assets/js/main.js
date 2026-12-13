@@ -9,6 +9,9 @@ import { setupTips } from './tips.js';
 import { runPageCleanup } from './page-life.js';
 import { withVersion } from './site-version.js';
 import { loadVoiceInfo } from './tts.js';
+import { setupPiperUi } from './piper-ui.js';
+
+setupPiperUi(); // 0.10.6: progresso e avisos das vozes locais (Piper)
 
 // 0.10.5: pergunta cedo se as vozes com nome (Azure) estão ligadas, para as listas de voz já saírem certas
 loadVoiceInfo();

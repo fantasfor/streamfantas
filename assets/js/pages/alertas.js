@@ -20,8 +20,8 @@ import { onLeavePage } from '../page-life.js';
 import { setTip } from '../tips.js';
 import { historyBar, replaceContents, syncSlider } from '../history-bar.js';
 
-const TESTABLE = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
-const VALUE_HINT = { bits: 'bits', superchat: 'money', supersticker: 'money', gift: 'count', raid: 'count', sub: 'months', milestone: 'months' };
+const TESTABLE = ['follow', 'sub', 'resub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
+const VALUE_HINT = { bits: 'bits', superchat: 'money', supersticker: 'money', gift: 'count', raid: 'count', sub: 'months', resub: 'months', milestone: 'months' };
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 
 export async function initAlertsPage(root) {

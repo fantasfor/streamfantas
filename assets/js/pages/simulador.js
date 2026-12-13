@@ -107,7 +107,7 @@ export async function initSimulatorPage(root) {
     if (!e) return '';
     const who = `<strong>${esc(e.user && e.user.name)}</strong>`;
     if (e.kind === 'chat') return `${who}: ${esc((e.parts || []).map((p) => p.v).join(''))}`;
-    return `${who} · ${esc(t(`sim.t.${e.kind}`))}${e.amount ? ` · ${esc(e.amount)}` : (e.value > 1 ? ` · ${esc(String(e.value))}` : '')}`;
+    return `${who} · ${esc(t(`sim.t.${e.kind === 'sub' && e.resub ? 'resub' : e.kind}`))}${e.amount ? ` · ${esc(e.amount)}` : (e.value > 1 ? ` · ${esc(String(e.value))}` : '')}`;
   }
 
   box.addEventListener('click', async (ev) => {

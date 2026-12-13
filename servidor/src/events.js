@@ -73,7 +73,8 @@ export function fromTwitchNotification(type, ev, msgId, at = Date.now()) {
       return { ...base, kind: 'sub', months: 1, tier: tier(ev.tier), value: 1, user: twUser(ev.user_id, ev.user_name, ev.user_login) };
     case 'channel.subscription.message': {
       const months = Number(ev.cumulative_months) || 1;
-      return { ...base, kind: 'sub', months, tier: tier(ev.tier), value: months, text: clip(ev.message && ev.message.text, 500), user: twUser(ev.user_id, ev.user_name, ev.user_login) };
+      // 0.10.6: resub tem alerta próprio (resub: true); streak = meses seguidos (só vem se a pessoa quis mostrar)
+      return { ...base, kind: 'sub', resub: months > 1, months, streak: Number(ev.streak_months) || 0, tier: tier(ev.tier), value: months, text: clip(ev.message && ev.message.text, 500), user: twUser(ev.user_id, ev.user_name, ev.user_login) };
     }
     case 'channel.subscription.gift': {
       const count = Number(ev.total) || 1;
@@ -149,7 +150,7 @@ const LINES = [
 ];
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-export const TEST_TYPES = ['chat', 'follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
+export const TEST_TYPES = ['chat', 'follow', 'sub', 'resub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 
 const brl = (n) => `R$ ${n.toFixed(2).replace('.', ',')}`;
 
@@ -168,6 +169,10 @@ export function testEvent(type, platform, at = Date.now(), value) {
       const months = v([1, 3, 12, 24]);
       return { ...base, platform: 'twitch', kind: 'sub', months, tier: pick(['1', '1', '2', '3']), value: months, text: months > 1 ? 'mais um mês com vocês!' : '' };
     }
+    case 'resub': { // 0.10.6: alerta próprio de resub
+      const months = v([2, 6, 12, 24]);
+      return { ...base, platform: 'twitch', kind: 'sub', resub: true, months, streak: Math.max(1, months - pick([0, 0, 1, 3])), tier: pick(['1', '1', '2', '3']), value: months, text: 'mais um mês com vocês!' };
+    }
     case 'gift': { const count = v([1, 5, 10]); return { ...base, kind: 'gift', count, tier: '1', value: count }; }
     case 'bits': { const bits = v([100, 500, 1000, 5000]); return { ...base, platform: 'twitch', kind: 'bits', value: bits, amount: `${bits} bits`, text: 'toma esses bits!' }; }
     case 'raid': { const n = v([12, 48, 230]); return { ...base, platform: 'twitch', kind: 'raid', count: n, value: n }; }
@@ -183,7 +188,7 @@ export function testEvent(type, platform, at = Date.now(), value) {
 // ------------------------------------------------------------------ 0.8.0: simulador
 // Tipos que o simulador entende além de TEST_TYPES: resub, ytgift (presente de membros), entry (entrar no
 // sorteio), vote (enquete), emotes (chuva de emotes) — os três últimos viram mensagens de chat.
-export const SIM_TYPES = [...TEST_TYPES, 'resub', 'ytgift', 'entry', 'vote', 'emotes'];
+export const SIM_TYPES = [...TEST_TYPES, 'ytgift', 'entry', 'vote', 'emotes'];
 const SIM_EMOTES = [
   { v: 'Kappa', url: TWITCH_EMOTE('25') }, { v: 'PogChamp', url: TWITCH_EMOTE('305954156') },
   { v: 'LUL', url: TWITCH_EMOTE('425618') }, { v: '<3', url: TWITCH_EMOTE('9') },
@@ -202,8 +207,8 @@ export function simName(v) {
 export function simEvent({ type, platform, name, value, text, real = true, keyword = '', badge = '' }, at = Date.now()) {
   const kind = type === 'resub' ? 'sub' : type === 'ytgift' ? 'gift' : ['entry', 'vote', 'emotes'].includes(type) ? 'chat' : type;
   const plat = type === 'ytgift' ? 'youtube' : platform;
-  const e = testEvent(kind, plat, at, value);
-  if (type === 'resub' && !(Number(value) > 1)) Object.assign(e, { months: 6, value: 6, text: 'mais um mês com vocês!' });
+  const e = testEvent(type === 'resub' ? 'resub' : kind, plat, at, Number(value) > 1 || type !== 'resub' ? value : 6);
+  if (type === 'resub' && text) e.text = String(text).replace(/[\r\n]+/g, ' ').slice(0, 300); // 0.10.6: mensagem escrita no simulador
   const n = simName(name);
   if (n) e.user.name = n;
   // insígnia escolhida no simulador (sem sorteio de sub/mod, para testar permissões de comandos)

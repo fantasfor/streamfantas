@@ -8,14 +8,15 @@ import { cleanCommands } from '../commands-spec.js';
 import { TTS_VOICE_IDS, DEFAULT_VOICE, LEGACY_VOICES } from '../tts.js';
 import { TTS_EFFECTS } from '../voice-fx.js'; // 0.10.4
 
-export const ALERT_TYPES = ['follow', 'sub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
+// 0.10.6: resub (sub de volta) tem alerta próprio; o evento continua sendo um sub (metas e contadores contam igual)
+export const ALERT_TYPES = ['follow', 'sub', 'resub', 'gift', 'bits', 'raid', 'superchat', 'supersticker', 'member', 'milestone', 'redeem'];
 // de onde vem cada alerta (para o painel mostrar o ícone certo)
 export const ALERT_PLATFORM = {
-  follow: 'twitch', sub: 'twitch', gift: 'both', bits: 'twitch', raid: 'twitch',
+  follow: 'twitch', sub: 'twitch', resub: 'twitch', gift: 'both', bits: 'twitch', raid: 'twitch',
   superchat: 'youtube', supersticker: 'youtube', member: 'youtube', milestone: 'youtube', redeem: 'both',
 };
 // tipos que têm mensagem do espectador (podem ter leitura em voz)
-export const ALERT_HAS_MESSAGE = ['sub', 'bits', 'superchat', 'supersticker', 'milestone'];
+export const ALERT_HAS_MESSAGE = ['sub', 'resub', 'bits', 'superchat', 'supersticker', 'milestone'];
 
 export const GOAL_TYPES = ['follow', 'sub', 'bits', 'superchat', 'member', 'manual'];
 export const MAX_GOALS = 20;
@@ -29,6 +30,7 @@ const ID_RE = /^[A-Za-z0-9_-]{4,24}$/;
 const DEFAULT_TEXT = {
   follow: '{nome} começou a seguir!',
   sub: '{nome} se inscreveu! ({meses} meses, tier {tier})',
+  resub: '{nome} renovou o sub: {meses} meses!',
   gift: '{nome} deu {quantidade} sub(s) de presente!',
   bits: '{nome} mandou {valor}!',
   raid: '{nome} chegou com uma raid de {quantidade}!',
@@ -226,7 +228,9 @@ export function defaultAlert(type) {
 function cleanAlertTypes(srcTypes) {
   const types = {};
   for (const type of ALERT_TYPES) {
-    const r = srcTypes && srcTypes[type];
+    let r = srcTypes && srcTypes[type];
+    // 0.10.6: quem já tinha configurado o sub antes do resub existir: o resub começa com o mesmo visual e som
+    if (!r && type === 'resub' && srcTypes && srcTypes.sub) r = { ...srcTypes.sub, text: DEFAULT_TEXT.resub, variations: [] };
     const base = cleanBySpec(ALERT_SPEC, { ...defaultAlert(type), ...(r || {}) });
     if (!base.text) base.text = DEFAULT_TEXT[type];
     const vars = Array.isArray(r && r.variations) ? r.variations.slice(0, MAX_VARIATIONS) : [];
@@ -364,6 +368,11 @@ export function hasBanned(text, words) {
   return censor(text, words) !== String(text || '');
 }
 
+/** 0.10.6: qual alerta (tipo) um evento usa: resub tem o seu, o resto usa o tipo do evento. */
+export function alertTypeOf(e) {
+  return e && e.kind === 'sub' && e.resub ? 'resub' : e && e.kind;
+}
+
 /** Alerta a usar para um valor: a maior variação com min <= valor, por cima do alerta normal. */
 export function pickVariation(cfg, value) {
   let chosen = null;
@@ -386,6 +395,7 @@ export function alertVars(e) {
     valor: e.amount || (e.value != null ? String(e.value) : ''),
     mensagem: e.text || '',
     meses: e.months != null ? String(e.months) : '1',
+    sequencia: e.streak ? String(e.streak) : (e.months != null ? String(e.months) : '1'), // 0.10.6: meses seguidos
     tier: e.tier || '1',
     quantidade: e.count != null ? String(e.count) : (e.value != null ? String(e.value) : '1'),
     item: e.item || '',
@@ -395,7 +405,7 @@ export function alertVars(e) {
 /** Texto em pedaços: [{ t: 'text'|'var', k, v }] (o OBS destaca as variáveis com a cor de destaque). */
 export function fillTemplate(template, vars) {
   const parts = [];
-  const re = /\{(nome|valor|mensagem|meses|tier|quantidade|item)\}/g;
+  const re = /\{(nome|valor|mensagem|meses|sequencia|tier|quantidade|item)\}/g;
   let last = 0;
   let m;
   while ((m = re.exec(template))) {

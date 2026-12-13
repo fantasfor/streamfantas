@@ -5,7 +5,7 @@
 // Para um widget novo: escreva um "mount" em MOUNT e as props em schema.js.
 import { LOGO } from '../icons.js';
 import { STAGE, safeImageUrl, safeFrameUrl } from './schema.js';
-import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor } from './settings.js';
+import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor, alertTypeOf } from './settings.js';
 import { createGameView } from '../games/view.js';
 import { revealMs } from '../games/giveaway-spec.js';
 import { mountPoll, mountEmotes, mountViewers, mountLabel, LABEL_TYPES } from './render-fase8.js';
@@ -554,8 +554,9 @@ function mountAlert(root, ctx) {
     if (!e || e.noAlert || e.old || e.kind === 'chat' || e.kind === 'deleted') return false;
     // 0.10.0: TTS pago com pontos (!tts ou item da loja): sai no widget que tem "ler em voz alta" ligado
     if (e.kind === 'tts') return p.tts !== false && Boolean(e.text);
-    if (!p[e.kind]) return false;
-    const cfg = alertTypesFor(settings(), p.profile)[e.kind];
+    const type = alertTypeOf(e); // 0.10.6: resub usa o alerta dele
+    if (!(p[type] === undefined && type === 'resub' ? p.sub : p[type])) return false; // widget antigo sem a opção: segue o sub
+    const cfg = alertTypesFor(settings(), p.profile)[type];
     if (!cfg || !cfg.enabled) return false;
     if (e.kind === 'redeem' && e.mode === 'message') return false;
     return true;
@@ -644,7 +645,7 @@ function mountAlert(root, ctx) {
       playTts(e, g);
       return;
     }
-    const base = alertTypesFor(settings(), p.profile)[e.kind];
+    const base = alertTypesFor(settings(), p.profile)[alertTypeOf(e)];
     const cfg = pickVariation(base, Number(e.value) || 0);
     // resgate só de som: toca e passa para o próximo
     if (e.kind === 'redeem' && e.mode === 'sound') {

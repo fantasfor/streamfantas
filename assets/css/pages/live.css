@@ -280,3 +280,13 @@
 .al-voicebox { border: 1px solid rgba(145,70,255,.55); background: rgba(145,70,255,.08); border-radius: 10px; padding: 12px 14px; margin: 10px 0 14px; display: flex; flex-direction: column; gap: 8px; }
 .al-voicebox h4 { margin: 0; font-size: 15px; }
 .al-voicebox .gb-btn { align-self: flex-start; }
+
+/* 0.10.6: aviso das vozes locais (Piper) */
+.pp-toast { position: fixed; right: 16px; bottom: 16px; z-index: 9999; max-width: 360px; padding: 10px 14px; border-radius: 10px; background: #1d1a24; border: 1px solid rgba(145,70,255,.6); color: #fff; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 6px; }
+.pp-toast[hidden] { display: none; }
+.pp-toast[data-kind="error"] { border-color: #e0475b; }
+.pp-toast .pp-bar { height: 4px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; }
+.pp-toast .pp-bar span { display: block; height: 100%; width: 0; background: #9146ff; transition: width .2s; }
+.tts-voice .pp-meta { font-size: 12px; opacity: .75; }
+.tts-voice .pp-prog { display: block; height: 3px; margin-top: 4px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+.tts-voice .pp-prog span { display: block; height: 100%; width: 0; background: #9146ff; }

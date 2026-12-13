@@ -28,6 +28,7 @@ import { Stats } from './stats.js';
 import { Polls } from './poll.js';
 import { Shop } from './shop.js';
 import { TtsCmd } from './tts.js';
+import { piperVoicesIn } from '../../assets/js/tts.js';
 import { ThirdPartyEmotes } from './emotes3p.js';
 import { sanitizeSettings, censor, VIT_LOOK_KEYS } from '../../assets/js/widgets/settings.js';
 
@@ -142,7 +143,7 @@ export class CanalCore {
   async publicConfig() {
     const c = await this.getConfig();
     // 0.10.0: voz, volume e tamanho do TTS vão para o OBS (nada de preço/comando)
-    return { alerts: c.alerts, points: { name: c.points.name }, tts: { voice: c.tts.voice, volume: c.tts.volume, maxChars: c.tts.maxChars, showText: c.tts.showText, rate: c.tts.rate, effect: c.tts.effect } }; // 0.10.4: velocidade e efeito
+    return { alerts: c.alerts, points: { name: c.points.name }, tts: { voice: c.tts.voice, volume: c.tts.volume, maxChars: c.tts.maxChars, showText: c.tts.showText, rate: c.tts.rate, effect: c.tts.effect }, localVoices: [...piperVoicesIn(c)] }; // 0.10.4: velocidade e efeito. 0.10.6: vozes locais em uso (o OBS baixa ao abrir)
   }
 
   async setConfig(raw) {

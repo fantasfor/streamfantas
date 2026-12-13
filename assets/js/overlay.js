@@ -4,6 +4,12 @@ import { API_BASE } from './config.js';
 import { connectRealtime } from './realtime.js';
 import { renderOverlay } from './widgets/render.js';
 import { STAGE } from './widgets/schema.js';
+import { piperVoicesIn, preloadPiper } from './tts.js';
+
+/** 0.10.6: baixa/prepara já ao abrir as vozes locais (Piper) usadas nas configurações, para o 1º alerta não atrasar. */
+function preloadVoices(obj) {
+  try { preloadPiper([...piperVoicesIn(obj)]); } catch (e) { /* sem voz local: nada a fazer */ }
+}
 
 const lang = /^en/i.test(navigator.language || '') ? 'en' : 'pt';
 const T = {
@@ -61,6 +67,7 @@ async function connectOverlay() {
 }
 
 function show(overlay) {
+  preloadVoices(overlay); // 0.10.6: vozes escolhidas nos widgets
   if (!view) {
     view = renderOverlay(stage, overlay, { preview: false, lang });
     fit();
@@ -81,7 +88,10 @@ async function start() {
       if (m.t === 'overlay' && m.overlay) show(m.overlay);
       else if (m.t === 'history' && view) view.history(m.events || []);
       else if (m.t === 'event' && view) view.event(m.e);
-      else if (view) view.channel(m); // config, goals, top, alertctl, celebrate (Fase 3)
+      else if (view) {
+        if (m.t === 'config') preloadVoices(m.config); // 0.10.6: vozes dos alertas, da aba TTS e da loja
+        view.channel(m); // config, goals, top, alertctl, celebrate (Fase 3)
+      }
     },
     onState(state) {
       if (state === 'revoked') {

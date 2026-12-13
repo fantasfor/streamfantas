@@ -347,7 +347,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
     return json({
       ok: Boolean(vault && accounts && providerConfigured(env, 'twitch') && providerConfigured(env, 'youtube')),
       servico: 'streamfantas-api',
-      fase: 10.5, // 0.10.5: ritmo variado nos minigames (fo-games-4), imagens das insígnias do canal, confirmação com qualquer mensagem, mais vozes (e vozes com nome da Azure, desligadas sem a chave). 0.10.4: velocidade da fala, voz da frase por alerta, confirmação de presença no sorteio. 0.10.2: frase falada nos alertas (ttsText). 0.10.1: vozes do TTS pelo servidor (rota /tts). 0.10.0: vídeo nos alertas, TTS pago, loja com TTS/minigame
+      fase: 10.6, // 0.10.6: vozes locais (Piper) aceitas nas configurações e lista das vozes em uso para o OBS; alerta próprio de resub (com sequência). 0.10.5: ritmo variado nos minigames (fo-games-4), imagens das insígnias do canal, confirmação com qualquer mensagem, mais vozes (e vozes com nome da Azure, desligadas sem a chave). 0.10.4: velocidade da fala, voz da frase por alerta, confirmação de presença no sorteio. 0.10.2: frase falada nos alertas (ttsText). 0.10.1: vozes do TTS pelo servidor (rota /tts). 0.10.0: vídeo nos alertas, TTS pago, loja com TTS/minigame
       tempoReal: env.CANAL ? 'ok' : 'faltando o Durable Object CANAL (wrangler.toml)',
       segredo: vault ? 'ok' : 'faltando OVL_SECRET (mínimo 32 caracteres)',
       banco: storeKind,
