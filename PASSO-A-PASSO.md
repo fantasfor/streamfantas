@@ -653,6 +653,25 @@ npx.cmd wrangler deploy
 
 Para conferir: https://SEU-SERVIDOR/api/health mostra `"fase": 11`. Nenhum segredo novo, nenhuma permissão nova.
 Depois de publicar, aperte Ctrl+F5 no site e "Atualizar cache da página atual" na fonte de navegador do OBS.
+## 26. Versão 0.11.1: quem não ganha pontos e página Ranking
+
+O que mudou:
+- Pontos > "Quem não ganha pontos": você mesmo, bots, moderadores, VIPs, subs/membros e uma lista de nomes. Cada
+  opção vale sozinha. Quem está marcado não ganha pontos e some do ranking e do !top (os pontos antigos ficam).
+  Por padrão já vêm marcados: você (dono do canal) e bots.
+- Nova página Ranking (menu Espectadores): pontos ganhos, mensagens, tempo assistido, subs/membros, bits e Super
+  Chats, por hoje/semana/mês/sempre e por plataforma. Os números contam a partir desta versão.
+- A página Privacidade explica o que é guardado para o ranking.
+
+Esta versão mexe no servidor. Publique o site e depois o servidor:
+
+```
+cd servidor
+npx.cmd wrangler deploy
+```
+
+Para conferir: https://SEU-SERVIDOR/api/health mostra `"fase": 11.1`. Nenhum segredo novo, nenhuma permissão nova.
+Depois de publicar, aperte Ctrl+F5 no site.
 ## Problemas comuns
 
 | O que aparece | O que fazer |

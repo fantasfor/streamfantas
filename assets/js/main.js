@@ -32,6 +32,7 @@ const PAGE_INIT = {
   simulador: lazy('simulador', 'initSimulatorPage'),
   enquete: lazy('enquete', 'initPollPage'),
   loja: lazy('loja', 'initStorePage'),
+  ranking: lazy('ranking', 'initRankingPage'), // 0.11.1
   vitrine: lazy('vitrine', 'initStorefrontPage'),
   moderacao: lazy('moderacao', 'initModerationPage'),
   // 0.10.0: "Sorteio" e "Sorteio com minigame" viraram uma aba só, com duas abas internas (#sorteio?aba=jogos)

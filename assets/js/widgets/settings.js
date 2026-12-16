@@ -155,6 +155,14 @@ export const POINTS_SPEC = {
   cmdLoja: bool(true),
   allowUnite: bool(true),
   replyYouTube: bool(false),
+  // 0.11.1: quem não ganha pontos e fica fora do ranking (cada opção vale sozinha)
+  exBroadcaster: bool(true),                        // o próprio streamer
+  exBots: bool(true),                               // bots conhecidos + nome terminado em "bot"
+  exAllow: { type: 'text', max: 300, def: '' },     // nomes que parecem bot mas não são
+  exMods: bool(false),
+  exVips: bool(false),
+  exSubs: bool(false),                              // subs da Twitch e membros do YouTube
+  exUsers: { type: 'text', max: 1000, def: '' },     // nomes separados por vírgula ou espaço
   // 0.10.1: visual da vitrine pública (desligado = cores do site)
   vitCustom: bool(false),
   vitBgColor: { type: 'color', def: '#120e1a' },

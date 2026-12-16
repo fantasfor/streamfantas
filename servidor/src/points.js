@@ -29,6 +29,54 @@ export function messageText(e) {
   return (e.parts || []).map((p) => p.v || '').join('').trim();
 }
 
+// ------------------------------------------------------------------ 0.11.1: quem não ganha pontos
+/** Bots conhecidos (nomes em minúsculas). Além desta lista, nomes que terminam em "bot" contam como bot. */
+export const KNOWN_BOTS = [
+  'nightbot', 'streamelements', 'streamlabs', 'moobot', 'fossabot', 'wizebot', 'soundalerts', 'commanderroot',
+  'sery_bot', 'botisimo', 'deepbot', 'coebot', 'phantombot', 'pretzelrocks', 'kofistreambot', 'creatisbot',
+  'streamstickers', 'tangiabot', 'blerp', 'frostytoolsdotcom', 'own3d', 'restreambot', 'botrixoficial', 'lolrankbot',
+  'streamholics', 'anotherttvviewer', 'drapsnatt', 'lurxx', 'virgoproz', 'mixitupbot', 'streamerbot', 'pokemoncommunitygame',
+];
+/** Insígnias guardadas no espectador (só para as regras de quem não ganha pontos). */
+const RANK_BADGES = ['broadcaster', 'moderator', 'vip', 'subscriber', 'member'];
+const nameList = (s) => String(s || '').toLowerCase().split(/[\s,;]+/).map((x) => x.replace(/^@/, '')).filter(Boolean);
+
+export function looksLikeBot(name) {
+  const n = lower(name).replace(/^@/, '');
+  return KNOWN_BOTS.includes(n) || /bot$/.test(n) || /^bot[_.-]/.test(n) || /[_.-]bot[_.-]/.test(n);
+}
+
+/**
+ * Motivo para o espectador não ganhar pontos nem aparecer no ranking ('' = conta normal).
+ * Cada opção é independente: exUsers (lista), exBroadcaster, exBots (lista + nome terminado em "bot",
+ * menos os de exAllow), exMods, exVips, exSubs (subs da Twitch e membros do YouTube).
+ */
+export function excludedWhy(r, cfg) {
+  if (!r || !cfg) return '';
+  const n = lower(r.n).replace(/^@/, '');
+  if (nameList(cfg.exUsers).includes(n)) return 'user';
+  const b = r.b || [];
+  if (cfg.exBroadcaster && b.includes('broadcaster')) return 'broadcaster';
+  if (cfg.exBots && looksLikeBot(n) && !nameList(cfg.exAllow).includes(n)) return 'bot';
+  if (cfg.exMods && b.includes('moderator')) return 'mod';
+  if (cfg.exVips && b.includes('vip')) return 'vip';
+  if (cfg.exSubs && (b.includes('subscriber') || b.includes('member'))) return 'sub';
+  return '';
+}
+
+// ------------------------------------------------------------------ 0.11.1: números do ranking por período
+const TZ_MS = -3 * 3600_000; // dias, semanas e meses no horário de Brasília
+/** Chaves do dia (AAAA-MM-DD), da semana (a segunda-feira dela) e do mês (AAAA-MM). */
+export function periodKeys(now) {
+  const d = new Date(now + TZ_MS);
+  const day = d.toISOString().slice(0, 10);
+  const wd = (d.getUTCDay() + 6) % 7;
+  const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - wd)).toISOString().slice(0, 10);
+  return { d: day, w: monday, m: day.slice(0, 7) };
+}
+export const RANK_METRICS = { points: 'p', messages: 'm', watch: 'w', subs: 's', bits: 'b', superchat: 'c' };
+const PERIOD_BUCKET = { day: 'd', week: 'w', month: 'm' };
+
 /** Pontos ganhos por um evento (sem contar mensagem de chat). */
 export function eventPoints(e, cfg) {
   switch (e.kind) {
@@ -104,14 +152,51 @@ export class Points {
   touchEvent(e) {
     const k = viewerKey(e);
     if (!k) return null;
-    return this.touch(k, e.platform === 'youtube' ? 'youtube' : 'twitch', e.user.id, e.user.name);
+    const r = this.touch(k, e.platform === 'youtube' ? 'youtube' : 'twitch', e.user.id, e.user.name);
+    // 0.11.1: insígnias da última mensagem (moderador, VIP, sub...) para as regras de quem não ganha pontos
+    if (e.kind === 'chat' && Array.isArray(e.user.badges)) {
+      const b = e.user.badges.filter((x) => RANK_BADGES.includes(x));
+      if (b.length) r.b = b; else delete r.b;
+    }
+    return r;
+  }
+
+  excluded(r, cfg) {
+    return Boolean(excludedWhy(r, cfg));
+  }
+
+  /** 0.11.1: soma n no campo f (p, m, w, s, b, c) do dono da conta: total e dia/semana/mês atuais. */
+  bump(k, f, n) {
+    if (!n || !Number.isFinite(n)) return;
+    const r = this.resolve(k);
+    if (!r) return;
+    const keys = periodKeys(this.now());
+    const st = r.st || (r.st = {});
+    for (const per of ['a', 'd', 'w', 'm']) {
+      const key = per === 'a' ? '' : keys[per];
+      if (!st[per] || (per !== 'a' && st[per].k !== key)) st[per] = per === 'a' ? {} : { k: key };
+      st[per][f] = Math.round(((st[per][f] || 0) + n) * 100) / 100;
+    }
+    this.mark(r);
+  }
+
+  /** Valor de um campo no período ('day' | 'week' | 'month' | 'all'). Pontos em "sempre" = total ganho. */
+  statOf(r, period, f, keys = periodKeys(this.now())) {
+    const st = r.st || {};
+    if (period === 'all') return f === 'p' ? Math.floor(r.earned || 0) : (st.a && st.a[f]) || 0;
+    const per = PERIOD_BUCKET[period] || 'd';
+    const b = st[per];
+    return b && b.k === keys[per] ? b[f] || 0 : 0;
   }
 
   add(k, n) {
     const r = this.resolve(k);
     if (!r || !n) return r;
     r.pts = Math.max(0, r.pts + n);
-    if (n > 0) r.earned += n;
+    if (n > 0) {
+      r.earned += n;
+      this.bump(r.k, 'p', n);
+    }
     this.mark(r);
     return r;
   }
@@ -121,6 +206,13 @@ export class Points {
     if (!cfg.enabled) return 0;
     const r = this.touchEvent(e);
     if (!r) return 0;
+    if (this.excluded(r, cfg)) return 0; // 0.11.1: bots, moderadores, lista... não ganham nem contam no ranking
+    // 0.11.1: números do ranking
+    if (e.kind === 'chat') this.bump(r.k, 'm', 1);
+    else if (e.kind === 'sub' || e.kind === 'member') this.bump(r.k, 's', 1);
+    else if (e.kind === 'gift') this.bump(r.k, 's', Number(e.count) || 1);
+    else if (e.kind === 'bits') this.bump(r.k, 'b', Number(e.value) || 0);
+    else if (e.kind === 'superchat' || e.kind === 'supersticker') this.bump(r.k, 'c', Number(e.value) || 0);
     let n = eventPoints(e, cfg);
     if (e.kind === 'chat' && cfg.perMessage > 0) {
       if (this.now() - (r.lm || 0) >= cfg.messageCooldown * 1000) {
@@ -134,37 +226,65 @@ export class Points {
 
   /** Um minuto de live: pontos para quem falou nos últimos 10 min + a lista de chatters da Twitch (se houver). */
   tickWatch(cfg, chatters = []) {
-    if (!cfg.enabled || cfg.perMinute <= 0) return 0;
+    // 0.11.1: com os pontos ligados, conta o minuto assistido (ranking) mesmo com "por minuto" = 0
+    if (!cfg.enabled) return 0;
     const now = this.now();
     const owners = new Set();
+    const take = (r) => {
+      if (this.excluded(r, cfg)) return;
+      const o = this.resolve(r.k);
+      if (o && !this.excluded(o, cfg)) owners.add(o.k);
+    };
     for (const c of chatters) {
       if (!c || !c.id) continue;
-      const r = this.touch(`tw:${c.id}`, 'twitch', c.id, c.name);
-      owners.add(this.resolve(r.k).k);
+      take(this.touch(`tw:${c.id}`, 'twitch', c.id, c.name));
     }
     for (const r of this.v.values()) {
-      if (!r.to && now - (r.ls || 0) <= ACTIVE_MS) owners.add(r.k);
-      else if (r.to && now - (r.ls || 0) <= ACTIVE_MS) owners.add(this.resolve(r.k).k);
+      if (now - (r.ls || 0) <= ACTIVE_MS) take(r);
     }
-    for (const k of owners) this.add(k, cfg.perMinute);
+    for (const k of owners) {
+      this.bump(k, 'w', 1);
+      if (cfg.perMinute > 0) this.add(k, cfg.perMinute);
+    }
     return owners.size;
   }
 
-  ranking(blocked = []) {
+  /** Ranking por pontos (saldo). cfg = configuração dos pontos (tira bots, moderadores... se marcado). */
+  ranking(blocked = [], cfg = null) {
     const bad = new Set(blocked);
     return [...this.v.values()]
-      .filter((r) => !r.to && !bad.has(lower(r.n)))
+      .filter((r) => !r.to && !bad.has(lower(r.n)) && !this.excluded(r, cfg))
       .sort((a, b) => b.pts - a.pts || a.n.localeCompare(b.n));
   }
 
-  top(n = 10, blocked = []) {
-    return this.ranking(blocked).slice(0, n).map((r) => ({
+  top(n = 10, blocked = [], cfg = null) {
+    return this.ranking(blocked, cfg).slice(0, n).map((r) => ({
       k: r.k, n: r.n, p: r.links && r.links.length ? 'both' : r.p, pts: Math.floor(r.pts),
     }));
   }
 
-  rank(k, blocked) {
-    return this.ranking(blocked).findIndex((r) => r.k === k) + 1;
+  rank(k, blocked, cfg = null) {
+    return this.ranking(blocked, cfg).findIndex((r) => r.k === k) + 1;
+  }
+
+  /**
+   * 0.11.1: aba Ranking. metric: points | messages | watch | subs | bits | superchat;
+   * period: day | week | month | all; platform: all | twitch | youtube. Só quem tem valor > 0.
+   */
+  rankingBy({ metric = 'points', period = 'all', platform = 'all', blocked = [], cfg = null, limit = 100 } = {}) {
+    const f = RANK_METRICS[metric] || 'p';
+    const keys = periodKeys(this.now());
+    const bad = new Set(blocked);
+    const rows = [];
+    for (const r of this.v.values()) {
+      if (r.to || bad.has(lower(r.n)) || this.excluded(r, cfg)) continue;
+      const plats = new Set([r.p, ...(r.links || []).map((k) => (k.startsWith('yt:') ? 'youtube' : 'twitch'))]);
+      if (platform !== 'all' && !plats.has(platform)) continue;
+      const v = this.statOf(r, period, f, keys);
+      if (v > 0) rows.push({ k: r.k, n: r.n, p: plats.size > 1 ? 'both' : r.p, v, pts: Math.floor(r.pts) });
+    }
+    rows.sort((a, b) => b.v - a.v || a.n.localeCompare(b.n));
+    return { total: rows.length, rows: rows.slice(0, limit).map((x, i) => ({ rank: i + 1, ...x })) };
   }
 
   findByName(name, platform) {
@@ -234,11 +354,11 @@ export class Points {
 
     if (cfg.cmdPontos && (c === '!pontos' || c === '!points' || c === `!${lower(unit)}`)) {
       if (throttled(`p:${k}`, 10_000)) return {};
-      return { reply: `@${name} tem ${fmt(me.pts)} ${unit} (${this.rank(me.k, blocked) || '-'}º lugar)` };
+      return { reply: `@${name} tem ${fmt(me.pts)} ${unit} (${this.rank(me.k, blocked, cfg) || '-'}º lugar)` };
     }
     if (cfg.cmdTop && c === '!top') {
       if (throttled('top', 20_000)) return {};
-      const list = this.top(TOP_SIZE, blocked);
+      const list = this.top(TOP_SIZE, blocked, cfg);
       if (!list.length) return { reply: `Ninguém tem ${unit} ainda.` };
       return { reply: `Top ${unit}: ${list.map((r, i) => `${i + 1}. ${r.n} (${fmt(r.pts)})`).join(' · ')}` };
     }

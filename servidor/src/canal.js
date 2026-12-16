@@ -252,7 +252,7 @@ export class CanalCore {
     const cfg = (await this.getConfig()).points;
     await this.points.load();
     const live = await this.isLive();
-    if (live && cfg.enabled && cfg.perMinute > 0) {
+    if (live && cfg.enabled) { // 0.11.1: conta o tempo assistido (ranking) mesmo sem pontos por minuto
       const uid = await this.uid();
       if (this.deps.twitchChatters && uid && this.now() - this.chatters.at > CHATTERS_MS) {
         this.chatters = { at: this.now(), list: (await this.deps.twitchChatters(uid).catch(() => null)) || [] };
@@ -383,7 +383,8 @@ export class CanalCore {
   // -------------------------------------------------------------- pontos: top e respostas no chat
   async topList() {
     await this.points.load();
-    return this.points.top(TOP_SEND, (await this.getConfig()).moderation.blockedUsers);
+    const c = await this.getConfig();
+    return this.points.top(TOP_SEND, c.moderation.blockedUsers, c.points);
   }
 
   async pushTop(force = false) {
@@ -816,13 +817,29 @@ export class CanalCore {
         await this.points.load();
         const q = lower(url.searchParams.get('q'));
         const limit = Math.min(500, Number(url.searchParams.get('limit')) || 100);
-        const blocked = (await this.getConfig()).moderation.blockedUsers;
-        const all = this.points.ranking(blocked);
+        const pc = await this.getConfig();
+        const blocked = pc.moderation.blockedUsers;
+        const all = this.points.ranking(blocked, pc.points);
         const rows = all
           .map((r, i) => ({ rank: i + 1, k: r.k, n: r.n, p: r.p, pts: Math.floor(r.pts), earned: Math.floor(r.earned), links: (r.links || []).map((k) => ({ k, n: (this.points.get(k) || {}).n || '?' })) }))
           .filter((r) => !q || lower(r.n).includes(q) || r.links.some((l) => lower(l.n).includes(q)))
           .slice(0, limit);
         return json({ ok: true, total: all.length, rows });
+      }
+      // 0.11.1: aba Ranking
+      case '/points/ranking': {
+        await this.points.load();
+        const pc = await this.getConfig();
+        const sp = url.searchParams;
+        const pick = (v, list, def) => (list.includes(v) ? v : def);
+        return json({ ok: true, ...this.points.rankingBy({
+          metric: pick(sp.get('metric'), ['points', 'messages', 'watch', 'subs', 'bits', 'superchat'], 'points'),
+          period: pick(sp.get('period'), ['day', 'week', 'month', 'all'], 'all'),
+          platform: pick(sp.get('platform'), ['all', 'twitch', 'youtube'], 'all'),
+          blocked: pc.moderation.blockedUsers,
+          cfg: pc.points,
+          limit: Math.min(200, Math.max(1, Number(sp.get('limit')) || 50)),
+        }) });
       }
       case '/points/adjust': {
         await this.points.load();

@@ -201,3 +201,9 @@
 .ed-sub[open] > summary { margin-bottom: 4px; }
 .ed-alert-cfg { margin-top: 0; padding-top: 0; border-top: 0; }
 .ed-sec .ed-field select, .ed-sec .ed-field input[type=text], .ed-sec .ed-field input[type=number] { width: 100%; min-width: 0; }
+
+/* 0.11.1: página Ranking */
+.rk-filters { flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.rk-periods { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.rk-periods [aria-pressed="true"] { background: var(--accent, #a970ff); color: #fff; border-color: transparent; }
+.rk-table td:nth-child(3) { font-variant-numeric: tabular-nums; }

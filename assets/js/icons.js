@@ -22,6 +22,7 @@ export const SECTION = {
   // 0.10.0: ícones para todas as abas do menu
   home: svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>'),
   simulador: svg('<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>'),
+  ranking: svg('<path d="M4 20h16"/><path d="M6 20v-6h4v6"/><path d="M10 20V9h4v11"/><path d="M14 20v-8h4v8"/>'), // 0.11.1
   loja: svg('<path d="M4 8h16l-1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
   comandos: svg('<rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3"/><path d="M12 15h5"/>'),
   enquete: svg('<path d="M4 20h16"/><rect x="5" y="11" width="3" height="7"/><rect x="10.5" y="5" width="3" height="13"/><rect x="16" y="8" width="3" height="10"/>'),

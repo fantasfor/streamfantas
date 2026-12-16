@@ -26,6 +26,7 @@
  *   POST /api/goals/adjust             (sessão)  { id, delta? | set? | reset? | celebrate? }
  *   POST /api/live                     (sessão)  { manual } liga/desliga "estou ao vivo" (pontos por tempo)
  *   GET  /api/points/top?q=            (sessão)  ranking
+ *   GET  /api/points/ranking?metric=&period=&platform= (sessão)  0.11.1: aba Ranking
  *   POST /api/points/adjust|merge|unmerge (sessão)
  *   GET  /api/giveaway                 (sessão)  sorteio atual, jogo, histórico
  *   GET  /api/giveaway/history?id=     (sessão)  registro completo (semente, inscritos, comandos) para conferir
@@ -545,6 +546,15 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
       'GET /api/points/top': async (uid) => {
         const q = new URLSearchParams({ q: String(url.searchParams.get('q') || '').slice(0, 40), limit: String(Math.min(500, Number(url.searchParams.get('limit')) || 100)) });
         return json(await callCanal(uid, `/points/top?${q}`));
+      },
+      // 0.11.1: aba Ranking (pontos, mensagens, tempo assistido, subs, bits, Super Chats por período e plataforma)
+      'GET /api/points/ranking': async (uid) => {
+        const sp = url.searchParams;
+        const q = new URLSearchParams({
+          metric: String(sp.get('metric') || 'points').slice(0, 12), period: String(sp.get('period') || 'all').slice(0, 8),
+          platform: String(sp.get('platform') || 'all').slice(0, 8), limit: String(Math.min(200, Number(sp.get('limit')) || 50)),
+        });
+        return json(await callCanal(uid, `/points/ranking?${q}`));
       },
       'POST /api/points/adjust': async (uid) => {
         const body = await readBody(request);

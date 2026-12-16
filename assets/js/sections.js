@@ -7,6 +7,7 @@ export const SECTIONS = [
   { page: 'simulador', nav: 'nav.simulator', phase: 8, ready: true },
   { page: 'pontos', nav: 'nav.points', phase: 3, ready: true },
   { page: 'loja', nav: 'nav.store', phase: 8, ready: true },
+  { page: 'ranking', nav: 'nav.ranking', phase: 11, ready: true }, // 0.11.1
   { page: 'tts', nav: 'nav.tts', phase: 10, ready: true }, // 0.10.0
   { page: 'comandos', nav: 'nav.commands', phase: 7, ready: true },
   { page: 'enquete', nav: 'nav.poll', phase: 8, ready: true },

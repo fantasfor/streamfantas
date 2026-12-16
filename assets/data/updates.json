@@ -1,6 +1,29 @@
 [
   {
-    "version": "0.11.0",
+    "version": "0.11.1",
+    "date": "2026-12-16",
+    "pt": {
+      "added": [
+        "Nova página Ranking: os espectadores mais ativos por pontos ganhos, mensagens no chat, tempo assistido, subs e membros, bits e Super Chats, com filtro de período (hoje, semana, mês, sempre) e de plataforma. Atualiza sozinha",
+        "Pontos > \"Quem não ganha pontos\": escolha, cada um separado, se você mesmo, bots (lista dos conhecidos e nomes terminados em \"bot\"), moderadores, VIPs, subs/membros e pessoas específicas ficam sem pontos e fora do ranking e do !top"
+      ],
+      "changed": [
+        "Por padrão, você (o dono do canal) e os bots agora não ganham pontos. Dá para desligar em Pontos > \"Quem não ganha pontos\"",
+        "Privacidade: explicado o que é guardado para o ranking (só contagens, sem o texto das mensagens)"
+      ]
+    },
+    "en": {
+      "added": [
+        "New Ranking page: the most active viewers by points earned, chat messages, watch time, subs and members, bits and Super Chats, filtered by period (today, week, month, all time) and platform. Updates by itself",
+        "Points > \"Who does not earn points\": choose, each on its own, whether you, bots (known list and names ending in \"bot\"), moderators, VIPs, subs/members and specific people get no points and stay out of the ranking and !top"
+      ],
+      "changed": [
+        "By default, you (the channel owner) and bots no longer earn points. You can turn it off in Points > \"Who does not earn points\"",
+        "Privacy: explains what is kept for the ranking (counts only, never the message text)"
+      ]
+    }
+  },
+  {    "version": "0.11.0",
     "date": "2026-12-16",
     "pt": {
       "added": [

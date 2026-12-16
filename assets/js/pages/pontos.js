@@ -7,13 +7,16 @@ import { esc, errorText } from '../util.js';
 import { LOGO } from '../icons.js';
 import { POINTS_SPEC } from '../widgets/settings.js';
 import {
-  requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, createOverlay,
+  requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, createOverlay, applyDeps,
 } from './live-common.js';
 
 const GROUPS = {
   earn: ['enabled', 'name', 'perMinute', 'perMessage', 'messageCooldown', 'follow', 'sub', 'member', 'bitsPer100', 'superchatPerUnit'],
   cmds: ['cmdPontos', 'cmdTop', 'cmdLoja', 'allowUnite', 'replyYouTube'], // 0.10.1: sem o !dar
+  // 0.11.1: quem não ganha pontos e fica fora do ranking
+  excl: ['exBroadcaster', 'exBots', 'exAllow', 'exMods', 'exVips', 'exSubs', 'exUsers'],
 };
+const EXCL_DEPS = { exAllow: (o) => o.exBots };
 
 export async function initPointsPage(root) {
   const box = root.querySelector('#lv-root');
@@ -50,6 +53,12 @@ export async function initPointsPage(root) {
           <div data-form="cmds">${formHtml('pt.f', POINTS_SPEC, points, GROUPS.cmds)}</div>
           <ul class="lv-cmds">${['pontos', 'top', 'loja', 'resgatar', 'unir'].map((c) => `<li><code>!${c}</code> ${esc(t(`pt.cmd.${c}`))}</li>`).join('')}</ul>
           <p class="auth-small">${esc(t('pt.cmdsHint'))}</p>
+        </div>
+        <div class="panel">
+          <h2>${esc(t('pt.excl'))}</h2>
+          <p class="auth-small">${esc(t('pt.exclHint'))}</p>
+          <div data-form="excl">${formHtml('pt.f', POINTS_SPEC, points, GROUPS.excl)}</div>
+          <p class="auth-small"><a href="#ranking">${esc(t('pt.openRanking'))}</a></p>
         </div>
         <div class="panel">
           <h2>${esc(t('pt.overlay'))}</h2>
@@ -89,7 +98,9 @@ export async function initPointsPage(root) {
   // ---------------------------------------------------------------- configurações
   box.querySelectorAll('[data-form]').forEach((f) => f.addEventListener('input', (ev) => {
     if (readField(ev.target, POINTS_SPEC, points)) saver.schedule();
+    applyDeps($('[data-form="excl"]'), EXCL_DEPS, points);
   }));
+  applyDeps($('[data-form="excl"]'), EXCL_DEPS, points);
 
   // ---------------------------------------------------------------- loja (0.8.0: a criação dos itens foi para a página Loja)
   function renderStore() {

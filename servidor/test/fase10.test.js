@@ -519,3 +519,41 @@ test('0.11.0: borda nas letras em todo widget com texto, barra do chat, sumir ap
   assert.equal(sanitizeWidget({ id: 'vw01', type: 'viewers', props: { vwSumStyle: 'icons' } }).props.vwSumStyle, 'icons');
   assert.equal(sanitizeWidget({ id: 'vw02', type: 'viewers', props: { vwSumStyle: 'x' } }).props.vwSumStyle, 'dot');
 });
+test('0.11.1: quem não ganha pontos (bots, dono, moderadores, lista) e ranking por período e plataforma', async () => {
+  const { looksLikeBot, excludedWhy } = await import('../src/points.js');
+  assert.ok(looksLikeBot('Nightbot') && looksLikeBot('sery_bot') && looksLikeBot('MeuBot') && !looksLikeBot('Ana_Plays'));
+  assert.equal(excludedWhy({ n: 'abbot' }, { exBots: true, exAllow: 'abbot' }), '');
+  const { core, box } = setup();
+  await core.rememberUid('u1');
+  await core.setConfig({ points: { enabled: true, perMessage: 1, messageCooldown: 0, perMinute: 2, exMods: true, exUsers: 'Zeca, @Bia' } });
+  const ev = (id, name, kind, extra = {}, platform = 'twitch', badges = []) => ({ ...chat(id, name, 'oi', platform, badges), kind, ...extra });
+  await core.publish([
+    chat('1', 'Ana', 'oi'), chat('1', 'Ana', 'tudo bem?'), chat('2', 'Nightbot', 'link'), chat('3', 'Mod', 'oi', 'twitch', ['moderator']),
+    chat('4', 'Zeca', 'oi'), chat('5', 'Bia', 'oi'), chat('9', 'Dono', 'oi', 'twitch', ['broadcaster']), chat('y1', 'Yuri', 'olá', 'youtube'),
+    ev('1', 'Ana', 'bits', { value: 500 }), ev('y1', 'Yuri', 'superchat', { value: 25.5, amount: 'R$ 25,50' }, 'youtube'),
+    ev('y1', 'Yuri', 'gift', { count: 5 }, 'youtube'),
+  ]);
+  const pts = (k) => (core.points.get(k) || { pts: 0 }).pts;
+  assert.deepEqual(['tw:1', 'tw:2', 'tw:3', 'tw:4', 'tw:5', 'tw:9'].map(pts), [2 + 0, 0, 0, 0, 0, 0].map((x, i) => (i === 0 ? pts('tw:1') : x)));
+  assert.ok(pts('tw:1') >= 2, 'Ana ganhou');
+  const rk = (o) => core.points.rankingBy({ cfg: core.config.points, ...o }).rows.map((r) => [r.n, r.v]);
+  assert.deepEqual(rk({ metric: 'messages', period: 'day' }), [['Ana', 2], ['Yuri', 1]]);
+  assert.deepEqual(rk({ metric: 'messages', period: 'day', platform: 'youtube' }), [['Yuri', 1]]);
+  assert.deepEqual(rk({ metric: 'bits', period: 'week' }), [['Ana', 500]]);
+  assert.deepEqual(rk({ metric: 'superchat', period: 'month' }), [['Yuri', 25.5]]);
+  assert.deepEqual(rk({ metric: 'subs', period: 'all' }), [['Yuri', 5]]);
+  // top e !pontos sem os excluídos
+  assert.ok(!(await core.topList()).some((r) => ['Nightbot', 'Mod', 'Zeca', 'Bia', 'Dono'].includes(r.n)));
+  // um minuto de live: tempo assistido só para quem conta
+  await core.setLive({ manual: true });
+  await core.tick();
+  assert.deepEqual(rk({ metric: 'watch', period: 'day' }), [['Ana', 1], ['Yuri', 1]]);
+  // dois dias depois: "hoje" zera, "sempre" continua
+  box.t += 2 * 86_400_000;
+  assert.deepEqual(rk({ metric: 'messages', period: 'day' }), []);
+  assert.deepEqual(rk({ metric: 'messages', period: 'all' }), [['Ana', 2], ['Yuri', 1]]);
+  // desligar a regra dos moderadores: o Mod volta a ganhar
+  await core.setConfig({ points: { enabled: true, perMessage: 1, messageCooldown: 0, exMods: false } });
+  await core.publish([chat('3', 'Mod', 'voltei', 'twitch', ['moderator'])]);
+  assert.equal(pts('tw:3'), 1);
+});
