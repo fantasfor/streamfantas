@@ -22,7 +22,28 @@ function setToken(token) {
 
 function clearToken() {
   try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignora */ }
+  try { sessionStorage.removeItem(CH_KEY); } catch (e) { /* ignora */ }
   meCache = null;
+}
+
+// ------------------------------------------------------------------ 0.11.2: moderador em outro canal
+// Só nesta aba (sessionStorage). O servidor confere tudo de novo a cada pedido; isto só ajusta a tela.
+const CH_KEY = 'sf_channel';
+
+/** Canal em que estou agindo como moderador: { owner, name, perms } ou null (o meu). */
+export function getChannel() {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(CH_KEY) || 'null');
+    return c && /^[A-Za-z0-9_-]{10,40}$/.test(c.owner || '') ? c : null;
+  } catch (e) { return null; }
+}
+
+export function setChannel(ch) {
+  try {
+    if (ch) sessionStorage.setItem(CH_KEY, JSON.stringify({ owner: ch.owner, name: String(ch.name || ''), perms: ch.perms || {} }));
+    else sessionStorage.removeItem(CH_KEY);
+  } catch (e) { /* armazenamento bloqueado */ }
+  changed();
 }
 
 function changed() {
@@ -34,6 +55,8 @@ export async function api(path, { method = 'GET', body, raw } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  const ch = path.startsWith('/api/auth/') ? null : getChannel(); // 0.11.2
+  if (ch) headers['X-Sf-Channel'] = ch.owner;
   if (raw) headers['Content-Type'] = 'application/octet-stream'; // arquivo (Fase 6)
   else if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
@@ -43,6 +66,7 @@ export async function api(path, { method = 'GET', body, raw } = {}) {
     return { ok: false, status: 0, data: { error: 'offline' } };
   }
   const data = await res.json().catch(() => ({}));
+  if (res.status === 403 && ch && data.error === 'forbidden') data.error = 'mod_forbidden'; // 0.11.2
   if (res.status === 401 && token) {
     clearToken();
     changed();

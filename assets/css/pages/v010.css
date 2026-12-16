@@ -207,3 +207,14 @@
 .rk-periods { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .rk-periods [aria-pressed="true"] { background: var(--accent, #a970ff); color: #fff; border-color: transparent; }
 .rk-table td:nth-child(3) { font-variant-numeric: tabular-nums; }
+
+/* 0.11.2: moderadores */
+.mods-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; margin: 6px 0 10px; }
+.mods-perms label { display: flex; gap: 6px; align-items: flex-start; font-size: 14px; }
+.mods-item { border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 10px 0; }
+.mods-item .lv-row { flex-wrap: wrap; align-items: center; gap: 8px; }
+.mods-item [data-remove] { margin-left: auto; }
+.mods-channels { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.mods-channels li { flex-wrap: wrap; align-items: center; gap: 10px; }
+.account-mod { margin-top: 8px; padding: 8px; border: 1px solid var(--accent, #a970ff); border-radius: 8px; font-size: 13px; display: grid; gap: 6px; }
+#site-sidebar [hidden] { display: none !important; }

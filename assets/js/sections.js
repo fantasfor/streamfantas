@@ -13,7 +13,28 @@ export const SECTIONS = [
   { page: 'enquete', nav: 'nav.poll', phase: 8, ready: true },
   { page: 'moderacao', nav: 'nav.moderation', phase: 3, ready: true },
   { page: 'sorteio', nav: 'nav.giveaway', phase: 4, ready: true },
+  { page: 'moderadores', nav: 'nav.mods', phase: 11, ready: true }, // 0.11.2
   { page: 'ajuda', nav: 'nav.help', phase: 5, ready: true },
 ];
+
+/**
+ * 0.11.2: páginas que um moderador pode abrir no canal do dono, e a permissão de cada uma ('any' = qualquer).
+ * As outras (Painel, Editor, TTS...) são só do dono. Isto só esconde o menu: quem confere é o servidor.
+ */
+export const MOD_PAGE_PERM = {
+  multichat: 'any', ranking: 'any', alertas: 'alerts', simulador: 'alerts', metas: 'goals', pontos: 'points',
+  loja: 'shop', comandos: 'commands', enquete: 'poll', moderacao: 'moderation', sorteio: 'giveaway',
+};
+/** Páginas que valem em qualquer modo. */
+export const OPEN_PAGES = ['home', 'entrar', 'ajuda', 'privacidade', 'moderadores', 'vitrine'];
+
+/** Este moderador pode abrir esta página? */
+export function modCanOpen(page, perms) {
+  if (OPEN_PAGES.includes(page)) return true;
+  const need = MOD_PAGE_PERM[page];
+  if (!need) return false;
+  const p = perms || {};
+  return need === 'any' ? Object.values(p).some(Boolean) : p[need] === true;
+}
 
 export const SOON = Object.fromEntries(SECTIONS.filter((s) => !s.ready).map((s) => [s.page, s.phase]));

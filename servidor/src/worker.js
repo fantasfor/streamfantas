@@ -30,6 +30,7 @@ import { createFirestore } from './firestore.js';
 import { PROVIDERS, OAuthError, providerConfigured, authorizeUrl, exchangeCode, fetchIdentity, revokeToken } from './oauth.js';
 import { makeAccounts, AppError } from './accounts.js';
 import { makeRealtime } from './realtime.js';
+import { channelHeader } from './mods.js'; // 0.11.2
 import { makeTokens } from './tokens.js';
 import { CanalCore } from './canal.js';
 import { makeCanalDeps } from './canal-deps.js';
@@ -55,7 +56,7 @@ function corsHeaders(env, request) {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Sf-Channel', // 0.11.2: canal escolhido (moderador)
     'Access-Control-Max-Age': '600',
     Vary: 'Origin',
   };
@@ -182,6 +183,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
   const realtime = accounts ? makeRealtime({
     env, store, storeKind, vault, accounts, fetchFn, now,
     sessionUid: (request) => sessionUid(request),
+    rawSessionUid: (request) => rawSessionUid(request), // 0.11.2: moderadores
     readBody, json, allowedOrigins: allowedOrigins(env),
     waitUntil, // 0.10.7: conferência da Twitch depois de responder
   }) : null;
@@ -191,9 +193,22 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
     if (!accounts) throw new AppError('server_store_missing', 503);
   }
 
-  async function sessionUid(request) {
+  /** Quem está logado, sem olhar o canal escolhido. */
+  async function rawSessionUid(request) {
     const uid = await accounts.getSession(bearer(request));
     if (!uid) throw new AppError('unauthorized', 401);
+    return uid;
+  }
+
+  /**
+   * Quem está logado, para rotas SÓ DO DONO. 0.11.2: se o pedido vier "como moderador" de outro canal
+   * (cabeçalho X-Sf-Channel diferente do próprio), recusa com 403. As rotas que moderadores podem usar
+   * passam por realtime (actingUid), que confere a permissão de cada uma.
+   */
+  async function sessionUid(request) {
+    const uid = await rawSessionUid(request);
+    const ch = channelHeader(request);
+    if (ch && ch !== uid) throw new AppError('forbidden', 403);
     return uid;
   }
 
@@ -318,7 +333,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
     },
 
     async 'GET /api/me'(request) {
-      const uid = await sessionUid(request);
+      const uid = await rawSessionUid(request); // 0.11.2: o painel do moderador também lê o próprio perfil
       const me = await accounts.me(uid);
       if (!me) throw new AppError('unauthorized', 401);
       return json({ ok: true, me });
@@ -348,7 +363,7 @@ export function createApp({ env, store, storeKind = 'custom', fetchFn = globalFe
     return json({
       ok: Boolean(vault && accounts && providerConfigured(env, 'twitch') && providerConfigured(env, 'youtube')),
       servico: 'streamfantas-api',
-      fase: 11.1, // 0.11.1: quem não ganha pontos (bots, dono, mods, VIPs, subs, lista) e aba Ranking (/api/points/ranking). 0.11.0: valida borda nas letras, barra do chat, visual do total. 0.10.8: guarda "Sem som" (noSound) nos alertas. 0.10.7: chat e alertas da Twitch ligam sozinhos (e assinam de novo se caírem), login da Twitch já pede essas permissões, chat do YouTube começa sozinho quando a live abre, !tts da aba TTS vence item da loja. 0.10.6: vozes locais (Piper) aceitas nas configurações e lista das vozes em uso para o OBS; alerta próprio de resub (com sequência). 0.10.5: ritmo variado nos minigames (fo-games-4), imagens das insígnias do canal, confirmação com qualquer mensagem, mais vozes (e vozes com nome da Azure, desligadas sem a chave). 0.10.4: velocidade da fala, voz da frase por alerta, confirmação de presença no sorteio. 0.10.2: frase falada nos alertas (ttsText). 0.10.1: vozes do TTS pelo servidor (rota /tts). 0.10.0: vídeo nos alertas, TTS pago, loja com TTS/minigame
+      fase: 11.2, // 0.11.2: moderadores com permissões por pessoa (cabeçalho X-Sf-Channel, conferido no servidor; rotas /api/mods). 0.11.1: quem não ganha pontos (bots, dono, mods, VIPs, subs, lista) e aba Ranking (/api/points/ranking). 0.11.0: valida borda nas letras, barra do chat, visual do total. 0.10.8: guarda "Sem som" (noSound) nos alertas. 0.10.7: chat e alertas da Twitch ligam sozinhos (e assinam de novo se caírem), login da Twitch já pede essas permissões, chat do YouTube começa sozinho quando a live abre, !tts da aba TTS vence item da loja. 0.10.6: vozes locais (Piper) aceitas nas configurações e lista das vozes em uso para o OBS; alerta próprio de resub (com sequência). 0.10.5: ritmo variado nos minigames (fo-games-4), imagens das insígnias do canal, confirmação com qualquer mensagem, mais vozes (e vozes com nome da Azure, desligadas sem a chave). 0.10.4: velocidade da fala, voz da frase por alerta, confirmação de presença no sorteio. 0.10.2: frase falada nos alertas (ttsText). 0.10.1: vozes do TTS pelo servidor (rota /tts). 0.10.0: vídeo nos alertas, TTS pago, loja com TTS/minigame
       tempoReal: env.CANAL ? 'ok' : 'faltando o Durable Object CANAL (wrangler.toml)',
       segredo: vault ? 'ok' : 'faltando OVL_SECRET (mínimo 32 caracteres)',
       banco: storeKind,

@@ -37,12 +37,16 @@
  *        GET /api/poll, POST /api/poll/action { action: start|end|clear, poll }   (enquete)
  *        GET /api/shop, POST /api/shop/action { action: decide|restock|clear-log } (loja: estoque e fila)
  *        GET /api/store/public?c=                                                 (vitrine pública, sem login)
+ * 0.11.2: moderadores. Cabeçalho X-Sf-Channel: <uid do dono> = agir no canal do dono. Cada rota abaixo tem a
+ *        permissão exigida em MOD_ROUTE_PERM; rota fora da lista = só o dono (403 para moderador).
+ *        GET /api/mods, POST /api/mods/add|update|remove  (só o dono)   GET /api/mods/channels (onde sou moderador)
  */
 import { AppError } from './accounts.js';
 import { makeOverlays } from './overlays.js';
 import { makeTokens, TokenError } from './tokens.js';
 import { fromTwitchChat, fromTwitchNotification, testEvent, TEST_TYPES, badgeImages } from './events.js';
-import { subscribeChat, subscribeAlerts, unsubscribe, sendChat, verifyEventSub, eventsubSecret, chatBadges } from './twitch.js';
+import { subscribeChat, subscribeAlerts, unsubscribe, sendChat, verifyEventSub, eventsubSecret, chatBadges, userByLogin } from './twitch.js';
+import { makeMods, MOD_PERMS, channelHeader } from './mods.js';
 
 // 0.10.5: imagens das insígnias por canal (globais + do canal), guardadas por 12 h na memória do Worker.
 const BADGE_TTL = 12 * 3600_000;
@@ -66,7 +70,41 @@ export const TWITCH_ENSURE_MS = 10 * 60_000;
 
 const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/;
 
-export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, now, sessionUid, readBody, json, allowedOrigins, waitUntil }) {
+/**
+ * 0.11.2: o que um moderador pode chamar, e com qual permissão. 'any' = qualquer permissão dada (só leitura
+ * ou o tempo real do painel). Rotas fora daqui são só do dono.
+ */
+export const MOD_ROUTE_PERM = {
+  'POST /api/realtime/ticket': 'any',
+  'GET /api/chat/status': 'any',
+  'GET /api/settings': 'any', // filtrada: só as partes das permissões dadas
+  'GET /api/goals': 'any',
+  'GET /api/points/top': 'any',
+  'GET /api/points/ranking': 'any',
+  'GET /api/giveaway': 'any',
+  'GET /api/poll': 'any',
+  'GET /api/shop': 'any',
+  'GET /api/stats': 'any',
+  'POST /api/chat/send': 'chat',
+  'POST /api/alerts/control': 'alerts',
+  'POST /api/test-event': 'alerts',
+  'POST /api/simulate': 'alerts',
+  'POST /api/goals/adjust': 'goals',
+  'POST /api/points/adjust': 'points',
+  'POST /api/points/merge': 'points',
+  'POST /api/points/unmerge': 'points',
+  'GET /api/giveaway/history': 'giveaway',
+  'POST /api/giveaway/action': 'giveaway',
+  'POST /api/commands/test': 'commands',
+  'POST /api/settings/commands': 'commands',
+  'POST /api/settings/moderation': 'moderation',
+  'POST /api/poll/action': 'poll',
+  'POST /api/shop/action': 'shop',
+};
+// partes das configurações que o moderador enxerga (as outras vão com os valores padrão)
+const MOD_SETTINGS_PARTS = { points: 'any', goals: 'goals', commands: 'commands', moderation: 'moderation' };
+
+export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, now, sessionUid, rawSessionUid = sessionUid, readBody, json, allowedOrigins, waitUntil }) {
   /** Mapa { 'set/versão': url } das insígnias do canal (null se a Twitch não respondeu; tenta de novo em 10 min). */
   async function badgesOf(broadcasterId) {
     const hit = badgeCache.get(broadcasterId);
@@ -83,6 +121,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
   const settingsPath = (uid) => `ovl_settings/${uid}`;
   const configPath = (uid) => `ovl_config/${uid}`;
   const viewers = makeViewersStore(store);
+  const mods = makeMods({ store, accounts, now, lookupTwitch: (login) => userByLogin({ env, fetchFn, login }) }); // 0.11.2
 
   async function getConfig(uid) {
     return sanitizeSettings((await store.get(configPath(uid))) || {});
@@ -376,12 +415,58 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     await overlays.deleteAll(uid);
     await store.commit([{ op: 'delete', path: settingsPath(uid) }, { op: 'delete', path: configPath(uid) }]);
     await viewers.deleteAll(uid);
+    await mods.removeAll(uid); // 0.11.2
     await tryCanal(uid, '/clear', {});
+  }
+
+  // -------------------------------------------------------------- 0.11.2: moderadores
+  /**
+   * Em qual canal o pedido age. Sem o cabeçalho X-Sf-Channel (ou com o próprio uid): o próprio canal, tudo liberado.
+   * Com o uid de outro canal: precisa ser moderador de lá E ter a permissão da rota (MOD_ROUTE_PERM); senão 403.
+   */
+  async function actingUid(request, key) {
+    const me = await rawSessionUid(request);
+    const ch = channelHeader(request);
+    if (!ch || ch === me) return { uid: me, grant: null };
+    const need = MOD_ROUTE_PERM[key];
+    if (!need || ch === 'invalid') throw new AppError('forbidden', 403);
+    const grant = await mods.grantFor(ch, me);
+    const ok = grant && (need === 'any' ? MOD_PERMS.some((k) => grant[k]) : grant[need] === true);
+    if (!ok) throw new AppError('forbidden', 403);
+    return { uid: ch, grant };
+  }
+
+  /** Configurações vistas por um moderador: só as partes das permissões dele; o resto com os valores padrão. */
+  function modSettings(settings, grant) {
+    if (!grant) return settings;
+    return Object.fromEntries(SETTINGS_PARTS.map((p) => {
+      const need = MOD_SETTINGS_PARTS[p];
+      const show = need === 'any' || (need && grant[need]);
+      return [p, show ? settings[p] : sanitizePart(p, undefined)];
+    }));
+  }
+
+  async function modsRoute(request, m, path) {
+    if (path === '/api/mods/channels' && m === 'GET') {
+      return json({ ok: true, channels: await mods.channelsOf(await rawSessionUid(request)) });
+    }
+    const r = /^\/api\/mods(?:\/(add|update|remove))?$/.exec(path);
+    if (!r) return null;
+    const uid = await sessionUid(request); // só o dono: moderador recebe 403 (não pode se dar permissões nem chamar outros)
+    if (!r[1] && m === 'GET') return json({ ok: true, mods: await mods.list(uid), perms: MOD_PERMS });
+    if (!r[1] || m !== 'POST') return null;
+    const body = await readBody(request);
+    if (r[1] === 'add') return json({ ok: true, mod: await mods.add(uid, { provider: String(body.provider || ''), login: String(body.login || '').slice(0, 120), perms: body.perms }) });
+    if (r[1] === 'update') return json({ ok: true, mod: await mods.update(uid, String(body.id || ''), body.perms) });
+    await mods.remove(uid, String(body.id || ''));
+    return json({ ok: true });
   }
 
   // -------------------------------------------------------------- roteador
   async function handle(request, url, path) {
     const m = request.method;
+    const modRes = await modsRoute(request, m, path);
+    if (modRes) return modRes;
 
     if (path === '/eventsub' && m === 'POST') return eventsub(request);
 
@@ -408,7 +493,10 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
 
     if (path === '/api/auth/dev-login' && m === 'POST') {
       if (env.DEV_LOGIN !== '1' || storeKind !== 'memory' || !LOCAL_HOST_RE.test(url.hostname)) throw new AppError('not_found', 404);
-      const profile = { provider: 'twitch', id: '999000111', name: 'Streamer de teste', login: 'streamer_de_teste', avatar: '', channelId: '999000111' };
+      // 0.11.2: ?as=mod entra como uma segunda pessoa, para testar moderadores no PC
+      const profile = url.searchParams.get('as') === 'mod'
+        ? { provider: 'twitch', id: '999000222', name: 'Moderador de teste', login: 'mod_de_teste', avatar: '', channelId: '999000222' }
+        : { provider: 'twitch', id: '999000111', name: 'Streamer de teste', login: 'streamer_de_teste', avatar: '', channelId: '999000111' };
       const uid = await accounts.loginOrCreate(profile, { accessToken: 'dev', refreshToken: null, expiresAt: now() + 3600_000, scopes: [] });
       return json({ ok: true, mode: 'login', provider: 'twitch', token: await accounts.createSession(uid), me: await accounts.me(uid), dev: true });
     }
@@ -516,7 +604,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
         return json(await sendMessage(uid, body.platform, body.text));
       },
       // ---- Fase 3
-      'GET /api/settings': async (uid) => json({ ok: true, settings: await getConfig(uid), alertTypes: ALERT_TYPES }),
+      'GET /api/settings': async (uid, grant) => json({ ok: true, settings: modSettings(await getConfig(uid), grant), alertTypes: ALERT_TYPES }),
       'POST /api/alerts/twitch/enable': async (uid) => {
         if (!providerConfigured(env, 'twitch')) throw new AppError('provider_not_configured', 503);
         return json(await enableTwitchAlerts(uid, url.origin));
@@ -651,14 +739,14 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     };
     const sp = /^\/api\/settings\/(alerts|goals|points|moderation|presets|commands|tts)$/.exec(path);
     if (sp && m === 'POST') {
-      const uid = await sessionUid(request);
+      const { uid } = await actingUid(request, `POST ${path}`); // 0.11.2: comandos e moderação também para moderadores
       return json(await saveSettings(uid, sp[1], await readBody(request, 300_000))); // perfis de alerta deixam maior
     }
     const route = routes[`${m} ${path}`];
     if (!route) return null;
-    const uid = await sessionUid(request);
+    const { uid, grant } = await actingUid(request, `${m} ${path}`);
     try {
-      return await route(uid);
+      return await route(uid, grant);
     } catch (e) {
       if (e instanceof TokenError) throw new AppError(e.code, 400);
       throw e;

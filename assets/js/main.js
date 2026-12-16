@@ -1,9 +1,9 @@
 // StreamFantas: roteador por # (igual às wikis), barra lateral, idioma, conta e notas de atualização.
 // As páginas ficam em pages/*.html e o código de cada uma em assets/js/pages/*.js (baixado só ao abrir).
 import { t, getLang, setLang, applyI18n } from './i18n.js';
-import { loadMe, logout } from './session.js';
+import { loadMe, logout, getChannel, setChannel } from './session.js';
 import { esc, avatarHtml } from './util.js';
-import { SOON } from './sections.js';
+import { SOON, modCanOpen } from './sections.js';
 import { SECTION } from './icons.js';
 import { setupTips } from './tips.js';
 import { runPageCleanup } from './page-life.js';
@@ -35,6 +35,7 @@ const PAGE_INIT = {
   ranking: lazy('ranking', 'initRankingPage'), // 0.11.1
   vitrine: lazy('vitrine', 'initStorefrontPage'),
   moderacao: lazy('moderacao', 'initModerationPage'),
+  moderadores: lazy('moderadores', 'initModsPage'), // 0.11.2
   // 0.10.0: "Sorteio" e "Sorteio com minigame" viraram uma aba só, com duas abas internas (#sorteio?aba=jogos)
   sorteio: (root, params, page) => (params.get('aba') === 'jogos'
     ? lazy('minigames', 'initMinigamesPage')(root, params, page)
@@ -67,6 +68,32 @@ function decorateSidebar() {
     const icon = SECTION[a.dataset.page];
     if (icon && !a.querySelector('.nav-icon')) a.insertAdjacentHTML('afterbegin', icon.replace('class="home-nav-icon"', 'class="nav-icon"'));
   });
+}
+
+/**
+ * 0.11.2: no canal de outra pessoa (como moderador) o menu mostra só as páginas das permissões dadas.
+ * É só aparência: o servidor recusa (403) qualquer coisa fora das permissões.
+ */
+function applyModNav() {
+  const ch = getChannel();
+  document.body.classList.toggle('as-mod', Boolean(ch));
+  document.querySelectorAll('#site-sidebar a.nav-link[data-page]').forEach((a) => {
+    const li = a.closest('li');
+    if (li) li.hidden = Boolean(ch) && !modCanOpen(a.dataset.page, ch.perms);
+  });
+  document.querySelectorAll('#site-sidebar .nav-list').forEach((ul) => {
+    const any = [...ul.children].some((li) => !li.hidden);
+    ul.hidden = !any;
+    const head = ul.previousElementSibling;
+    if (head && head.classList.contains('nav-section')) head.hidden = !any;
+  });
+}
+
+function modBlockedHtml(ch) {
+  return `<section class="live-page"><div class="page-head"><h1>${esc(t('mod.blockedTitle'))}</h1>
+    <p data-state>${esc(t('mod.blocked', { name: ch.name }))}</p></div>
+    <p class="lv-row"><a class="gb-btn" href="#moderadores">${esc(t('mod.backToList'))}</a>
+    <button type="button" class="gb-btn" data-leave-mod>${esc(t('mod.leave'))}</button></p></section>`;
 }
 
 function renderFooter() {
@@ -143,7 +170,11 @@ async function renderAccount() {
           <span class="account-status">${esc(t('account.open'))}</span>
         </a>
         <button type="button" class="account-logout">${esc(t('account.logout'))}</button>
-      </div>`;
+      </div>${getChannel() ? `
+      <div class="account-mod" role="status">
+        <span>${esc(t('mod.actingAs', { name: getChannel().name }))}</span>
+        <button type="button" class="gb-btn small" data-leave-mod>${esc(t('mod.leave'))}</button>
+      </div>` : ''}`;
     box.querySelector('.account-logout').addEventListener('click', async () => {
       await logout();
       if (currentPageName() === 'painel') location.hash = '#home';
@@ -187,6 +218,14 @@ async function loadPageFromHash(opts = {}) {
   let page = currentPageName();
   const file = SOON[page] ? 'em-breve' : page;
   let view;
+  const ch = getChannel(); // 0.11.2: moderador fora das permissões vê um aviso no lugar da página
+  if (ch && !modCanOpen(page, ch.perms)) {
+    view = await swapContent(modBlockedHtml(ch));
+    if (token !== loadToken) return;
+    document.querySelectorAll('a.nav-link').forEach((n) => { n.classList.remove('active'); n.removeAttribute('aria-current'); });
+    updateDocumentTitle();
+    return;
+  }
   try {
     view = await swapContent(await fetchHTML(`pages/${file}.html`));
   } catch (e) {
@@ -239,6 +278,17 @@ async function init() {
   setupLangSwitch();
   setupMobileMenu();
   window.addEventListener('session-change', renderAccount);
+  // 0.11.2: entrou/saiu do canal de outra pessoa: ajusta o menu e reabre a página (com o canal certo)
+  let lastCh = JSON.stringify(getChannel());
+  window.addEventListener('session-change', () => {
+    applyModNav();
+    const now = JSON.stringify(getChannel());
+    if (now !== lastCh) { lastCh = now; loadPageFromHash({ keepScroll: true }); }
+  });
+  document.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-leave-mod]')) setChannel(null);
+  });
+  applyModNav();
   renderAccount();
   await loadPageFromHash();
 }

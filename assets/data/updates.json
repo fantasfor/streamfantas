@@ -1,6 +1,31 @@
 [
   {
-    "version": "0.11.1",
+    "version": "0.11.2",
+    "date": "2026-12-16",
+    "pt": {
+      "added": [
+        "Nova página Moderadores: adicione pessoas de confiança pelo login da Twitch ou @ do YouTube e escolha, para cada uma, o que ela pode fazer (chat, alertas, pontos, loja, sorteio, enquete, metas, comandos, moderação)",
+        "Quem foi adicionado entra com a própria conta, abre o seu canal na página Moderadores e vê no menu só o que pode usar. Dá para voltar ao próprio canal a qualquer momento",
+        "Moderadores nunca acessam suas contas, os endereços do OBS, seus arquivos, as configurações de alertas/TTS/pontos, a lista de moderadores nem a exclusão de dados. O servidor confere cada pedido"
+      ],
+      "changed": [
+        "Ícone de troféu na página Ranking",
+        "Privacidade: explicado o que é guardado sobre os moderadores"
+      ]
+    },
+    "en": {
+      "added": [
+        "New Moderators page: add trusted people by Twitch login or YouTube @ and choose, for each one, what they can do (chat, alerts, points, store, giveaway, poll, goals, commands, moderation)",
+        "People you add sign in with their own account, open your channel on the Moderators page and see in the menu only what they can use. They can go back to their own channel at any time",
+        "Moderators never access your accounts, OBS addresses, your files, alert/TTS/points settings, the moderator list or data deletion. The server checks every request"
+      ],
+      "changed": [
+        "Trophy icon on the Ranking page",
+        "Privacy: explains what is kept about moderators"
+      ]
+    }
+  },
+  {    "version": "0.11.1",
     "date": "2026-12-16",
     "pt": {
       "added": [

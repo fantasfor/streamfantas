@@ -672,6 +672,26 @@ npx.cmd wrangler deploy
 
 Para conferir: https://SEU-SERVIDOR/api/health mostra `"fase": 11.1`. Nenhum segredo novo, nenhuma permissão nova.
 Depois de publicar, aperte Ctrl+F5 no site.
+## 27. Versão 0.11.2: moderadores (pessoas de confiança)
+
+O que mudou:
+- Nova página Moderadores (menu Início). Você digita o login da Twitch (ex.: fantasfor) ou o @ do YouTube da pessoa
+  e marca o que ela pode fazer. Pode mudar as marcações ou remover a pessoa a qualquer momento (vale na hora).
+- A pessoa entra no StreamFantas com a conta dela, abre a página Moderadores, clica em "Abrir este canal" e passa a
+  ver só as páginas liberadas. "Voltar ao meu canal" volta para a conta dela.
+- O servidor confere cada pedido: sem a permissão, a resposta é "sem permissão" (403). Moderadores nunca mexem em
+  contas, endereços do OBS, arquivos, configurações de alertas/TTS/pontos, na lista de moderadores nem excluem dados.
+- Atenção: com "Mandar mensagens no chat", a mensagem sai pela conta do seu canal.
+
+Esta versão mexe no servidor. Publique o site e depois o servidor:
+
+```
+cd servidor
+npx.cmd wrangler deploy
+```
+
+Para conferir: https://SEU-SERVIDOR/api/health mostra `"fase": 11.2`. Nenhum segredo novo, nenhuma permissão nova
+da Twitch/Google. Depois de publicar, aperte Ctrl+F5 no site.
 ## Problemas comuns
 
 | O que aparece | O que fazer |
