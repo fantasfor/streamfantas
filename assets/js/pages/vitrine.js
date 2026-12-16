@@ -64,7 +64,7 @@ const hexRgba = (hex, pct) => {
 export function applyStoreLook(box, look) {
   box.classList.toggle('vit-custom', Boolean(look));
   const vars = ['--vit-bg', '--vit-card', '--vit-text', '--vit-accent', '--vit-font', '--vit-img', '--vit-img-op'];
-  if (!look) { vars.forEach((v) => box.style.removeProperty(v)); return; }
+  if (!look) { vars.forEach((v) => box.style.removeProperty(v)); box.style.webkitTextStroke = ''; box.style.paintOrder = ''; return; }
   const img = safeImageUrl(look.vitBgImage || '');
   box.style.setProperty('--vit-bg', look.vitBgColor || '#120e1a');
   box.style.setProperty('--vit-card', hexRgba(look.vitCardColor, look.vitCardOpacity ?? 90) || '#1d1728');
@@ -73,4 +73,7 @@ export function applyStoreLook(box, look) {
   box.style.setProperty('--vit-font', `'${look.vitFont || 'Inter'}', sans-serif`);
   box.style.setProperty('--vit-img', img ? `url("${img}")` : 'none');
   box.style.setProperty('--vit-img-op', String((look.vitBgImageOpacity ?? 35) / 100));
+  // 0.11.0: borda nas letras
+  box.style.webkitTextStroke = look.vitStrokeOn ? `${(Number(look.vitStrokeWidth) || 1) * 2}px ${look.vitStrokeColor || '#000000'}` : '';
+  box.style.paintOrder = look.vitStrokeOn ? 'stroke fill' : '';
 }

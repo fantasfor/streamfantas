@@ -1,6 +1,56 @@
 [
   {
-    "version": "0.10.7",
+    "version": "0.11.0",
+    "date": "2026-12-16",
+    "pt": {
+      "added": [
+        "Borda nas letras em tudo que tem texto: chat, alertas, labels, contador de espectadores, texto, relógio, eventos, metas, top, sorteio, enquete, letreiro, minigame e vitrine da loja. Liga e desliga, com cor e espessura (barra em px)",
+        "Contador de espectadores no modo \"Só o total\": escolha o visual, com a bolinha vermelha de ao vivo ou com os ícones do YouTube e da Twitch antes do total (ou só o número)",
+        "Multichat: a barra colorida à esquerda das mensagens pode ser pela plataforma (cor da Twitch e do YouTube escolhidas por você), pela cor do nome de quem mandou ou de uma cor só, com largura ajustável",
+        "Alertas: botão \"Aplicar estas configurações em todos os tipos\", que copia visual e comportamento do alerta aberto para os outros (sem mexer nos textos; imagem e som só se você marcar). Pede confirmação e tem Desfazer"
+      ],
+      "changed": [
+        "Multichat: as mensagens somem sozinhas depois de 10 segundos em chats novos (ajuste em \"Mensagens somem após\"; 0 = não somem). Os chats que já existem continuam como estavam",
+        "O antigo \"Contorno preto no texto\" do chat virou a nova borda nas letras (preta, 2 px), sem precisar refazer"
+      ],
+      "fixed": [
+        "Chat: com a animação de entrada ligada, as mensagens não sumiam depois do tempo marcado"
+      ]
+    },
+    "en": {
+      "added": [
+        "Letter outline on everything with text: chat, alerts, labels, viewer counter, text, clock, events, goals, top, giveaway, poll, ticker, minigame and the shop storefront. On/off, with color and thickness (px slider)",
+        "Viewer counter in \"Total only\" mode: pick the look, with the red live dot or with the YouTube and Twitch icons before the total (or just the number)",
+        "Multichat: the colored bar left of messages can follow the platform (Twitch and YouTube colors you choose), the sender's name color or one color, with adjustable width",
+        "Alerts: \"Apply these settings to all types\" button, copying the open alert's look and behavior to the others (texts untouched; image and sound only if you check it). Asks first and has Undo"
+      ],
+      "changed": [
+        "Multichat: messages disappear after 10 seconds in new chats (\"Messages disappear after\"; 0 = never). Existing chats stay as they were",
+        "The chat's old \"Black text outline\" became the new letter outline (black, 2 px), with nothing to redo"
+      ],
+      "fixed": [
+        "Chat: with the entry animation on, messages did not disappear after the set time"
+      ]
+    }
+  },
+  {    "version": "0.10.8",
+    "date": "2026-12-16",
+    "pt": {
+      "added": [
+        "Som padrão nos alertas: quando um alerta não tem som escolhido, ele toca um som curto próprio do tipo (seguidor, sub, resub, presente, bits, raid, membro, Super Chat, Super Sticker, marco, resgate). Os sons são feitos pelo próprio site, sem arquivo, e usam o \"Volume do som\" de cada alerta. Vale também para os alertas antigos que estavam sem som",
+        "Opção \"Sem som\" em cada alerta, para quem quer silêncio (nem o som padrão)",
+        "Na página Alertas e no painel de alertas do Editor: aviso de qual som o alerta toca e o botão \"Ouvir o som padrão\""
+      ]
+    },
+    "en": {
+      "added": [
+        "Default alert sounds: when an alert has no sound chosen, it plays a short sound of its own type (follower, sub, resub, gift, bits, raid, member, Super Chat, Super Sticker, milestone, redeem). The sounds are made by the site itself, with no file, and use each alert's \"Sound volume\". It also works for old alerts that had no sound",
+        "\"No sound\" option on each alert, for those who want silence (not even the default sound)",
+        "On the Alerts page and the Editor's alert panel: which sound the alert plays and a \"Hear the default sound\" button"
+      ]
+    }
+  },
+  {    "version": "0.10.7",
     "date": "2026-12-12",
     "pt": {
       "added": [

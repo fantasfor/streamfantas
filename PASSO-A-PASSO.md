@@ -614,6 +614,45 @@ alguma, o Multichat mostra um aviso com o botão "Autorizar chat da Twitch".
 
 YouTube: nenhuma permissão nova. O site procura a live a cada 3 minutos só com o painel ou o OBS aberto (1 unidade de
 cota por procura). Se você clicar em "Parar", a procura automática desliga até você clicar em "Ligar a leitura automática".
+## 24. Versão 0.10.8: som padrão nos alertas
+
+O que mudou:
+- Alerta sem som escolhido toca um som curto padrão do tipo dele (feito pelo site, sem arquivo). Vale para alertas
+  antigos também. O volume é o "Volume do som" de cada alerta.
+- Quem quer silêncio marca "Sem som" no alerta (página Alertas ou painel de alertas do Editor, grupo Imagem e som).
+- Botão "Ouvir o som padrão" nos dois lugares.
+
+Esta versão mexe no servidor (ele precisa guardar a opção "Sem som"). Publique o site e depois o servidor:
+
+```
+cd servidor
+npx.cmd wrangler deploy
+```
+
+Para conferir: https://SEU-SERVIDOR/api/health mostra `"fase": 10.8`. Nenhum segredo novo, nenhuma permissão nova.
+Depois de publicar, aperte Ctrl+F5 no site e "Atualizar cache da página atual" na fonte de navegador do OBS.
+## 25. Versão 0.11.0: borda nas letras, barra do chat, aplicar em todos (inclui a 0.10.8)
+
+Este pacote leva junto a 0.10.8 (som padrão nos alertas), que não tinha sido publicada.
+
+O que mudou:
+- Borda nas letras em todo lugar com texto (editor, Multichat, Alertas, vitrine da Loja): liga, cor e espessura.
+- Contador de espectadores em "Só o total": "Visual do total" com bolinha vermelha, ícones do YouTube e da Twitch
+  ou só o número.
+- Multichat: "Barra colorida à esquerda da mensagem" com "Cor da barra" pela plataforma, pela cor do nome ou uma cor só.
+- Multichat: "Mensagens somem após" (padrão 10 s em chats novos; 0 = não somem). Corrigido: com animação de entrada
+  as mensagens não sumiam.
+- Alertas: "Aplicar estas configurações em todos os tipos" (pede confirmação; aviso com Desfazer).
+
+Esta versão mexe no servidor (ele confere os campos novos ao salvar). Publique o site e depois o servidor:
+
+```
+cd servidor
+npx.cmd wrangler deploy
+```
+
+Para conferir: https://SEU-SERVIDOR/api/health mostra `"fase": 11`. Nenhum segredo novo, nenhuma permissão nova.
+Depois de publicar, aperte Ctrl+F5 no site e "Atualizar cache da página atual" na fonte de navegador do OBS.
 ## Problemas comuns
 
 | O que aparece | O que fazer |

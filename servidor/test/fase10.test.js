@@ -491,3 +491,31 @@ test('0.10.7: !tts da aba TTS vence item da loja com o mesmo comando; a loja mos
   assert.deepEqual(storeCommandClash(pts, { enabled: true, command: '!tts' }), { itts1: 'tts', idup1: 'tts', ibuilt: 'builtin' });
   assert.deepEqual(storeCommandClash(pts, { enabled: false, command: '!tts' }), { idup1: 'dup', ibuilt: 'builtin' });
 });
+test('0.10.8: "Sem som" é guardado pelo servidor; alerta antigo sem o campo fica com som padrão', async () => {
+  const { sanitizePart: sp, ALERT_TYPES } = await import('../../assets/js/widgets/settings.js');
+  const { DEFAULT_SOUNDS, defaultSoundMs } = await import('../../assets/js/alert-sounds.js');
+  const old = sp('alerts', { types: { follow: { sound: '' } } }).types;
+  assert.equal(old.follow.noSound, false);
+  const quiet = sp('alerts', { types: { follow: { noSound: true } } }).types;
+  assert.equal(quiet.follow.noSound, true);
+  for (const k of ALERT_TYPES) {
+    assert.ok(DEFAULT_SOUNDS[k], `som padrão para ${k}`);
+    const ms = defaultSoundMs(k);
+    assert.ok(ms >= 300 && ms <= 2000, `${k}: ${ms} ms`);
+  }
+});
+test('0.11.0: borda nas letras em todo widget com texto, barra do chat, sumir após 10 s, visual do total', async () => {
+  const { WIDGETS, sanitizeWidget, newWidget } = await import('../../assets/js/widgets/schema.js');
+  const { ALERT_SPEC, POINTS_SPEC, VIT_LOOK_KEYS } = await import('../../assets/js/widgets/settings.js');
+  const withText = Object.entries(WIDGETS).filter(([, d]) => d.props.font || d.props.lbTitle).map(([k]) => k);
+  for (const k of withText) assert.ok(WIDGETS[k].props.strokeOn && WIDGETS[k].props.strokeWidth, `borda em ${k}`);
+  assert.ok(ALERT_SPEC.strokeOn && POINTS_SPEC.vitStrokeOn && VIT_LOOK_KEYS.includes('vitStrokeWidth'));
+  // chat antigo com "contorno preto" vira borda preta de 2 px; o campo antigo some
+  const old = sanitizeWidget({ id: 'chat1', type: 'chat', props: { textOutline: true, hideAfter: 0 } });
+  assert.deepEqual([old.props.strokeOn, old.props.strokeColor, old.props.strokeWidth, old.props.textOutline, old.props.hideAfter], [true, '#000000', 2, undefined, 0]);
+  assert.equal(newWidget('chat', 'chat2').props.hideAfter, 10, 'chat novo: some após 10 s');
+  const c = sanitizeWidget({ id: 'chat3', type: 'chat', props: { barMode: 'user', barSolid: '#123456', strokeWidth: 99 } });
+  assert.deepEqual([c.props.barMode, c.props.barSolid, c.props.strokeWidth], ['user', '#123456', 10]);
+  assert.equal(sanitizeWidget({ id: 'vw01', type: 'viewers', props: { vwSumStyle: 'icons' } }).props.vwSumStyle, 'icons');
+  assert.equal(sanitizeWidget({ id: 'vw02', type: 'viewers', props: { vwSumStyle: 'x' } }).props.vwSumStyle, 'dot');
+});

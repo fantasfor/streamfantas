@@ -3,6 +3,7 @@
 // grade e som); painel à direita com posição, tamanho, camadas e configurações do widget selecionado.
 // Vários overlays, salvamento automático, URL do OBS, duplicar e prévia ao vivo continuam como antes.
 import { t, getLang } from '../i18n.js';
+import { playDefaultSound } from '../alert-sounds.js'; // 0.10.8
 import { loadMe, api } from '../session.js';
 import { esc, errorText } from '../util.js';
 import { connectRealtime } from '../realtime.js';
@@ -13,7 +14,7 @@ import { WIDGETS, FONTS, STAGE, MAX_WIDGETS, newWidget, cleanProp } from '../wid
 import { mediaButtonsHtml, wireMediaButtons } from './media-picker.js';
 import { isPctField, sliderHtml } from '../slider.js';
 import { ALERT_TYPES, ALERT_SPEC, ALERT_GROUPS, ALERT_HAS_MESSAGE, alertTypesFor } from '../widgets/settings.js';
-import { fieldHtml as lvField, readField, loadSettings, autoSaver } from './live-common.js';
+import { fieldHtml as lvField, readField, loadSettings, autoSaver, applyLookDeps } from './live-common.js';
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const SAVE_DELAY = 700;
@@ -835,12 +836,21 @@ export async function initEditorPage(root, params) {
           <button type="button" class="gb-btn small" data-quick="center">${esc(t('ed.center'))}</button>
           <button type="button" class="gb-btn small" data-quick="full">${esc(t('ed.fillScreen'))}</button>
         </div>`)}`;
+    lookDeps(w);
+  }
+
+  /** 0.11.0: esconde os campos que não valem (cor/espessura da borda só com a borda ligada etc.). */
+  function lookDeps(w) {
+    const box = $('[data-props]');
+    applyLookDeps(box, w.props, 'prop');
+    const af = box.querySelector('[data-alert-form]');
+    if (af && w.type === 'alert' && alertEd.settings) applyLookDeps(af, alertCfg(w));
   }
 
   // 0.10.2: em que seção do painel fica cada configuração (pelo nome; serve para todos os widgets)
   const openGroups = new Set(['content', 'alerts', 'al-media']);
-  const TEXT_RE = /^(font|fontSize|textColor|nameBold|bold|italic|align|shadow|textOutline|lineHeight|nameColorMode|nameColor|labelColor|nameSize)$/;
-  const LOOK_RE = /^(bg|msgBg|msgBorder|box)|^(radius|padding|gap|accentColor|accent2Color|barColor2?|trackColor|trackOpacity|colorA|colorB|color2|gradient|opacity|borderWidth|borderColor|blur|sceneOpacity|platformBorder|fit|shape)$/;
+  const TEXT_RE = /^(font|fontSize|textColor|nameBold|bold|italic|align|shadow|strokeOn|strokeColor|strokeWidth|lineHeight|nameColorMode|nameColor|labelColor|nameSize)$/;
+  const LOOK_RE = /^(bg|msgBg|msgBorder|box)|^(radius|padding|gap|accentColor|accent2Color|barColor2?|trackColor|trackOpacity|colorA|colorB|color2|gradient|opacity|borderWidth|borderColor|blur|sceneOpacity|platformBorder|barMode|barTwitch|barYoutube|barSolid|barWidth|fit|shape)$/;
   const MEDIA_RE = /^(sounds|sound|volume|muted|loop|tts)$/;
   function propGroup(key, spec, specs) {
     const hasText = Boolean(specs.font);
@@ -903,12 +913,19 @@ export async function initEditorPage(root, params) {
         ${lvField('al.f', 'enabled', ALERT_SPEC.enabled, cfg.enabled)}
         ${groups.map(([g, keys]) => `
           <details class="ed-sub ed-wide" data-grp="al-${g}" ${openGroups.has(`al-${g}`) ? 'open' : ''}><summary>${esc(t(`al.group.${g}`))}</summary>
-            <div class="ed-props-grid">${keys.map((k) => lvField('al.f', k, ALERT_SPEC[k], cfg[k])).join('')}</div>
+            <div class="ed-props-grid">${keys.map((k) => lvField('al.f', k, ALERT_SPEC[k], cfg[k])).join('')}
+              ${g === 'media' ? `<p class="auth-small ed-wide" data-def-sound>${esc(defSoundText(cfg))}</p>
+              <button type="button" class="gb-btn small" data-hear-def>▶ ${esc(t('al.defSoundHear'))}</button>` : ''}</div>
           </details>`).join('')}
         <p class="auth-small ed-wide"><a href="#alertas">${esc(t('ed.alertMore'))}</a></p>
       </div>
       </details>`;
   }
+  // 0.10.8: qual som o alerta toca (escolhido, padrão do tipo ou nenhum)
+  function defSoundText(cfg) {
+    return cfg.sound ? t('al.defSoundOwn') : cfg.noSound ? t('al.defSoundOff') : t('al.defSound', { n: t(`al.type.${alertEd.type}`) });
+  }
+
   function alertChanged(ev) {
     const w = selected && widget(selected);
     if (!w || w.type !== 'alert' || !alertEd.settings) return;
@@ -918,6 +935,9 @@ export async function initEditorPage(root, params) {
       return;
     }
     if (!readField(ev.target, ALERT_SPEC, alertCfg(w))) return;
+    lookDeps(w);
+    const ds = $('[data-def-sound]');
+    if (ds) ds.textContent = defSoundText(alertCfg(w));
     // a prévia do editor e o OBS usam a configuração nova
     const base = (channelState.config && channelState.config.config) || {};
     const msg = { t: 'config', config: { ...base, alerts: alertEd.settings.alerts } };
@@ -938,6 +958,7 @@ export async function initEditorPage(root, params) {
   $('[data-props]').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-quick]');
     const w = selected && widget(selected);
+    if (w && w.type === 'alert' && ev.target.closest('[data-hear-def]') && alertEd.settings) { playDefaultSound(alertEd.type, alertCfg(w).volume ?? 70); return; } // 0.10.8
     if (!b || !w) return;
     const q = b.dataset.quick;
     if (q === 'dup') { addWidget(w.type, w); return; }
@@ -971,6 +992,7 @@ export async function initEditorPage(root, params) {
       const raw = spec.type === 'bool' ? input.checked : input.value;
       if (spec.type === 'number' && input.value === '') return;
       w.props[k] = cleanProp(spec, raw);
+      lookDeps(w);
     } else return;
     redraw();
     commit(false);

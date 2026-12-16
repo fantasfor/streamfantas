@@ -302,13 +302,21 @@ export function mountViewers(root, ctx) {
     if (['all', 'both', 'twitch'].includes(p.vwShow)) parts.push(['twitch', num(v.twitch)]);
     if (['all', 'both', 'youtube'].includes(p.vwShow)) parts.push(['youtube', num(v.youtube)]);
     if (['all', 'sum'].includes(p.vwShow)) parts.push(['sum', v.twitch === null && v.youtube === null ? '—' : nf(total)]);
-    const s = parts.map((x) => x.join(':')).join('|');
+    // 0.11.0: no modo "Só o total", visual escolhido: bolinha vermelha, ícones do YouTube e da Twitch, ou só o número
+    const sumStyle = p.vwShow === 'sum' ? (p.vwSumStyle || 'dot') : 'dot';
+    const s = `${sumStyle}#${parts.map((x) => x.join(':')).join('|')}`;
     if (s === sig) return;
     sig = s;
     value.textContent = '';
     for (const [k, n] of parts) {
       const item = el('span', `ow-vw-item ow-vw-${k}`);
-      if (k === 'sum') {
+      if (k === 'sum' && sumStyle === 'icons') {
+        const icons = el('span', 'ow-vw-icons');
+        icons.append(platformIcon('youtube'), platformIcon('twitch'));
+        item.appendChild(icons);
+      } else if (k === 'sum' && sumStyle === 'plain') {
+        // só o número
+      } else if (k === 'sum') {
         // 0.10.5: bolinha vermelha de "ao vivo" ao lado do total (apagada quando não há número)
         const dot = el('span', `ow-vw-live${n === '—' ? ' off' : ''}`);
         dot.setAttribute('aria-hidden', 'true');

@@ -99,6 +99,30 @@ export function applyDeps(container, deps, obj) {
   }
 }
 
+/**
+ * 0.11.0: campos que só aparecem quando valem (borda nas letras, barra do chat, visual do total).
+ * attr: 'k' (formulários das páginas) ou 'prop' (painel do editor). Só mexe nos campos que o objeto tem.
+ */
+const LOOK_DEPS = {
+  strokeColor: ['strokeOn', (o) => o.strokeOn],
+  strokeWidth: ['strokeOn', (o) => o.strokeOn],
+  barMode: ['platformBorder', (o) => o.platformBorder],
+  barWidth: ['platformBorder', (o) => o.platformBorder],
+  barTwitch: ['platformBorder', (o) => o.platformBorder && o.barMode === 'platform'],
+  barYoutube: ['platformBorder', (o) => o.platformBorder && o.barMode === 'platform'],
+  barSolid: ['platformBorder', (o) => o.platformBorder && o.barMode === 'solid'],
+  vwSumStyle: ['vwShow', (o) => o.vwShow === 'sum'],
+};
+export function applyLookDeps(container, obj, attr = 'k') {
+  if (!container || !obj) return;
+  for (const [k, [need, ok]] of Object.entries(LOOK_DEPS)) {
+    if (!(need in obj) || !(k in obj)) continue;
+    const input = container.querySelector(`[data-${attr}="${k}"]`);
+    const label = input && (input.closest('label') || input.closest('.ed-field'));
+    if (label) label.hidden = !ok(obj);
+  }
+}
+
 export function noticer(box) {
   const n = box.querySelector('.lv-notice');
   let timer = null;

@@ -89,6 +89,10 @@ export function historyBar({ get, set, saver }) {
   paint();
   return {
     el,
+    /** 0.11.0: fecha agora o passo em andamento (o "Desfazer" de um aviso volta exatamente até aqui). */
+    mark() { record(true); },
+    /** 0.11.0: desfaz o último passo (ex.: botão "Desfazer" de um aviso). */
+    back() { travel(undo, redo); },
     reset() {
       clearTimeout(timer);
       undo = [];

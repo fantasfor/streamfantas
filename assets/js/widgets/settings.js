@@ -57,6 +57,7 @@ export const ALERT_SPEC = {
   image: { type: 'url', max: 600, def: '', media: 'visual' }, // 0.10.0: imagem ou vídeo (MP4/WEBM)
   imageSize: num(0, 0, 800, 10), // 0 = tamanho automático
   sound: { type: 'url', max: 600, def: '', media: 'audio' },
+  noSound: bool(false), // 0.10.8: sem som escolhido toca o som padrão do tipo; marcado = silêncio
   volume: num(70, 0, 100, 5),
   duration: num(6, 2, 30),
   animIn: { type: 'select', options: ['fade', 'slideDown', 'slideUp', 'zoom', 'bounce', 'none'], def: 'zoom' },
@@ -66,6 +67,10 @@ export const ALERT_SPEC = {
   textColor: { type: 'color', def: '#ffffff' },
   accentColor: { type: 'color', def: '#a970ff' },
   textShadow: bool(true),
+  // 0.11.0: borda nas letras
+  strokeOn: bool(false),
+  strokeColor: { type: 'color', def: '#000000' },
+  strokeWidth: { ...num(2, 1, 10), unit: 'px' },
   tts: bool(false),
   // 0.10.2: frase falada no alerta, com as mesmas variáveis do texto (ex.: "{nome} começou a seguir"). Vazia = não fala.
   ttsText: { type: 'text', max: 200, def: '' },
@@ -77,9 +82,9 @@ export const ALERT_SPEC = {
 
 // Fase 6: o formulário de cada alerta separado em grupos
 export const ALERT_GROUPS = {
-  media: ['image', 'imageSize', 'sound', 'volume'],
+  media: ['image', 'imageSize', 'sound', 'noSound', 'volume'], // 0.10.8: noSound
   // 0.10.4: a frase falada (com voz e velocidade) fica logo abaixo do texto; sem grupo "Voz" separado
-  text: ['text', 'ttsText', 'ttsVoice', 'ttsRate', 'ttsEffect', 'showMessage', 'tts', 'font', 'fontSize', 'textColor', 'accentColor', 'textShadow'],
+  text: ['text', 'ttsText', 'ttsVoice', 'ttsRate', 'ttsEffect', 'showMessage', 'tts', 'font', 'fontSize', 'textColor', 'accentColor', 'textShadow', 'strokeOn', 'strokeColor', 'strokeWidth'],
   anim: ['animIn', 'animOut', 'duration'],
 };
 
@@ -160,9 +165,13 @@ export const POINTS_SPEC = {
   vitTextColor: { type: 'color', def: '#f3eefc' },
   vitAccentColor: { type: 'color', def: '#a970ff' },
   vitFont: { type: 'font', def: 'Inter' },
+  // 0.11.0: borda nas letras da vitrine
+  vitStrokeOn: bool(false),
+  vitStrokeColor: { type: 'color', def: '#000000' },
+  vitStrokeWidth: { ...num(1, 1, 6), unit: 'px' },
 };
 /** 0.10.1: campos do visual da vitrine (a vitrine pública recebe só estes). */
-export const VIT_LOOK_KEYS = ['vitCustom', 'vitBgColor', 'vitBgImage', 'vitBgImageOpacity', 'vitCardColor', 'vitCardOpacity', 'vitTextColor', 'vitAccentColor', 'vitFont'];
+export const VIT_LOOK_KEYS = ['vitCustom', 'vitBgColor', 'vitBgImage', 'vitBgImageOpacity', 'vitCardColor', 'vitCardOpacity', 'vitTextColor', 'vitAccentColor', 'vitFont', 'vitStrokeOn', 'vitStrokeColor', 'vitStrokeWidth'];
 
 export const STORE_ITEM_SPEC = {
   enabled: bool(true),

@@ -28,6 +28,14 @@ const P = {
   bool: (def) => ({ type: 'bool', def }),
 };
 
+/** 0.11.0: borda nas letras (contorno), igual em todo widget com texto. */
+export const STROKE_PROPS = {
+  strokeOn: { type: 'bool', def: false },
+  strokeColor: { type: 'color', def: '#000000' },
+  strokeWidth: { type: 'number', def: 2, min: 1, max: 10, step: 1, unit: 'px' },
+};
+const stroke = () => ({ ...STROKE_PROPS });
+
 export const WIDGETS = {
   chat: {
     phase: 2,
@@ -42,7 +50,7 @@ export const WIDGETS = {
       showPlatform: P.bool(true),
       showBadges: P.bool(true),
       maxMessages: { type: 'number', def: 12, min: 1, max: 50, step: 1 },
-      hideAfter: { type: 'number', def: 0, min: 0, max: 600, step: 5 },
+      hideAfter: { type: 'number', def: 10, min: 0, max: 600, step: 1 }, // 0.11.0: some após 10 s (0 = não some)
       direction: { type: 'select', options: ['bottom', 'top'], def: 'bottom' },
       animation: { type: 'select', options: ['slide', 'fade', 'none'], def: 'slide' },
       msgBgColor: P.color('#0c0a10'),
@@ -57,8 +65,14 @@ export const WIDGETS = {
       radius: { type: 'number', def: 10, min: 0, max: 40, step: 1 },
       padding: { type: 'number', def: 10, min: 0, max: 40, step: 1 },
       gap: { type: 'number', def: 6, min: 0, max: 40, step: 1 },
-      textOutline: P.bool(false),
+      ...stroke(), // 0.11.0: substitui o antigo textOutline (migrado em sanitizeWidget)
       platformBorder: P.bool(true),
+      // 0.11.0: cor da barra à esquerda da mensagem
+      barMode: { type: 'select', options: ['platform', 'user', 'solid'], def: 'platform' },
+      barTwitch: P.color('#a970ff'),
+      barYoutube: P.color('#ff4f4f'),
+      barSolid: P.color('#a970ff'),
+      barWidth: { type: 'number', def: 4, min: 1, max: 16, step: 1, unit: 'px' },
       inline: P.bool(true),
       hideCommands: P.bool(false),
       hideBots: P.bool(false),
@@ -91,6 +105,7 @@ export const WIDGETS = {
       italic: P.bool(false),
       align: { type: 'select', options: ['left', 'center', 'right'], def: 'center' },
       shadow: P.bool(true),
+      ...stroke(),
       bgColor: P.color('#0c0a10'),
       bgOpacity: P.pct(0),
     },
@@ -121,6 +136,7 @@ export const WIDGETS = {
       color: P.color('#ffffff'),
       labelColor: P.color('#a970ff'),
       shadow: P.bool(true),
+      ...stroke(),
       bgColor: P.color('#0c0a10'),
       bgOpacity: P.pct(0),
     },
@@ -146,6 +162,7 @@ export const WIDGETS = {
       fontSize: P.size(22, 10, 64),
       color: P.color('#ffffff'),
       accentColor: P.color('#a970ff'),
+      ...stroke(),
       bgColor: P.color('#0c0a10'),
       bgOpacity: P.pct(55),
     },
@@ -192,6 +209,7 @@ export const WIDGETS = {
       barColor2: P.color('#ff4f9a'),
       trackColor: P.color('#0c0a10'),
       trackOpacity: P.pct(70),
+      ...stroke(),
       celebrate: P.bool(true),
     },
   },
@@ -207,6 +225,7 @@ export const WIDGETS = {
       fontSize: P.size(24, 10, 72),
       color: P.color('#ffffff'),
       accentColor: P.color('#ffd166'),
+      ...stroke(),
       bgColor: P.color('#0c0a10'),
       bgOpacity: P.pct(55),
     },
@@ -225,6 +244,7 @@ export const WIDGETS = {
       color: P.color('#ffffff'),
       accentColor: P.color('#a970ff'),
       accent2Color: P.color('#ff4f5e'),
+      ...stroke(),
       bgColor: P.color('#0c0a10'),
       bgOpacity: P.pct(80),
     },
@@ -242,6 +262,7 @@ export const WIDGETS = {
       colorA: P.color('#a970ff'),
       colorB: P.color('#ff4f5e'),
       confetti: P.bool(true),
+      ...stroke(),
       // 0.7.0: efeitos sonoros gerados no próprio OBS (golpes, tiros, motor, vitória)
       sound: P.bool(true),
       volume: { type: 'number', def: 50, min: 0, max: 100, step: 5 },
@@ -278,6 +299,7 @@ export const WIDGETS = {
       bgColor: P.color('#0c0a10'),
       bgOpacity: P.pct(70),
       shadow: P.bool(true),
+      ...stroke(),
     },
   },
   video: {
@@ -323,6 +345,7 @@ export const WIDGETS = {
       barColor: P.color('#a970ff'),
       accentColor: P.color('#ffd166'),
       trackColor: P.color('#0c0a10'),
+      ...stroke(),
       bgColor: P.color('#0c0a10'),
       bgOpacity: P.pct(75),
       radius: { type: 'number', def: 14, min: 0, max: 40, step: 1 },
@@ -354,6 +377,8 @@ export const WIDGETS = {
     size: [460, 90],
     props: {
       vwShow: { type: 'select', options: ['both', 'sum', 'all', 'twitch', 'youtube'], def: 'all' },
+      // 0.11.0: visual do modo "Só o total": bolinha vermelha (ao vivo) ou os ícones das duas plataformas
+      vwSumStyle: { type: 'select', options: ['dot', 'icons', 'plain'], def: 'dot' },
       lbTitle: { type: 'text', max: 60, def: 'Assistindo' },
       showPlatform: P.bool(true),
       ...labelLook(),
@@ -389,6 +414,7 @@ function labelLook() {
     bgOpacity: P.pct(60),
     radius: { type: 'number', def: 12, min: 0, max: 40, step: 1 },
     shadow: P.bool(true),
+    ...stroke(),
     lbAnim: P.bool(true),
   };
 }
@@ -501,6 +527,8 @@ export function sanitizeWidget(raw) {
   const props = {};
   const src = raw.props && typeof raw.props === 'object' ? raw.props : {};
   for (const [k, spec] of Object.entries(def.props)) props[k] = cleanProp(spec, src[k]);
+  // 0.11.0: o antigo "Contorno preto no texto" do chat vira a borda nas letras (preta, 2 px)
+  if (raw.type === 'chat' && src.textOutline === true && src.strokeOn === undefined) Object.assign(props, { strokeOn: true, strokeColor: '#000000', strokeWidth: 2 });
   return {
     id,
     type: raw.type,

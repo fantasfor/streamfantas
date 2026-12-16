@@ -15,7 +15,7 @@
 .ow-chat-list.ow-top { flex-direction: column-reverse; justify-content: flex-end; }
 .ow-msg { padding: 0.25em 0.5em; border-radius: 0.35em; word-wrap: break-word; overflow-wrap: anywhere; transition: opacity .6s ease; }
 .ow-msg.ow-highlight { box-shadow: inset 0.2em 0 0 #ffd166; }
-.ow-msg.ow-gone { opacity: 0; }
+.ow-msg.ow-gone { animation: none; opacity: 0; transition: opacity .5s; } /* 0.11.0: sem animation:none a animação de entrada segurava a mensagem visível */
 .ow-name { font-weight: 700; margin-right: 0.4em; }
 .ow-name::after { content: ':'; color: inherit; opacity: .7; }
 .ow-events .ow-name::after { content: ''; }
@@ -227,3 +227,8 @@ video.ow-alert-img { display: block; }
 .ow-vw-live { display: inline-block; width: 0.55em; height: 0.55em; border-radius: 50%; background: #ff2d2d; margin-right: 0.4em; box-shadow: 0 0 0 0 rgba(255,45,45,.6); animation: ow-vw-pulse 1.6s ease-out infinite; flex: none; }
 .ow-vw-live.off { background: #777; animation: none; }
 @keyframes ow-vw-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,45,45,.6); } 70% { box-shadow: 0 0 0 0.35em rgba(255,45,45,0); } 100% { box-shadow: 0 0 0 0 rgba(255,45,45,0); } }
+
+/* 0.11.0: ícones do YouTube e da Twitch antes do total; a borda nas letras não pega em etiquetas, valores e ícones */
+.ow-vw-icons { display: inline-flex; align-items: center; gap: .25em; margin-right: .35em; }
+.ow-vw-icons .ow-plat { margin: 0; }
+.ow-badge, .ow-amount, .ow-plat, .ow-emote { -webkit-text-stroke: 0; }

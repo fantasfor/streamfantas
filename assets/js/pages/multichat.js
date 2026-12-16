@@ -6,21 +6,21 @@ import { connectRealtime } from '../realtime.js';
 import { onLeavePage } from '../page-life.js';
 import { needLoginHtml, wireDevLogin } from './need-login.js';
 import {
-  eventPhrase, safeEmote, nameColor, platformIcon, badgeLabel, badgesNode, renderOverlay, paintChatRow, paintChatName, paintChatBox,
+  eventPhrase, safeEmote, nameColor, platformIcon, badgeLabel, badgesNode, renderOverlay, paintChatRow, paintChatName, paintChatBox, applyStroke,
 } from '../widgets/render.js';
 import { wireMediaButtons } from './media-picker.js';
 import { LOGO } from '../icons.js';
 import { WIDGETS } from '../widgets/schema.js';
-import { fieldHtml, readField } from './live-common.js';
+import { fieldHtml, readField, applyLookDeps } from './live-common.js';
 import { overlayUrl } from './editor.js';
 import { mountObsBar } from './obs-bar.js';
 import { historyBar, replaceContents } from '../history-bar.js';
 
 // Fase 6: opções do chat em grupos na seção "Aparência no OBS"
 const CHAT_GROUPS = {
-  text: ['font', 'fontSize', 'textColor', 'lineHeight', 'textOutline', 'shadow'],
+  text: ['font', 'fontSize', 'textColor', 'lineHeight', 'shadow', 'strokeOn', 'strokeColor', 'strokeWidth'], // 0.11.0: borda nas letras
   names: ['nameColorMode', 'nameColor', 'nameBold', 'showPlatform', 'showBadges'],
-  box: ['msgBgColor', 'msgBgOpacity', 'radius', 'padding', 'gap', 'msgBorderWidth', 'msgBorderColor', 'msgBorderOpacity', 'platformBorder', 'inline'],
+  box: ['msgBgColor', 'msgBgOpacity', 'radius', 'padding', 'gap', 'msgBorderWidth', 'msgBorderColor', 'msgBorderOpacity', 'platformBorder', 'barMode', 'barTwitch', 'barYoutube', 'barSolid', 'barWidth', 'inline'], // 0.11.0: cor da barra
   // 0.10.1: a caixa inteira do chat (fundo, imagem de fundo e borda)
   panel: ['bgColor', 'bgOpacity', 'bgImage', 'bgImageFit', 'bgImageOpacity', 'boxRadius', 'boxPadding', 'boxBorderWidth', 'boxBorderColor', 'boxBorderImage', 'boxBorderSlice'],
   behavior: ['platforms', 'maxMessages', 'hideAfter', 'direction', 'animation', 'hideCommands', 'hideBots', 'botNames'],
@@ -199,9 +199,11 @@ export async function initMultichatPage(root, params) {
       list.style.lineHeight = String((p.lineHeight || 130) / 100);
       list.style.gap = `${Math.min(p.gap, 16)}px`;
       list.style.textShadow = p.shadow ? '0 1px 2px rgba(0,0,0,.85)' : 'none';
+      applyStroke(list, p.strokeOn, p.strokeColor, Math.min(3, p.strokeWidth)); // 0.11.0
       paintChatBox(listWrap, p);
     } else {
       ['fontFamily', 'fontSize', 'color', 'lineHeight', 'gap', 'textShadow'].forEach((k) => { list.style[k] = ''; });
+      applyStroke(list, false);
       paintChatBox(listWrap, { bgOpacity: 0 });
     }
     const note = box.querySelector('[data-list-look]');
@@ -435,6 +437,7 @@ export async function initMultichatPage(root, params) {
       const input = box.querySelector(`[data-look-form] [data-k="${k}"]`);
       if (input) input.closest('label').hidden = !ok(look.widget.props);
     }
+    applyLookDeps(box.querySelector('[data-look-form]'), look.widget.props); // 0.11.0
   }
 
   function renderLookForm() {

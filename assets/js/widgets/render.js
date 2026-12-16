@@ -6,6 +6,7 @@
 import { LOGO } from '../icons.js';
 import { STAGE, safeImageUrl, safeFrameUrl } from './schema.js';
 import { pickVariation, alertVars, fillTemplate, sanitizeSettings, alertTypesFor, alertTypeOf } from './settings.js';
+import { playDefaultSound } from '../alert-sounds.js'; // 0.10.8
 import { createGameView } from '../games/view.js';
 import { revealMs } from '../games/giveaway-spec.js';
 import { mountPoll, mountEmotes, mountViewers, mountLabel, LABEL_TYPES } from './render-fase8.js';
@@ -104,7 +105,14 @@ function applyBox(node, p) {
 }
 
 const SHADOW = '0 2px 4px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9)';
-const OUTLINE = '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000';
+/**
+ * 0.11.0: borda nas letras. O traço é desenhado por trás do preenchimento (paint-order), por isso a largura
+ * pedida vale o dobro no CSS. Vale para tudo dentro do nó (herda).
+ */
+export function applyStroke(node, on, color, width) {
+  node.style.webkitTextStroke = on ? `${(Number(width) || 2) * 2}px ${color || '#000000'}` : '';
+  node.style.paintOrder = on ? 'stroke fill' : '';
+}
 const PLATFORM_COLOR = { twitch: '#a970ff', youtube: '#ff4f4f' };
 
 /** Texto puro de uma mensagem do chat (para esconder comandos). */
@@ -145,7 +153,10 @@ export function paintChatRow(row, e, p) {
   row.style.padding = `${Math.round(p.padding * 0.5)}px ${p.padding}px`;
   // 0.10.1: borda em volta da mensagem
   row.style.border = p.msgBorderWidth > 0 ? `${p.msgBorderWidth}px solid ${rgba(p.msgBorderColor, p.msgBorderOpacity ?? 60)}` : '';
-  row.style.boxShadow = p.platformBorder ? `inset 4px 0 0 ${PLATFORM_COLOR[e.platform] || PLATFORM_COLOR.twitch}` : '';
+  // 0.11.0: barra à esquerda com a cor da plataforma (configurável), do nome de quem mandou ou uma cor só
+  const bar = p.barMode === 'user' ? nameColor(e.user) : p.barMode === 'solid' ? (p.barSolid || PLATFORM_COLOR.twitch)
+    : e.platform === 'youtube' ? (p.barYoutube || PLATFORM_COLOR.youtube) : (p.barTwitch || PLATFORM_COLOR.twitch);
+  row.style.boxShadow = p.platformBorder ? `inset ${p.barWidth || 4}px 0 0 ${bar}` : '';
 }
 
 /** Cor e peso do nome. */
@@ -189,6 +200,7 @@ function mountChat(root, ctx) {
   root.appendChild(list);
   let p = {};
   let items = [];
+  const arrived = new Map(); // 0.11.0: id -> quando chegou (some após "hideAfter" contado da chegada, mesmo redesenhando)
 
   function messageNode(e, animate) {
     const L = TEXT[ctx.lang] || TEXT.pt;
@@ -228,7 +240,10 @@ function mountChat(root, ctx) {
     row.appendChild(text);
     // 0.10.0: as mensagens de exemplo da prévia não somem (senão a prévia fica vazia ao mexer na aparência)
     if (p.hideAfter > 0 && !isSample(e)) {
-      row.dataset.hideAt = String(Date.now() + p.hideAfter * 1000);
+      if (!arrived.has(e.id)) arrived.set(e.id, Date.now());
+      const at = arrived.get(e.id) + p.hideAfter * 1000;
+      row.dataset.hideAt = String(at);
+      if (at < Date.now()) row.classList.add('ow-gone');
     }
     return row;
   }
@@ -268,9 +283,10 @@ function mountChat(root, ctx) {
     }
     if (!accepts(e) || items.some((x) => x.id === e.id)) return;
     items.push(e);
+    arrived.set(e.id, Date.now());
     list.appendChild(messageNode(e, animate));
     while (items.length > p.maxMessages) {
-      items.shift();
+      arrived.delete(items.shift().id);
       if (list.firstChild) list.firstChild.remove();
     }
   }
@@ -288,7 +304,7 @@ function mountChat(root, ctx) {
       root.style.fontFamily = `'${p.font}', sans-serif`;
       root.style.fontSize = `${p.fontSize}px`;
       root.style.color = p.textColor;
-      root.style.textShadow = [p.textOutline ? OUTLINE : '', p.shadow ? SHADOW : ''].filter(Boolean).join(', ') || 'none';
+      root.style.textShadow = p.shadow ? SHADOW : 'none';
       root.style.lineHeight = String((p.lineHeight || 130) / 100);
       paintChatBox(root, p);
       list.style.gap = `${p.gap}px`;
@@ -596,6 +612,7 @@ function mountAlert(root, ctx) {
       box.appendChild(i);
     }
     if (cfg.textShadow === false) box.classList.add('ow-al-noshadow');
+    applyStroke(box, cfg.strokeOn, cfg.strokeColor, cfg.strokeWidth); // 0.11.0
     const body = el('div', 'ow-alert-body');
     const title = el('div', 'ow-alert-title');
     title.style.fontSize = `${cfg.fontSize}px`;
@@ -611,6 +628,13 @@ function mountAlert(root, ctx) {
     }
     box.appendChild(body);
     return box;
+  }
+
+  /** 0.10.8: som escolhido; sem som = o som padrão do tipo (a não ser "Sem som" ou um vídeo, que já tem o som dele). */
+  function alertSound(e, cfg, url) {
+    if (url) return playSound(url, cfg.volume);
+    if (cfg.noSound || (cfg.image && VIDEO_RE.test(cfg.image))) return null;
+    return playDefaultSound(alertTypeOf(e), cfg.volume);
   }
 
   // busy fica ligado do início do alerta até o fim do intervalo depois dele (nada entra por cima)
@@ -649,7 +673,7 @@ function mountAlert(root, ctx) {
     const cfg = pickVariation(base, Number(e.value) || 0);
     // resgate só de som: toca e passa para o próximo
     if (e.kind === 'redeem' && e.mode === 'sound') {
-      if (p.sounds && (!ctx.preview || ctx.previewSound)) playSound(e.sound || cfg.sound, cfg.volume);
+      if (p.sounds && (!ctx.preview || ctx.previewSound)) alertSound(e, cfg, e.sound || cfg.sound);
       setTimeout(next, 300);
       return;
     }
@@ -661,7 +685,7 @@ function mountAlert(root, ctx) {
     let audio = null;
     let voice = null;
     if (!ctx.preview || ctx.previewSound) { // 0.9.0: o botão de som do editor liga os sons na prévia
-      if (p.sounds) audio = playSound(e.kind === 'redeem' && e.sound ? e.sound : cfg.sound, cfg.volume);
+      if (p.sounds) audio = alertSound(e, cfg, e.kind === 'redeem' && e.sound ? e.sound : cfg.sound);
       const value = Number(e.value) || 0;
       // 0.10.2: a frase do alerta (com variáveis) fala sempre que estiver preenchida; a mensagem de quem mandou
       // continua dependendo de "Ligar leitura em voz" e do valor mínimo
@@ -1478,6 +1502,9 @@ export function renderOverlay(stage, overlay, { preview = false, lang = 'pt', pr
         cur.h.update(w);
       }
       place(cur.node, w, i);
+      // 0.11.0: borda nas letras (todo widget com texto tem strokeOn/strokeColor/strokeWidth)
+      const sp = w.props || {};
+      applyStroke(cur.node, sp.strokeOn === true, sp.strokeColor, sp.strokeWidth);
     });
     for (const [id, cur] of handles) {
       if (!keep.has(id)) {

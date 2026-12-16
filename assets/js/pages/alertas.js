@@ -2,6 +2,7 @@
 // leitura em voz e a ligação dos avisos da Twitch (EventSub). Prévia ao vivo com o mesmo desenho do OBS.
 import { mountObsBar } from './obs-bar.js';
 import { speakText, voiceLabel } from '../tts.js';
+import { playDefaultSound } from '../alert-sounds.js'; // 0.10.8
 import { t, getLang } from '../i18n.js';
 import { api, startOAuth } from '../session.js';
 import { esc, errorText } from '../util.js';
@@ -14,7 +15,7 @@ import {
 } from '../widgets/settings.js';
 import { wireMediaButtons } from './media-picker.js';
 import {
-  requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, createOverlay,
+  requireLogin, headHtml, noticer, loadSettings, autoSaver, formHtml, readField, dashRealtime, createOverlay, applyLookDeps,
 } from './live-common.js';
 import { onLeavePage } from '../page-life.js';
 import { setTip } from '../tips.js';
@@ -89,6 +90,10 @@ export async function initAlertsPage(root) {
             <p class="auth-small">${esc(t('al.profileHint'))}</p>
           </div>
           <label class="ed-field al-type-pick"><span>${esc(t('ed.alertType'))}</span><select data-tabs></select></label>
+          <div class="lv-row al-apply-all">
+            <button type="button" class="gb-btn small" data-apply-all>${esc(t('al.applyAll'))}</button>
+            <label class="ed-check"><input type="checkbox" data-apply-media> ${esc(t('al.applyAllMedia'))}</label>
+          </div>
           <div class="lv-preview-wrap"><div class="lv-preview" data-preview></div></div>
           <div class="lv-row lv-test">
             <button type="button" class="gb-btn small primary" data-test>${esc(t('al.test'))}</button>
@@ -255,7 +260,8 @@ export async function initAlertsPage(root) {
             ${voiceBox()}
             ${formHtml('al.f', ALERT_SPEC, cfg, keys.filter((k, i) => i > keys.indexOf('ttsText') && !VOICE_KEYS.includes(k)))}`
             : formHtml('al.f', ALERT_SPEC, cfg, keys)}
-          ${g === 'media' ? `<p class="auth-small">${esc(t('al.mediaHint'))}</p>` : ''}
+          ${g === 'media' ? `<p class="auth-small">${esc(t('al.mediaHint'))}</p>
+            <div class="al-defsound"><p data-def-sound></p><button type="button" class="gb-btn small" data-hear-def>▶ ${esc(t('al.defSoundHear'))}</button></div>` : ''}
         </fieldset>`).join('')}`;
     const hint = VALUE_HINT[type];
     $('[data-var-hint]').textContent = hint ? t(`al.varHint.${hint}`) : t('al.varNone');
@@ -266,6 +272,16 @@ export async function initAlertsPage(root) {
     $('[data-test-value]').closest('label').hidden = !hint;
     $('[data-test]').hidden = !TESTABLE.includes(type);
     renderVariations();
+    renderDefSound();
+    applyLookDeps($('[data-type-form]'), cfg); // 0.11.0
+  }
+
+  // 0.10.8: qual som este alerta toca (o escolhido, o padrão do tipo ou nenhum)
+  function renderDefSound() {
+    const cfg = cur()[type];
+    const p = $('[data-def-sound]');
+    if (!p) return;
+    p.textContent = cfg.sound ? t('al.defSoundOwn') : cfg.noSound ? t('al.defSoundOff') : t('al.defSound', { n: t(`al.type.${type}`) });
   }
 
   function renderVariations() {
@@ -284,6 +300,36 @@ export async function initAlertsPage(root) {
     saver.schedule();
   }
 
+  // 0.11.0: "Aplicar em todos": copia visual e comportamento deste tipo para os outros tipos do perfil.
+  // Não copia ligado/desligado nem os textos de cada tipo; imagem e som só com a caixa marcada. Pode desfazer.
+  const APPLY_SKIP = ['enabled', 'text', 'ttsText'];
+  $('[data-apply-all]').addEventListener('click', () => {
+    const media = $('[data-apply-media]').checked;
+    const name = t(`al.type.${type}`);
+    if (!window.confirm(t(media ? 'al.applyAllConfirmMedia' : 'al.applyAllConfirm', { n: name }))) return;
+    hist.mark();
+    const types = cur();
+    const src = types[type];
+    let n = 0;
+    for (const [k2, cfg] of Object.entries(types)) {
+      if (k2 === type || !cfg) continue;
+      for (const k of Object.keys(ALERT_SPEC)) {
+        if (APPLY_SKIP.includes(k) || (!media && ALERT_GROUPS.media.includes(k))) continue;
+        cfg[k] = src[k];
+      }
+      n += 1;
+    }
+    changed();
+    hist.mark();
+    const note = box.querySelector('.lv-notice');
+    note.innerHTML = `<div class="notice ok" role="status">${esc(t('al.applyAllDone', { n, name }))} <button type="button" class="gb-btn small" data-apply-undo>${esc(t('al.applyAllUndo'))}</button></div>`;
+    note.querySelector('[data-apply-undo]').addEventListener('click', () => {
+      hist.back();
+      note.innerHTML = '';
+      show(t('al.applyAllUndone'), 'ok');
+    });
+  });
+
   $('[data-tabs]').addEventListener('change', (ev) => {
     type = ev.target.value;
     renderType();
@@ -292,6 +338,8 @@ export async function initAlertsPage(root) {
   $('[data-type-form]').addEventListener('input', (ev) => {
     if (!readField(ev.target, ALERT_SPEC, cur()[type])) return;
     if (ev.target.dataset.k === 'enabled') renderTabs();
+    if (ev.target.dataset.k === 'sound' || ev.target.dataset.k === 'noSound') renderDefSound();
+    applyLookDeps($('[data-type-form]'), cur()[type]); // 0.11.0
     changed();
   });
   $('[data-type-form]').addEventListener('change', (ev) => {
@@ -373,6 +421,7 @@ export async function initAlertsPage(root) {
   });
   // 0.10.4: ouvir a frase falada do alerta, na voz e velocidade dela (variáveis com valores de exemplo)
   $('[data-type-form]').addEventListener('click', async (ev) => {
+    if (ev.target.closest('[data-hear-def]')) { playDefaultSound(type, cur()[type].volume ?? 70); return; } // 0.10.8
     if (!ev.target.closest('[data-phrase-test]')) return;
     const g = alerts.global;
     const cfg = cur()[type];

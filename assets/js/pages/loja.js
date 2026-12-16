@@ -121,6 +121,8 @@ export async function initStorePage(root) {
   // 0.10.1: visual da vitrine pública, com uma prévia pequena (2 primeiros itens)
   const LOOK_DEPS = Object.fromEntries(VIT_LOOK_KEYS.filter((k) => k !== 'vitCustom').map((k) => [k, (o) => o.vitCustom]));
   LOOK_DEPS.vitBgImageOpacity = (o) => o.vitCustom && Boolean(o.vitBgImage);
+LOOK_DEPS.vitStrokeColor = (o) => o.vitCustom && o.vitStrokeOn; // 0.11.0
+LOOK_DEPS.vitStrokeWidth = (o) => o.vitCustom && o.vitStrokeOn;
   function renderLookPreview() {
     const prev = $('[data-look-prev]');
     applyDeps($('[data-look-panel]'), LOOK_DEPS, points);
