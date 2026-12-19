@@ -12,7 +12,7 @@ import { needLoginHtml, wireDevLogin } from './need-login.js';
 import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
 import { WIDGETS, FONTS, STAGE, MAX_WIDGETS, newWidget, cleanProp } from '../widgets/schema.js';
 import { mediaButtonsHtml, wireMediaButtons } from './media-picker.js';
-import { PRESETS, presetWidgets } from '../widgets/presets.js'; // 0.5.4: pacote Pirâmide Azul
+import { PRESETS, PARCH, presetWidgets } from '../widgets/presets.js'; // 0.5.4: Pirâmide Azul; 0.5.5: Pergaminho
 import { isPctField, sliderHtml } from '../slider.js';
 import { ALERT_TYPES, ALERT_SPEC, ALERT_GROUPS, ALERT_HAS_MESSAGE, alertTypesFor } from '../widgets/settings.js';
 import { fieldHtml as lvField, readField, loadSettings, autoSaver, applyLookDeps } from './live-common.js';
@@ -109,6 +109,7 @@ export async function initEditorPage(root, params) {
           <div class="ed-inline">
             <select data-template aria-labelledby="ed-new-label">
               ${['starter', 'chat', 'giveaway', 'labels', 'poll', 'emotes', 'blank'].map((k) => `<option value="${k}">${esc(t(`ed.tpl.${k}`))}</option>`).join('')}
+              <optgroup label="${esc(t('ed.tpl.parchGroup'))}">${['parch-all', ...PARCH].map((k) => `<option value="${k}">${esc(t(`ed.tpl.${k}`))}</option>`).join('')}</optgroup>
               <optgroup label="${esc(t('ed.tpl.pyrGroup'))}">${['pyr-all', ...PRESETS].map((k) => `<option value="${k}">${esc(t(`ed.tpl.${k}`))}</option>`).join('')}</optgroup>
             </select>
             <button type="button" class="gb-btn small primary" data-new>${esc(t('ed.create'))}</button>
@@ -404,8 +405,8 @@ export async function initEditorPage(root, params) {
     const tpl = $('[data-template]');
     const template = tpl.value;
     // 0.5.4: modelos Pirâmide Azul: cria em branco e salva os widgets prontos ("pyr-all" cria os 4)
-    if (template === 'pyr-all' || PRESETS.includes(template)) {
-      const kinds = template === 'pyr-all' ? PRESETS : [template];
+    if (template === 'pyr-all' || template === 'parch-all' || PRESETS.includes(template) || PARCH.includes(template)) {
+      const kinds = template === 'pyr-all' ? PRESETS : template === 'parch-all' ? PARCH : [template];
       let lastId = '';
       for (const kind of kinds) {
         const made = await api('/api/overlays', { method: 'POST', body: { name: t(`ed.tpl.${kind}`).slice(0, 60), template: 'blank' } });

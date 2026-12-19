@@ -519,3 +519,20 @@ Object.assign(EN, {
   'ed.tpl.pyr-start': 'Pyramid: Starting',
   'ed.tpl.pyr-end': 'Pyramid: Ending',
 });
+// 0.5.5: pacote Pergaminho Fantasfor (visual do logo: papel antigo, fogo de tinta, dragão vermelho)
+Object.assign(PT, {
+  'ed.tpl.parchGroup': 'Pergaminho Fantasfor (pacote pronto)',
+  'ed.tpl.parch-all': 'Pergaminho: as 4 de uma vez',
+  'ed.tpl.parch-game': 'Pergaminho: Jogando',
+  'ed.tpl.parch-cam': 'Pergaminho: Webcam e chat',
+  'ed.tpl.parch-start': 'Pergaminho: Começando',
+  'ed.tpl.parch-end': 'Pergaminho: Terminando',
+});
+Object.assign(EN, {
+  'ed.tpl.parchGroup': 'Fantasfor Parchment (ready pack)',
+  'ed.tpl.parch-all': 'Parchment: all 4 at once',
+  'ed.tpl.parch-game': 'Parchment: Gaming',
+  'ed.tpl.parch-cam': 'Parchment: Webcam and chat',
+  'ed.tpl.parch-start': 'Parchment: Starting',
+  'ed.tpl.parch-end': 'Parchment: Ending',
+});

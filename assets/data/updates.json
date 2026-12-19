@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.5.5",
+    "date": "2026-12-19",
+    "pt": {
+      "added": [
+        "Editor de overlays: novo pacote pronto Pergaminho Fantasfor, no visual do logo: papel antigo com bordas queimadas, fogo de tinta preta, dragão vermelho e desenhos a tinta. São 4 overlays (Jogando, Webcam e chat, Começando e Terminando), todas com chat e alertas. Escolha em Novo overlay; a opção \"as 4 de uma vez\" cria todas"
+      ]
+    },
+    "en": {
+      "added": [
+        "Overlay editor: new ready-made Fantasfor Parchment pack, in the logo's look: old paper with burnt edges, black ink fire, a red dragon and ink drawings. 4 overlays (Gaming, Webcam and chat, Starting and Ending), all with chat and alerts. Pick it in New overlay; the \"all 4 at once\" option creates them all"
+      ]
+    }
+  },  {
     "version": "0.5.4",
     "date": "2026-12-19",
     "pt": {
