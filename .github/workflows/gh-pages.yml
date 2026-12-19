@@ -33,7 +33,7 @@ jobs:
       - name: Montar a pasta do site
         run: |
           mkdir _site
-          cp -r index.html overlay.html privacidade.html .nojekyll assets components pages _site/
+          cp -r index.html overlay.html privacidade.html sitemap.xml .nojekyll assets components pages _site/
 
       # a CSP do PC libera o Worker de teste (porta 8787); no site publicado esses endereços saem
       - name: Tirar da CSP os endereços de teste local
