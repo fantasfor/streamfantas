@@ -24,6 +24,8 @@ const STRINGS = {
   pt: {
     'site.tagline': 'Overlay para lives',
     'site.otherWikis': 'Outros sites Fantasfor',
+    'site.sbCollapse': 'Recolher a barra lateral',
+    'site.sbExpand': 'Expandir a barra lateral',
     'site.lang': 'Idioma',
     'site.menu': 'Menu',
     'site.loading': 'Carregando...',
@@ -187,6 +189,8 @@ const STRINGS = {
   en: {
     'site.tagline': 'Stream overlays',
     'site.otherWikis': 'Other Fantasfor sites',
+    'site.sbCollapse': 'Collapse sidebar',
+    'site.sbExpand': 'Expand sidebar',
     'site.lang': 'Language',
     'site.menu': 'Menu',
     'site.loading': 'Loading...',

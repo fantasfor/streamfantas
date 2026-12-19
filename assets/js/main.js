@@ -10,6 +10,7 @@ import { runPageCleanup } from './page-life.js';
 import { withVersion } from './site-version.js';
 import { loadVoiceInfo } from './tts.js';
 import { setupPiperUi } from './piper-ui.js';
+import { initSidebarCollapse } from './sidebar-collapse.js';
 
 setupPiperUi(); // 0.10.6: progresso e avisos das vozes locais (Piper)
 
@@ -266,6 +267,8 @@ window.addEventListener('hashchange', () => {
 
 // ------------------------------------------------------------------ início
 async function init() {
+  // 0.5.2: botão de recolher a barra lateral (os ícones do menu já vêm de icons.js)
+  initSidebarCollapse({ key: 'sf-sidebar-collapsed', t, useBg: false });
   const sidebar = document.querySelector('#site-sidebar');
   try {
     sidebar.innerHTML = await fetchHTML('components/sidebar.html');

@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.5.2",
+    "date": "2026-12-19",
+    "pt": {
+      "changed": [
+        "Barra lateral: novo botão ‹ / › na borda para recolher a barra e dar mais espaço à página. Recolhida, ela mostra só os ícones das abas (o nome aparece ao passar o mouse) e a escolha fica salva. No celular continua o botão Menu"
+      ]
+    },
+    "en": {
+      "changed": [
+        "Sidebar: new ‹ / › button on its edge to collapse it and give the page more room. Collapsed, it shows only the tab icons (the name appears on hover) and your choice is saved. On phones the Menu button stays"
+      ]
+    }
+  },
+  {
     "version": "0.5.1",
     "date": "2026-12-19",
     "pt": {
