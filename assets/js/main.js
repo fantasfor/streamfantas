@@ -11,6 +11,7 @@ import { withVersion } from './site-version.js';
 import { loadVoiceInfo } from './tts.js';
 import { setupPiperUi } from './piper-ui.js';
 import { initSidebarCollapse } from './sidebar-collapse.js';
+import { trackPageView } from './analytics.js';
 
 setupPiperUi(); // 0.10.6: progresso e avisos das vozes locais (Piper)
 
@@ -191,6 +192,7 @@ function updateDocumentTitle() {
   const page = currentPageName();
   const link = document.querySelector(`a.nav-link[data-page="${page}"] .nav-label`);
   document.title = page !== 'home' && link ? `${link.textContent.trim()} — StreamFantas` : 'StreamFantas';
+  trackPageView(page, document.title);
 }
 
 async function swapContent(html) {
