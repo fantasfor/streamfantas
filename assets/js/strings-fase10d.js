@@ -502,3 +502,20 @@ Object.assign(EN, {
   'nav.report': 'Report / Suggestion',
   'report.intro': 'Found a bug or have an idea for StreamFantas? Pick below and send it — it takes less than a minute.',
 });
+// 0.5.4: pacote de overlays Pirâmide Azul (modelos do editor: assets/js/widgets/presets.js)
+Object.assign(PT, {
+  'ed.tpl.pyrGroup': 'Pirâmide Azul (pacote pronto)',
+  'ed.tpl.pyr-all': 'Pirâmide Azul: as 4 de uma vez',
+  'ed.tpl.pyr-game': 'Pirâmide: Jogando',
+  'ed.tpl.pyr-cam': 'Pirâmide: Webcam e chat',
+  'ed.tpl.pyr-start': 'Pirâmide: Começando',
+  'ed.tpl.pyr-end': 'Pirâmide: Terminando',
+});
+Object.assign(EN, {
+  'ed.tpl.pyrGroup': 'Blue Pyramid (ready pack)',
+  'ed.tpl.pyr-all': 'Blue Pyramid: all 4 at once',
+  'ed.tpl.pyr-game': 'Pyramid: Gaming',
+  'ed.tpl.pyr-cam': 'Pyramid: Webcam and chat',
+  'ed.tpl.pyr-start': 'Pyramid: Starting',
+  'ed.tpl.pyr-end': 'Pyramid: Ending',
+});

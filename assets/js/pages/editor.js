@@ -12,6 +12,7 @@ import { needLoginHtml, wireDevLogin } from './need-login.js';
 import { renderOverlay, keepChannel, replayChannel } from '../widgets/render.js';
 import { WIDGETS, FONTS, STAGE, MAX_WIDGETS, newWidget, cleanProp } from '../widgets/schema.js';
 import { mediaButtonsHtml, wireMediaButtons } from './media-picker.js';
+import { PRESETS, presetWidgets } from '../widgets/presets.js'; // 0.5.4: pacote Pirâmide Azul
 import { isPctField, sliderHtml } from '../slider.js';
 import { ALERT_TYPES, ALERT_SPEC, ALERT_GROUPS, ALERT_HAS_MESSAGE, alertTypesFor } from '../widgets/settings.js';
 import { fieldHtml as lvField, readField, loadSettings, autoSaver, applyLookDeps } from './live-common.js';
@@ -108,6 +109,7 @@ export async function initEditorPage(root, params) {
           <div class="ed-inline">
             <select data-template aria-labelledby="ed-new-label">
               ${['starter', 'chat', 'giveaway', 'labels', 'poll', 'emotes', 'blank'].map((k) => `<option value="${k}">${esc(t(`ed.tpl.${k}`))}</option>`).join('')}
+              <optgroup label="${esc(t('ed.tpl.pyrGroup'))}">${['pyr-all', ...PRESETS].map((k) => `<option value="${k}">${esc(t(`ed.tpl.${k}`))}</option>`).join('')}</optgroup>
             </select>
             <button type="button" class="gb-btn small primary" data-new>${esc(t('ed.create'))}</button>
           </div>
@@ -401,6 +403,21 @@ export async function initEditorPage(root, params) {
     btn.disabled = true;
     const tpl = $('[data-template]');
     const template = tpl.value;
+    // 0.5.4: modelos Pirâmide Azul: cria em branco e salva os widgets prontos ("pyr-all" cria os 4)
+    if (template === 'pyr-all' || PRESETS.includes(template)) {
+      const kinds = template === 'pyr-all' ? PRESETS : [template];
+      let lastId = '';
+      for (const kind of kinds) {
+        const made = await api('/api/overlays', { method: 'POST', body: { name: t(`ed.tpl.${kind}`).slice(0, 60), template: 'blank' } });
+        if (!made.ok) { btn.disabled = false; show(errorText(made.data.error || 'offline')); if (lastId) await loadList(lastId); return; }
+        lastId = made.data.overlay.id;
+        const saved = await api(`/api/overlays/${encodeURIComponent(lastId)}/save`, { method: 'POST', body: { name: made.data.overlay.name, widgets: presetWidgets(kind) } });
+        if (!saved.ok) { btn.disabled = false; show(errorText(saved.data.error || 'offline')); await loadList(lastId); return; }
+      }
+      btn.disabled = false;
+      await loadList(lastId);
+      return;
+    }
     const name = { starter: 'Overlay', chat: 'Chat', blank: 'Overlay' }[template] || tpl.options[tpl.selectedIndex].textContent.trim() || 'Overlay';
     const r = await api('/api/overlays', { method: 'POST', body: { name: `${name} ${overlays.length + 1}`.slice(0, 60), template } });
     btn.disabled = false;

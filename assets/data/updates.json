@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.5.4",
+    "date": "2026-12-19",
+    "pt": {
+      "added": [
+        "Editor de overlays: novo pacote pronto Pirâmide Azul, em visual azul tecnológico, com 4 overlays: Jogando, Webcam e chat, Começando e Terminando. Todas já vêm com chat e alertas. Escolha em Novo overlay; a opção \"as 4 de uma vez\" cria todas"
+      ]
+    },
+    "en": {
+      "added": [
+        "Overlay editor: new ready-made Blue Pyramid pack, in a blue tech look, with 4 overlays: Gaming, Webcam and chat, Starting and Ending. All come with chat and alerts. Pick it in New overlay; the \"all 4 at once\" option creates them all"
+      ]
+    }
+  },
+  {
     "version": "0.5.3",
     "date": "2026-12-19",
     "pt": {
