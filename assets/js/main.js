@@ -18,7 +18,7 @@ setupPiperUi(); // 0.10.6: progresso e avisos das vozes locais (Piper)
 // 0.10.5: pergunta cedo se as vozes com nome (Azure) estão ligadas, para as listas de voz já saírem certas
 loadVoiceInfo();
 
-const lazy = (file, fn) => (root, params, page) => import(`./pages/${file}.js`).then((m) => m[fn](root, params, page));
+const lazy = (file, fn) => (root, params, page) => import(withVersion(`./pages/${file}.js`)).then((m) => m[fn](root, params, page));
 const PAGE_INIT = {
   home: lazy('home', 'initHomePage'),
   entrar: lazy('entrar', 'initLoginPage'),

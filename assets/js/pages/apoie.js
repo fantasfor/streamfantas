@@ -77,7 +77,7 @@ export async function initSupportPage(root, params) {
       const r = await fetch(`${String(config.apiBase).replace(/\/$/, '')}/createDonation`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: value, name: nameEl.value, message: msgEl.value, show: showEl.checked }),
+        body: JSON.stringify({ amount: value, name: nameEl.value, message: msgEl.value, show: showEl.checked, site: 'streamfantas' }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok || !data.url || !/^https:\/\//.test(data.url)) throw new Error(t('support.error'));
