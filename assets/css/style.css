@@ -4,7 +4,7 @@
 @import url("./base/animations.css");
 
 @import url("./layout/grid.css");
-@import url("./layout/sidebar.css");
+@import url("./layout/sidebar.css?v=sb2");
 @import url("./layout/main.css");
 
 @import url("./components/game-buttons.css");
