@@ -23,7 +23,7 @@ const SUPPORTED = ['pt', 'en'];
 const STRINGS = {
   pt: {
     'site.tagline': 'Overlay para lives',
-    'site.otherWikis': 'Wikis:',
+    'site.otherWikis': 'Outros sites Fantasfor',
     'site.lang': 'Idioma',
     'site.menu': 'Menu',
     'site.loading': 'Carregando...',
@@ -186,7 +186,7 @@ const STRINGS = {
   },
   en: {
     'site.tagline': 'Stream overlays',
-    'site.otherWikis': 'Wikis:',
+    'site.otherWikis': 'Other Fantasfor sites',
     'site.lang': 'Language',
     'site.menu': 'Menu',
     'site.loading': 'Loading...',
