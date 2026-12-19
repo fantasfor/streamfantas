@@ -1,436 +1,7 @@
 [
   {
-    "version": "0.11.2",
-    "date": "2026-12-16",
-    "pt": {
-      "added": [
-        "Nova página Moderadores: adicione pessoas de confiança pelo login da Twitch ou @ do YouTube e escolha, para cada uma, o que ela pode fazer (chat, alertas, pontos, loja, sorteio, enquete, metas, comandos, moderação)",
-        "Quem foi adicionado entra com a própria conta, abre o seu canal na página Moderadores e vê no menu só o que pode usar. Dá para voltar ao próprio canal a qualquer momento",
-        "Moderadores nunca acessam suas contas, os endereços do OBS, seus arquivos, as configurações de alertas/TTS/pontos, a lista de moderadores nem a exclusão de dados. O servidor confere cada pedido"
-      ],
-      "changed": [
-        "Ícone de troféu na página Ranking",
-        "Privacidade: explicado o que é guardado sobre os moderadores"
-      ]
-    },
-    "en": {
-      "added": [
-        "New Moderators page: add trusted people by Twitch login or YouTube @ and choose, for each one, what they can do (chat, alerts, points, store, giveaway, poll, goals, commands, moderation)",
-        "People you add sign in with their own account, open your channel on the Moderators page and see in the menu only what they can use. They can go back to their own channel at any time",
-        "Moderators never access your accounts, OBS addresses, your files, alert/TTS/points settings, the moderator list or data deletion. The server checks every request"
-      ],
-      "changed": [
-        "Trophy icon on the Ranking page",
-        "Privacy: explains what is kept about moderators"
-      ]
-    }
-  },
-  {    "version": "0.11.1",
-    "date": "2026-12-16",
-    "pt": {
-      "added": [
-        "Nova página Ranking: os espectadores mais ativos por pontos ganhos, mensagens no chat, tempo assistido, subs e membros, bits e Super Chats, com filtro de período (hoje, semana, mês, sempre) e de plataforma. Atualiza sozinha",
-        "Pontos > \"Quem não ganha pontos\": escolha, cada um separado, se você mesmo, bots (lista dos conhecidos e nomes terminados em \"bot\"), moderadores, VIPs, subs/membros e pessoas específicas ficam sem pontos e fora do ranking e do !top"
-      ],
-      "changed": [
-        "Por padrão, você (o dono do canal) e os bots agora não ganham pontos. Dá para desligar em Pontos > \"Quem não ganha pontos\"",
-        "Privacidade: explicado o que é guardado para o ranking (só contagens, sem o texto das mensagens)"
-      ]
-    },
-    "en": {
-      "added": [
-        "New Ranking page: the most active viewers by points earned, chat messages, watch time, subs and members, bits and Super Chats, filtered by period (today, week, month, all time) and platform. Updates by itself",
-        "Points > \"Who does not earn points\": choose, each on its own, whether you, bots (known list and names ending in \"bot\"), moderators, VIPs, subs/members and specific people get no points and stay out of the ranking and !top"
-      ],
-      "changed": [
-        "By default, you (the channel owner) and bots no longer earn points. You can turn it off in Points > \"Who does not earn points\"",
-        "Privacy: explains what is kept for the ranking (counts only, never the message text)"
-      ]
-    }
-  },
-  {    "version": "0.11.0",
-    "date": "2026-12-16",
-    "pt": {
-      "added": [
-        "Borda nas letras em tudo que tem texto: chat, alertas, labels, contador de espectadores, texto, relógio, eventos, metas, top, sorteio, enquete, letreiro, minigame e vitrine da loja. Liga e desliga, com cor e espessura (barra em px)",
-        "Contador de espectadores no modo \"Só o total\": escolha o visual, com a bolinha vermelha de ao vivo ou com os ícones do YouTube e da Twitch antes do total (ou só o número)",
-        "Multichat: a barra colorida à esquerda das mensagens pode ser pela plataforma (cor da Twitch e do YouTube escolhidas por você), pela cor do nome de quem mandou ou de uma cor só, com largura ajustável",
-        "Alertas: botão \"Aplicar estas configurações em todos os tipos\", que copia visual e comportamento do alerta aberto para os outros (sem mexer nos textos; imagem e som só se você marcar). Pede confirmação e tem Desfazer"
-      ],
-      "changed": [
-        "Multichat: as mensagens somem sozinhas depois de 10 segundos em chats novos (ajuste em \"Mensagens somem após\"; 0 = não somem). Os chats que já existem continuam como estavam",
-        "O antigo \"Contorno preto no texto\" do chat virou a nova borda nas letras (preta, 2 px), sem precisar refazer"
-      ],
-      "fixed": [
-        "Chat: com a animação de entrada ligada, as mensagens não sumiam depois do tempo marcado"
-      ]
-    },
-    "en": {
-      "added": [
-        "Letter outline on everything with text: chat, alerts, labels, viewer counter, text, clock, events, goals, top, giveaway, poll, ticker, minigame and the shop storefront. On/off, with color and thickness (px slider)",
-        "Viewer counter in \"Total only\" mode: pick the look, with the red live dot or with the YouTube and Twitch icons before the total (or just the number)",
-        "Multichat: the colored bar left of messages can follow the platform (Twitch and YouTube colors you choose), the sender's name color or one color, with adjustable width",
-        "Alerts: \"Apply these settings to all types\" button, copying the open alert's look and behavior to the others (texts untouched; image and sound only if you check it). Asks first and has Undo"
-      ],
-      "changed": [
-        "Multichat: messages disappear after 10 seconds in new chats (\"Messages disappear after\"; 0 = never). Existing chats stay as they were",
-        "The chat's old \"Black text outline\" became the new letter outline (black, 2 px), with nothing to redo"
-      ],
-      "fixed": [
-        "Chat: with the entry animation on, messages did not disappear after the set time"
-      ]
-    }
-  },
-  {    "version": "0.10.8",
-    "date": "2026-12-16",
-    "pt": {
-      "added": [
-        "Som padrão nos alertas: quando um alerta não tem som escolhido, ele toca um som curto próprio do tipo (seguidor, sub, resub, presente, bits, raid, membro, Super Chat, Super Sticker, marco, resgate). Os sons são feitos pelo próprio site, sem arquivo, e usam o \"Volume do som\" de cada alerta. Vale também para os alertas antigos que estavam sem som",
-        "Opção \"Sem som\" em cada alerta, para quem quer silêncio (nem o som padrão)",
-        "Na página Alertas e no painel de alertas do Editor: aviso de qual som o alerta toca e o botão \"Ouvir o som padrão\""
-      ]
-    },
-    "en": {
-      "added": [
-        "Default alert sounds: when an alert has no sound chosen, it plays a short sound of its own type (follower, sub, resub, gift, bits, raid, member, Super Chat, Super Sticker, milestone, redeem). The sounds are made by the site itself, with no file, and use each alert's \"Sound volume\". It also works for old alerts that had no sound",
-        "\"No sound\" option on each alert, for those who want silence (not even the default sound)",
-        "On the Alerts page and the Editor's alert panel: which sound the alert plays and a \"Hear the default sound\" button"
-      ]
-    }
-  },
-  {    "version": "0.10.7",
-    "date": "2026-12-12",
-    "pt": {
-      "added": [
-        "Chat e alertas da Twitch sempre ligados: ligam sozinhos quando você entra com a Twitch (e para quem já estava logado), sem precisar do botão \"Ativar chat da Twitch\". O site confere a cada 10 minutos, enquanto o painel ou o OBS está aberto, e liga de novo se a Twitch tiver desligado",
-        "Chat do YouTube automático: quando você abre uma live no YouTube, o chat começa a aparecer sozinho, e para quando a live acaba. O site procura a live a cada 3 minutos só enquanto o painel ou o OBS está aberto (gasta pouca cota; o \"?\" do Multichat explica)",
-        "Aviso de conflito de comando: na Loja (no cartão e no item) e na aba TTS, quando um item da loja usa o mesmo comando do TTS, um comando pronto (!loja, !pontos...) ou o comando de outro item"
-      ],
-      "changed": [
-        "Entrar com a Twitch já pede as permissões de chat e de alertas, então tudo liga de primeira. Se faltar alguma, aparece um aviso com o botão para autorizar (só nesse caso)",
-        "Regra do !tts: com a aba TTS ligada, o comando dela tem prioridade sobre um item da loja com o mesmo comando"
-      ]
-    },
-    "en": {
-      "added": [
-        "Twitch chat and alerts always on: they turn on by themselves when you sign in with Twitch (and for those already signed in), without the \"Turn on Twitch chat\" button. The site checks every 10 minutes while the dashboard or OBS is open and turns them back on if Twitch switched them off",
-        "Automatic YouTube chat: when you start a live on YouTube, the chat shows up by itself and stops when the live ends. The site looks for the live every 3 minutes only while the dashboard or OBS is open (low quota use; the Multichat \"?\" explains)",
-        "Command conflict warning: in the Shop (on the card and the item) and on the TTS tab, when a shop item uses the TTS command, a built-in command (!loja, !pontos...) or another item's command"
-      ],
-      "changed": [
-        "Signing in with Twitch already asks for the chat and alert permissions, so everything turns on the first time. If one is missing, a notice with the button to authorize shows up (only then)",
-        "!tts rule: with the TTS tab on, its command wins over a shop item with the same command"
-      ]
-    }
-  },
-  {    "version": "0.10.6",
-    "date": "2026-12-12",
-    "pt": {
-      "added": [
-        "Vozes locais no TTS, grátis e sem conta: Faber, Cadu, Jeff e Edresson (Brasil), Tugão (Portugal), Kristin, Kathleen, Joe, John e Norman (inglês dos EUA), Davefx e Carlfm (Espanha) e Ald (México). A voz é feita no seu próprio computador (no navegador e no OBS) e o texto não sai dele",
-        "Elas aparecem em todas as listas de voz (aba TTS, alertas, loja e editor) e funcionam com a velocidade e os efeitos de voz. No chat, o código é o nome da voz: !tts faber olá (dá para juntar com efeito: !tts robô faber olá)",
-        "Cada voz baixa só na primeira vez que é escolhida ou usada (cerca de 60 MB; a primeira também baixa o motor de voz, uns 30 MB), mostra o progresso na tela e fica guardada no navegador. O OBS já baixa a voz configurada quando abre o overlay, para o primeiro alerta não atrasar",
-        "Página de privacidade: licenças das vozes locais e dos programas usados",
-        "Alerta próprio para resub (sub renovado), separado do sub novo: imagem ou vídeo, som, texto, frase falada, voz, velocidade e efeito. Variáveis novas e úteis: {meses} (total), {sequencia} (meses seguidos) e {mensagem} (o que a pessoa escreveu). Quem já tinha o alerta de sub configurado começa com o resub igual a ele",
-        "Sub de presente: quando alguém dá vários de uma vez, aparece um alerta só (ex.: {nome} deu {quantidade} subs), sem um alerta para cada sub. Os dois dá para testar no simulador e no botão Testar"
-      ],
-      "changed": [
-        "Se a voz local não conseguir baixar, fala a voz do Google do mesmo idioma e avisa na tela. No OBS, se a voz ainda estiver baixando, o alerta não espera mais de 8 segundos: fala com a do Google dessa vez"
-      ]
-    },
-    "en": {
-      "added": [
-        "Local TTS voices, free and with no account: Faber, Cadu, Jeff and Edresson (Brazil), Tugão (Portugal), Kristin, Kathleen, Joe, John and Norman (US English), Davefx and Carlfm (Spain) and Ald (Mexico). The voice is made on your own computer (in the browser and in OBS) and the text never leaves it",
-        "They show up in every voice list (TTS tab, alerts, shop and editor) and work with speed and voice effects. In chat, the code is the voice name: !tts faber hello (it can be combined with an effect: !tts robot faber hello)",
-        "Each voice downloads only the first time it is picked or used (about 60 MB; the first one also downloads the voice engine, about 30 MB), shows the progress on screen and stays saved in the browser. OBS downloads the configured voice when the overlay opens, so the first alert is not delayed",
-        "Privacy page: licenses of the local voices and of the software used",
-        "Its own alert for resubs (renewed subs), apart from new subs: image or video, sound, text, spoken phrase, voice, speed and effect. Useful variables: {meses} (total months), {sequencia} (months in a row) and {mensagem} (what the person wrote). If you had already set up the sub alert, the resub starts the same as it",
-        "Gift subs: when someone gifts several at once, a single alert shows (e.g. {nome} gifted {quantidade} subs), not one alert per sub. Both can be tested in the simulator and with the Test button"
-      ],
-      "changed": [
-        "If a local voice fails to download, the Google voice of the same language speaks and a notice shows on screen. In OBS, if the voice is still downloading, the alert waits at most 8 seconds: the Google voice speaks that time"
-      ]
-    }
-  },
-  {    "version": "0.10.5",
-    "date": "2026-12-12",
-    "pt": {
-      "added": [
-        "28 vozes novas no TTS, sem chave e sem custo: russo, ucraniano, polonês, tcheco, eslovaco, húngaro, romeno, grego, holandês, sueco, dinamarquês, norueguês, finlandês, catalão, turco, árabe, hebraico, hindi, bengali, tâmil, tailandês, vietnamita, indonésio, malaio, filipino, chinês (mandarim e Taiwan) e cantonês. No chat, o código é o nome do idioma: !tts russo texto",
-        "Multichat (página e OBS): as insígnias da Twitch agora aparecem como imagens, inclusive as do seu canal (as medalhas de sub por meses que você personalizou), além de moderador, VIP e as outras",
-        "Contador de espectadores: bolinha vermelha de \"ao vivo\" ao lado do total somado"
-      ],
-      "changed": [
-        "Minigames: os ataques não têm mais ritmo fixo. Cada personagem ataca no seu tempo, com pausas, rajadas de golpes e esquivas na arena medieval, e com recargas e rajadas de tiros na arena de tiro",
-        "Sorteio: na confirmação de presença, basta o ganhador mandar qualquer mensagem no chat dentro do tempo. A palavra específica continua como opção em \"Como confirmar\"",
-        "Alertas: a frase falada, a voz, a velocidade e o efeito de cada alerta ficam num quadro destacado, com o botão \"Ouvir a frase\" e a explicação de qual voz o padrão usa"
-      ]
-    },
-    "en": {
-      "added": [
-        "28 new TTS voices, no key and no cost: Russian, Ukrainian, Polish, Czech, Slovak, Hungarian, Romanian, Greek, Dutch, Swedish, Danish, Norwegian, Finnish, Catalan, Turkish, Arabic, Hebrew, Hindi, Bengali, Tamil, Thai, Vietnamese, Indonesian, Malay, Filipino, Chinese (Mandarin and Taiwan) and Cantonese. In chat, the code is the language name in Portuguese: !tts russo text",
-        "Multichat (page and OBS): Twitch badges now show as images, including your channel's own (the custom sub badges by months), plus moderator, VIP and the others",
-        "Viewer counter: red \"live\" dot next to the combined total"
-      ],
-      "changed": [
-        "Minigames: attacks no longer have a fixed rhythm. Each character attacks on its own timing, with pauses, bursts and dodges in the medieval arena, and reloads and bursts of shots in the shooter arena",
-        "Giveaway: for the presence check, the winner just needs to send any chat message in time. The specific word is still an option in \"How to confirm\"",
-        "Alerts: each alert's spoken phrase, voice, speed and effect sit in a highlighted box, with the \"Hear the phrase\" button and a note on which voice the default uses"
-      ]
-    }
-  },
-  {
-    "version": "0.10.4",
-    "date": "2026-12-12",
-    "pt": {
-      "added": [
-        "Velocidade da fala: barra de arrastar na aba TTS, nos alertas (leitura geral e a frase de cada alerta), nos itens TTS da loja e no painel do editor. Vale para as vozes online e para as do computador (100% = normal, de 50% a 200%)",
-        "Efeitos engraçados nas vozes do TTS: voz fina (esquilo), voz grossa, monstro, robô, eco, rádio/telefone, alien, gigante e caverna. Escolha na aba TTS, nos alertas, nos itens TTS da loja e no painel do editor; quem manda no chat também escolhe: !tts monstro texto (ou !tts us robo texto). Os efeitos completos são nas vozes online; nas vozes do computador só muda o tom",
-        "Sorteio: opção \"Confirmação de presença\". Quem ganha precisa digitar uma palavra no chat (ex.: !presente) dentro do tempo escolhido; se não confirmar, o site avisa no chat e sorteia outra pessoa sozinho (no minigame, passa para o próximo colocado). A contagem aparece na página e no OBS"
-      ],
-      "changed": [
-        "Alertas: a caixa \"Voz\" saiu. A \"Frase falada no alerta\" fica logo abaixo do \"Texto\", com a voz e a velocidade dela, e um botão \"Ouvir a frase\""
-      ]
-    },
-    "en": {
-      "added": [
-        "Speech speed: a slider in the TTS tab, in alerts (general reading and each alert's phrase), in store TTS items and in the editor panel. Works with online voices and computer voices (100% = normal, from 50% to 200%)",
-        "Funny TTS voice effects: high voice (chipmunk), deep voice, monster, robot, echo, radio/phone, alien, giant and cave. Pick it in the TTS tab, in alerts, in store TTS items and in the editor panel; chat senders can pick it too: !tts monstro text (or !tts us robo text). Full effects work on online voices; computer voices only change pitch",
-        "Giveaway: \"Presence check\" option. The winner must type a word in chat (e.g. !presente) within the chosen time; if they don't, the site posts it in chat and draws someone else on its own (in minigames, the next place). The countdown shows on the page and in OBS"
-      ],
-      "changed": [
-        "Alerts: the \"Voice\" box is gone. The \"Phrase spoken in the alert\" now sits right below \"Text\", with its own voice and speed, and a \"Hear the phrase\" button"
-      ]
-    }
-  },  {
-    "version": "0.10.3",
-    "date": "2026-12-12",
-    "pt": {
-      "fixed": [
-        "Depois de uma versão nova, o menu e as páginas às vezes continuavam com o jeito antigo até recarregar. Agora o menu, as páginas e as notas de atualização vêm sempre da versão nova"
-      ]
-    },
-    "en": {
-      "fixed": [
-        "After a new version, the menu and pages sometimes kept the old layout until you reloaded. Now the menu, the pages and the update notes always come from the new version"
-      ]
-    }
-  },  {
-    "version": "0.10.2",
-    "date": "2026-12-12",
-    "pt": {
-      "added": [
-        "Alertas: cada tipo de alerta tem uma \"Frase falada no alerta\", com as mesmas variáveis do texto (ex.: {nome} começou a seguir). Ela fala no OBS e no botão Testar alerta, na voz escolhida em Configurações gerais",
-        "Botões Desfazer, Refazer e Salvar em Alertas, Multichat (aparência no OBS) e Loja; Ctrl+Z e Ctrl+Y também funcionam fora dos campos de texto. O editor de overlays ganhou o botão Salvar"
-      ],
-      "changed": [
-        "Alertas: o tipo de alerta a configurar agora se escolhe numa lista. Saíram as caixas \"De onde vêm os alertas\" e \"Mostrar no OBS\" (a barra de URL do topo já resolve); se faltar autorizar ou ligar os alertas da Twitch, aparece um aviso com o botão no topo",
-        "Menu: o grupo Overlays veio para cima do Ao vivo",
-        "Editor de overlays: o painel da direita foi reorganizado em seções que abrem e fecham (O que mostra, Texto, Cores e fundo, Imagem/vídeo/som, Posição e tamanho)",
-        "Sorteio: uma lista só com as animações (roleta, caixas, roda gigante, nomes desaparecendo, mostrar de uma vez) e os minigames (arena medieval, arena de tiro, corrida)"
-      ],
-      "fixed": [
-        "Multichat: clicar na barra de opacidade do fundo abria o seletor de cor e a barra travava",
-        "Alertas: o Testar alerta não falava nada nos alertas sem mensagem (como seguidor)"
-      ]
-    },
-    "en": {
-      "added": [
-        "Alerts: every alert type has a \"Phrase spoken in the alert\", with the same variables as the text (e.g. {nome} started following). It is spoken in OBS and by the Test alert button, with the voice chosen in General settings",
-        "Undo, Redo and Save buttons on Alerts, Multichat (look in OBS) and Store; Ctrl+Z and Ctrl+Y also work outside text fields. The overlay editor got a Save button"
-      ],
-      "changed": [
-        "Alerts: the alert type to set up is now picked from a list. The \"Where alerts come from\" and \"Show in OBS\" boxes are gone (the URL bar at the top covers it); if Twitch alerts still need to be authorized or turned on, a notice with the button shows at the top",
-        "Menu: the Overlays group moved above Live",
-        "Overlay editor: the right panel is now split into sections that open and close (What it shows, Text, Colors and background, Image/video/sound, Position and size)",
-        "Giveaway: one list with the animations (reel, boxes, big wheel, names disappearing, show at once) and the minigames (medieval arena, shooting arena, race)"
-      ],
-      "fixed": [
-        "Multichat: clicking the background opacity slider opened the color picker and the slider got stuck",
-        "Alerts: Test alert said nothing for alerts without a message (such as follows)"
-      ]
-    }
-  },  {
-    "version": "0.10.1",
-    "date": "2026-12-11",
-    "pt": {
-      "added": [
-        "Alertas: caixa \"Som na prévia\" ao lado do botão Testar. Ligada, o teste toca o som, o som do vídeo e a leitura em voz na própria página",
-        "Multichat: borda nas mensagens, fundo da caixa do chat, imagem de fundo (com opacidade e ajuste) e moldura com imagem",
-        "Editor de overlays: ao selecionar um widget de alertas, o painel lateral mostra imagem/vídeo, som, volume, texto, animação e voz de cada tipo de alerta do perfil. Muda na hora na prévia e no OBS",
-        "Loja: \"Visual da vitrine\" para escolher cores, fonte e imagem de fundo da página pública da loja, com prévia"
-      ],
-      "changed": [
-        "TTS: as vozes online agora são por idioma (português do Brasil e de Portugal, inglês, espanhol, francês, italiano, alemão, japonês e coreano). Para escolher a voz no chat, use o código depois do comando (ex.: !tts us hello). Quem tinha escolhido uma voz antiga passa a usar a voz do mesmo idioma",
-        "Alertas com vídeo: o som do vídeo toca uma vez; se o vídeo for mais curto que o alerta, a imagem continua repetindo sem som",
-        "Multichat: o chat da página e a prévia mostram a aparência configurada (fonte, cores, fundos, bordas). A versão aberta por último em \"Aparência no OBS\" volta aberta",
-        "Todas as configurações em porcentagem viraram barras deslizantes que mostram o valor",
-        "Textos de explicação que ficavam soltos nas páginas foram para o \"?\" ao lado do título",
-        "Removido o comando !dar (passar pontos para outra pessoa)",
-        "Loja: itens de TTS não têm mais estoque nem limite por pessoa (só a espera entre usos)"
-      ],
-      "fixed": [
-        "TTS sem som: o serviço de vozes que usávamos passou a exigir chave e parou de responder. Agora o áudio vem pelo nosso servidor e toca no site e no OBS",
-        "Alertas: o botão \"Ouvir voz de teste\" não fica mais mudo depois de trocar a voz, e avisa quando a voz não consegue tocar",
-        "Alertas com vídeo: o som do vídeo não tocava"
-      ]
-    },
-    "en": {
-      "added": [
-        "Alerts: \"Sound in preview\" box next to the Test button. When on, the test plays the sound, the video sound and the voice reading on the page itself",
-        "Multichat: message border, chat box background, background image (with opacity and fit) and image frame",
-        "Overlay editor: when an alerts widget is selected, the side panel shows image/video, sound, volume, text, animation and voice for each alert type of the profile. Changes show at once in the preview and in OBS",
-        "Store: \"Store page look\" to pick colors, font and background image for the public store page, with a preview"
-      ],
-      "changed": [
-        "TTS: online voices are now per language (Brazilian and European Portuguese, English, Spanish, French, Italian, German, Japanese and Korean). To pick the voice in chat, write its code after the command (e.g. !tts us hello). Old voice choices move to the voice of the same language",
-        "Video alerts: the video sound plays once; if the video is shorter than the alert, the picture keeps looping without sound",
-        "Multichat: the chat on the page and the preview now show the configured look (font, colors, backgrounds, borders). The version last opened in \"Look in OBS\" opens again",
-        "Every percentage setting is now a slider that shows its value",
-        "Explanation texts that sat loose on the pages moved to the \"?\" next to the title",
-        "Removed the !dar command (giving points to someone else)",
-        "Store: TTS items no longer have stock or a per-person limit (only the wait between uses)"
-      ],
-      "fixed": [
-        "TTS had no sound: the voice service we used started requiring a key and stopped answering. Audio now comes through our server and plays on the site and in OBS",
-        "Alerts: the \"Hear test voice\" button no longer goes silent after changing the voice, and it tells you when the voice cannot play",
-        "Video alerts: the video sound did not play"
-      ]
-    }
-  },
-  {
-    "version": "0.10.0",
-    "date": "2026-12-11",
-    "pt": {
-      "added": [
-        "Ícones em todas as abas do menu",
-        "Barra \"URL para o OBS\" no topo das páginas Multichat, Alertas, Metas, Pontos, Enquete e Sorteio: copiar, abrir no editor e criar o overlay se ainda não existir. A chave secreta fica escondida até clicar em \"Mostrar\"",
-        "Dicas em \"?\": os textos de ajuda saíram da página e aparecem ao passar o mouse no \"?\" ao lado do título (no celular, ao tocar; no teclado, ao chegar no botão)",
-        "Alertas com vídeo: no lugar da imagem, envie um vídeo MP4 ou WEBM (até 20 MB). O espaço de arquivos passou para 100 MB",
-        "Aba TTS: os espectadores pagam com pontos para o OBS falar uma mensagem (!tts texto), com preço, esperas, quem pode usar e limite de letras. Quem manda pode escolher a voz (ex.: !tts brian hello)",
-        "15 vozes novas (português, espanhol, inglês e alemão) para o TTS pago, os itens da Loja e a leitura dos Alertas. Dá para ouvir cada voz na aba TTS",
-        "Loja: itens que falam o texto de quem comprou (TTS) e itens que abrem um minigame (arena medieval, arena de tiro ou corrida). O minigame abre as inscrições, quem comprou já entra e ele começa sozinho; com menos de 2 pessoas é cancelado e os pontos voltam",
-        "Loja: comando de compra próprio para cada item (ex.: !arena), além do !resgatar número"
-      ],
-      "changed": [
-        "Sorteio e Sorteio com minigame viraram uma aba só, com duas abas internas: Sorteio e Testar minigames",
-        "Sorteio: as opções dependem do modo escolhido. No sorteio comum aparecem a animação e a duração (some a duração em \"Mostrar de uma vez\"); nos minigames aparecem o bônus, os comandos do chat e as opções da arena de tiro",
-        "Comandos: página em lista organizada, com o teste no topo e abas (Meus comandos, Prontos, De pontos, Temporizadores e Geral). Os comandos prontos viraram uma tabela",
-        "Multichat: a aparência do chat ficou compacta, com a prévia ao lado e os grupos (Texto, Nomes e selos, Fundo, Comportamento) lado a lado. Campos que não valem para a opção escolhida ficam escondidos",
-        "Editor de overlays: cabe na tela sem rolar a página; os atalhos de teclado foram para o \"?\" ao lado do título",
-        "Loja: no painel, os itens viraram cartões iguais aos da vitrine; \"Editar\" abre o formulário do item embaixo, só com os campos da ação escolhida",
-        "Alertas: a leitura em voz pode usar uma das vozes novas (Configurações gerais > Voz)"
-      ],
-      "fixed": [
-        "Multichat: a prévia da aparência não some mais ao trocar as plataformas ou ao usar \"esconder após\"; ela fica sempre à vista enquanto você mexe",
-        "Barra lateral: o nome e os ícones das redes não pedem mais rolagem para os lados",
-        "Painel lateral do editor não rola mais para os lados"
-      ]
-    },
-    "en": {
-      "added": [
-        "Icons on every menu tab",
-        "\"OBS URL\" bar at the top of Multichat, Alerts, Goals, Points, Poll and Giveaway: copy, open in the editor, or create the overlay if it does not exist yet. The secret key stays hidden until you click \"Show\"",
-        "\"?\" tips: help texts left the page and show up when you hover the \"?\" next to the title (tap on phones; focus with the keyboard)",
-        "Video alerts: upload an MP4 or WEBM video (up to 20 MB) in place of the image. File space is now 100 MB",
-        "TTS tab: viewers pay with points to have OBS read a message (!tts text), with price, cooldowns, who can use it and a letter limit. Viewers can pick the voice (e.g. !tts brian hello)",
-        "15 new voices (Portuguese, Spanish, English and German) for paid TTS, Store items and Alerts reading. You can hear each voice on the TTS tab",
-        "Store: items that read the buyer's text (TTS) and items that start a minigame (medieval arena, shooting arena or kart race). The minigame opens entries, the buyer joins right away and it starts by itself; with fewer than 2 people it is cancelled and the points go back",
-        "Store: each item can have its own buy command (e.g. !arena), besides !redeem number"
-      ],
-      "changed": [
-        "Giveaway and Giveaway with minigame are now one tab, with two inner tabs: Giveaway and Test minigames",
-        "Giveaway: options depend on the chosen mode. Classic shows the animation and its length (length hides for \"Show at once\"); minigames show the bonus, chat commands and shooting arena options",
-        "Commands: an organized list, with the tester on top and tabs (My commands, Built-in, Points, Timers and General). Built-in commands are now a table",
-        "Multichat: the chat appearance editor is compact, with the preview beside it and the groups (Text, Names and badges, Background, Behavior) side by side. Fields that do not apply are hidden",
-        "Overlay editor: fits the screen without page scrolling; keyboard shortcuts moved to the \"?\" next to the title",
-        "Store: in the dashboard, items are now cards like the public store; \"Edit\" opens the item form below, showing only the fields for the chosen action",
-        "Alerts: message reading can use one of the new voices (General settings > Voice)"
-      ],
-      "fixed": [
-        "Multichat: the appearance preview no longer goes empty after changing platforms or using \"hide after\"; it stays in view while you edit",
-        "Sidebar: the site name and social icons no longer cause sideways scrolling",
-        "The editor side panel no longer scrolls sideways"
-      ]
-    }
-  },
-  {
-    "version": "0.9.1",
-    "date": "2026-12-11",
-    "pt": {
-      "added": [],
-      "changed": [
-        "As páginas usam a largura toda da tela no computador: os painéis se organizam em 2 colunas (telas de 1366 px) ou 3 colunas (telas de 1920 px), sem a faixa vazia do lado",
-        "Alertas: a prévia fica fixa à esquerda e as configurações do tipo de alerta aparecem ao lado, em duas colunas",
-        "Comandos, Sorteio, Pontos, Loja, Enquete, Minigames e Simulador: as caixas se distribuem em colunas equilibradas, com menos rolagem",
-        "Multichat: o chat ocupa a altura da tela e continua visível enquanto você mexe nas caixas do lado",
-        "Painel: a lista de recursos em duas colunas. Moderação: as duas caixas lado a lado. Ajuda: grupos de perguntas lado a lado. Início: notas da versão em colunas",
-        "No celular nada muda: tudo continua em uma coluna. O editor de overlays também continua como estava"
-      ],
-      "fixed": [
-        "O rodapé não força mais rolagem em páginas curtas"
-      ]
-    },
-    "en": {
-      "added": [],
-      "changed": [
-        "Pages use the full screen width on desktop: panels flow into 2 columns (1366 px screens) or 3 columns (1920 px screens), with no empty strip on the side",
-        "Alerts: the preview stays fixed on the left and the alert type settings sit beside it, in two columns",
-        "Commands, Giveaway, Points, Store, Poll, Minigames and Simulator: boxes are spread into balanced columns, with less scrolling",
-        "Multichat: the chat fills the screen height and stays visible while you use the side boxes",
-        "Dashboard: feature list in two columns. Moderation: both boxes side by side. Help: question groups side by side. Home: release notes in columns",
-        "Nothing changes on phones: everything stays in one column. The overlay editor also stays as it was"
-      ],
-      "fixed": [
-        "The footer no longer forces scrolling on short pages"
-      ]
-    }
-  },
-  {
-    "version": "0.9.0",
-    "date": "2026-12-11",
-    "pt": {
-      "added": [
-        "Editor de overlays novo: a tela da live ocupa quase a página toda, com fundo pontilhado",
-        "Barra flutuante embaixo do editor: Adicionar widget, Emular, desfazer, refazer, zoom, ajustar à tela, tela cheia, grade e som. Dá para arrastar a barra pela alça",
-        "Menu \"Adicionar widget\" com busca e categorias (Alertas, Engajamento, Labels e contadores, Estático / personalizado, Ferramentas da live), cada widget com nome e descrição curta",
-        "Botão \"Emular\" no editor: manda seguidor, sub, bits, raid, Super Chat, mensagens e outros eventos pelo simulador, e testa os minigames",
-        "Painel à direita com posição, tamanho, camadas e configurações do widget escolhido; abre ao selecionar e pode ser recolhido",
-        "Desfazer e refazer de verdade, zoom com Ctrl e a roda do mouse, grade que encaixa de 20 em 20 px e atalhos: Delete, Ctrl+Z, Ctrl+Y, Ctrl+D e setas",
-        "Som dos alertas e minigames na prévia do editor (botão de som na barra)"
-      ],
-      "changed": [
-        "Revisão visual do site: botões e caixas de marcar do mesmo tamanho em todas as páginas, áreas de clique maiores, foco do teclado bem visível, cantos e espaços consistentes, textos secundários mais legíveis e títulos menores no celular",
-        "Editor no celular: a barra quebra em duas linhas e o painel vira uma gaveta embaixo",
-        "Segurança: o envio de imagens e sons ao servidor agora exige o tamanho do arquivo informado, e a versão publicada do site não aceita mais conexões de teste (localhost)"
-      ],
-      "fixed": [
-        "O link \"Pular para o conteúdo\" levava para a página inicial em vez de ir ao conteúdo"
-      ]
-    },
-    "en": {
-      "added": [
-        "New overlay editor: the stream canvas takes almost the whole page, with a dotted background",
-        "Floating toolbar at the bottom of the editor: Add widget, Emulate, undo, redo, zoom, fit to screen, full screen, grid and sound. The toolbar can be dragged by its handle",
-        "\"Add widget\" menu with search and categories (Alerts, Engagement, Labels and counters, Static / custom, Stream tools), each widget with a name and short description",
-        "\"Emulate\" button in the editor: sends follower, sub, bits, raid, Super Chat, messages and other events through the simulator, and tests the minigames",
-        "Panel on the right with position, size, layers and settings of the chosen widget; opens on selection and can be collapsed",
-        "Real undo and redo, zoom with Ctrl and the mouse wheel, a grid that snaps every 20 px and shortcuts: Delete, Ctrl+Z, Ctrl+Y, Ctrl+D and arrow keys",
-        "Alert and minigame sounds in the editor preview (sound button on the toolbar)"
-      ],
-      "changed": [
-        "Site-wide visual review: buttons and checkboxes the same size on every page, bigger click targets, clearly visible keyboard focus, consistent corners and spacing, more readable secondary text and smaller titles on phones",
-        "Editor on phones: the toolbar wraps onto two rows and the panel becomes a bottom drawer",
-        "Security: image and sound uploads to the server now require the file size, and the published site no longer accepts test connections (localhost)"
-      ],
-      "fixed": [
-        "The \"Skip to content\" link went to the home page instead of the content"
-      ]
-    }
-  },
-  {
-    "version": "0.8.0",
-    "date": "2026-12-11",
+    "version": "0.5.0",
+    "date": "2026-12-19",
     "pt": {
       "added": [
         "Simulador de eventos: todos os testes num lugar só (seguidor, sub, resub, sub de presente, bits, raid, membro, Super Chat, Super Sticker, mensagem no chat, entrada no sorteio, voto na enquete, chuva de emotes, resgate e pontos). Os eventos aparecem de verdade no OBS e contam para alertas, metas, labels, pontos, sorteio e enquete; as respostas do bot aparecem no simulador em vez de irem para o chat",
@@ -439,14 +10,114 @@
         "Emotes na tela: emotes da Twitch, 7TV, BetterTTV, FrankerFaceZ e emoji do chat subindo, caindo ou flutuando, com máximo na tela, tamanho, duração, limite por mensagem, só de subs e lista de bloqueados",
         "Enquete pelo chat: !votar e o número nas duas plataformas, com tempo, barras ao vivo no OBS e resultado no chat",
         "Página Loja: itens com imagem, descrição, preço, estoque, limite por pessoa, espera geral e por pessoa, pedido de texto e fila para aprovar ou recusar (recusar devolve os pontos); som, imagem e alerta ao resgatar; modelos prontos",
-        "Vitrine pública da loja: um link para os espectadores verem os itens, preços e estoque sem entrar no site"
+        "Vitrine pública da loja: um link para os espectadores verem os itens, preços e estoque sem entrar no site",
+        "Editor de overlays novo: a tela da live ocupa quase a página toda, com fundo pontilhado",
+        "Barra flutuante embaixo do editor: Adicionar widget, Emular, desfazer, refazer, zoom, ajustar à tela, tela cheia, grade e som. Dá para arrastar a barra pela alça",
+        "Menu \"Adicionar widget\" com busca e categorias (Alertas, Engajamento, Labels e contadores, Estático / personalizado, Ferramentas da live), cada widget com nome e descrição curta",
+        "Botão \"Emular\" no editor: manda seguidor, sub, bits, raid, Super Chat, mensagens e outros eventos pelo simulador, e testa os minigames",
+        "Painel à direita com posição, tamanho, camadas e configurações do widget escolhido; abre ao selecionar e pode ser recolhido",
+        "Desfazer e refazer de verdade, zoom com Ctrl e a roda do mouse, grade que encaixa de 20 em 20 px e atalhos: Delete, Ctrl+Z, Ctrl+Y, Ctrl+D e setas",
+        "Som dos alertas e minigames na prévia do editor (botão de som na barra)",
+        "Ícones em todas as abas do menu",
+        "Barra \"URL para o OBS\" no topo das páginas Multichat, Alertas, Metas, Pontos, Enquete e Sorteio: copiar, abrir no editor e criar o overlay se ainda não existir. A chave secreta fica escondida até clicar em \"Mostrar\"",
+        "Dicas em \"?\": os textos de ajuda saíram da página e aparecem ao passar o mouse no \"?\" ao lado do título (no celular, ao tocar; no teclado, ao chegar no botão)",
+        "Alertas com vídeo: no lugar da imagem, envie um vídeo MP4 ou WEBM (até 20 MB). O espaço de arquivos passou para 100 MB",
+        "Aba TTS: os espectadores pagam com pontos para o OBS falar uma mensagem (!tts texto), com preço, esperas, quem pode usar e limite de letras. Quem manda pode escolher a voz (ex.: !tts brian hello)",
+        "15 vozes novas (português, espanhol, inglês e alemão) para o TTS pago, os itens da Loja e a leitura dos Alertas. Dá para ouvir cada voz na aba TTS",
+        "Loja: itens que falam o texto de quem comprou (TTS) e itens que abrem um minigame (arena medieval, arena de tiro ou corrida). O minigame abre as inscrições, quem comprou já entra e ele começa sozinho; com menos de 2 pessoas é cancelado e os pontos voltam",
+        "Loja: comando de compra próprio para cada item (ex.: !arena), além do !resgatar número",
+        "Alertas: caixa \"Som na prévia\" ao lado do botão Testar. Ligada, o teste toca o som, o som do vídeo e a leitura em voz na própria página",
+        "Multichat: borda nas mensagens, fundo da caixa do chat, imagem de fundo (com opacidade e ajuste) e moldura com imagem",
+        "Editor de overlays: ao selecionar um widget de alertas, o painel lateral mostra imagem/vídeo, som, volume, texto, animação e voz de cada tipo de alerta do perfil. Muda na hora na prévia e no OBS",
+        "Loja: \"Visual da vitrine\" para escolher cores, fonte e imagem de fundo da página pública da loja, com prévia",
+        "Alertas: cada tipo de alerta tem uma \"Frase falada no alerta\", com as mesmas variáveis do texto (ex.: {nome} começou a seguir). Ela fala no OBS e no botão Testar alerta, na voz escolhida em Configurações gerais",
+        "Botões Desfazer, Refazer e Salvar em Alertas, Multichat (aparência no OBS) e Loja; Ctrl+Z e Ctrl+Y também funcionam fora dos campos de texto. O editor de overlays ganhou o botão Salvar",
+        "Velocidade da fala: barra de arrastar na aba TTS, nos alertas (leitura geral e a frase de cada alerta), nos itens TTS da loja e no painel do editor. Vale para as vozes online e para as do computador (100% = normal, de 50% a 200%)",
+        "Efeitos engraçados nas vozes do TTS: voz fina (esquilo), voz grossa, monstro, robô, eco, rádio/telefone, alien, gigante e caverna. Escolha na aba TTS, nos alertas, nos itens TTS da loja e no painel do editor; quem manda no chat também escolhe: !tts monstro texto (ou !tts us robo texto). Os efeitos completos são nas vozes online; nas vozes do computador só muda o tom",
+        "Sorteio: opção \"Confirmação de presença\". Quem ganha precisa digitar uma palavra no chat (ex.: !presente) dentro do tempo escolhido; se não confirmar, o site avisa no chat e sorteia outra pessoa sozinho (no minigame, passa para o próximo colocado). A contagem aparece na página e no OBS",
+        "28 vozes novas no TTS, sem chave e sem custo: russo, ucraniano, polonês, tcheco, eslovaco, húngaro, romeno, grego, holandês, sueco, dinamarquês, norueguês, finlandês, catalão, turco, árabe, hebraico, hindi, bengali, tâmil, tailandês, vietnamita, indonésio, malaio, filipino, chinês (mandarim e Taiwan) e cantonês. No chat, o código é o nome do idioma: !tts russo texto",
+        "Multichat (página e OBS): as insígnias da Twitch agora aparecem como imagens, inclusive as do seu canal (as medalhas de sub por meses que você personalizou), além de moderador, VIP e as outras",
+        "Contador de espectadores: bolinha vermelha de \"ao vivo\" ao lado do total somado",
+        "Vozes locais no TTS, grátis e sem conta: Faber, Cadu, Jeff e Edresson (Brasil), Tugão (Portugal), Kristin, Kathleen, Joe, John e Norman (inglês dos EUA), Davefx e Carlfm (Espanha) e Ald (México). A voz é feita no seu próprio computador (no navegador e no OBS) e o texto não sai dele",
+        "Elas aparecem em todas as listas de voz (aba TTS, alertas, loja e editor) e funcionam com a velocidade e os efeitos de voz. No chat, o código é o nome da voz: !tts faber olá (dá para juntar com efeito: !tts robô faber olá)",
+        "Cada voz baixa só na primeira vez que é escolhida ou usada (cerca de 60 MB; a primeira também baixa o motor de voz, uns 30 MB), mostra o progresso na tela e fica guardada no navegador. O OBS já baixa a voz configurada quando abre o overlay, para o primeiro alerta não atrasar",
+        "Página de privacidade: licenças das vozes locais e dos programas usados",
+        "Alerta próprio para resub (sub renovado), separado do sub novo: imagem ou vídeo, som, texto, frase falada, voz, velocidade e efeito. Variáveis novas e úteis: {meses} (total), {sequencia} (meses seguidos) e {mensagem} (o que a pessoa escreveu). Quem já tinha o alerta de sub configurado começa com o resub igual a ele",
+        "Sub de presente: quando alguém dá vários de uma vez, aparece um alerta só (ex.: {nome} deu {quantidade} subs), sem um alerta para cada sub. Os dois dá para testar no simulador e no botão Testar",
+        "Chat e alertas da Twitch sempre ligados: ligam sozinhos quando você entra com a Twitch (e para quem já estava logado), sem precisar do botão \"Ativar chat da Twitch\". O site confere a cada 10 minutos, enquanto o painel ou o OBS está aberto, e liga de novo se a Twitch tiver desligado",
+        "Chat do YouTube automático: quando você abre uma live no YouTube, o chat começa a aparecer sozinho, e para quando a live acaba. O site procura a live a cada 3 minutos só enquanto o painel ou o OBS está aberto (gasta pouca cota; o \"?\" do Multichat explica)",
+        "Aviso de conflito de comando: na Loja (no cartão e no item) e na aba TTS, quando um item da loja usa o mesmo comando do TTS, um comando pronto (!loja, !pontos...) ou o comando de outro item",
+        "Som padrão nos alertas: quando um alerta não tem som escolhido, ele toca um som curto próprio do tipo (seguidor, sub, resub, presente, bits, raid, membro, Super Chat, Super Sticker, marco, resgate). Os sons são feitos pelo próprio site, sem arquivo, e usam o \"Volume do som\" de cada alerta. Vale também para os alertas antigos que estavam sem som",
+        "Opção \"Sem som\" em cada alerta, para quem quer silêncio (nem o som padrão)",
+        "Na página Alertas e no painel de alertas do Editor: aviso de qual som o alerta toca e o botão \"Ouvir o som padrão\"",
+        "Borda nas letras em tudo que tem texto: chat, alertas, labels, contador de espectadores, texto, relógio, eventos, metas, top, sorteio, enquete, letreiro, minigame e vitrine da loja. Liga e desliga, com cor e espessura (barra em px)",
+        "Contador de espectadores no modo \"Só o total\": escolha o visual, com a bolinha vermelha de ao vivo ou com os ícones do YouTube e da Twitch antes do total (ou só o número)",
+        "Multichat: a barra colorida à esquerda das mensagens pode ser pela plataforma (cor da Twitch e do YouTube escolhidas por você), pela cor do nome de quem mandou ou de uma cor só, com largura ajustável",
+        "Alertas: botão \"Aplicar estas configurações em todos os tipos\", que copia visual e comportamento do alerta aberto para os outros (sem mexer nos textos; imagem e som só se você marcar). Pede confirmação e tem Desfazer",
+        "Nova página Ranking: os espectadores mais ativos por pontos ganhos, mensagens no chat, tempo assistido, subs e membros, bits e Super Chats, com filtro de período (hoje, semana, mês, sempre) e de plataforma. Atualiza sozinha",
+        "Pontos > \"Quem não ganha pontos\": escolha, cada um separado, se você mesmo, bots (lista dos conhecidos e nomes terminados em \"bot\"), moderadores, VIPs, subs/membros e pessoas específicas ficam sem pontos e fora do ranking e do !top",
+        "Nova página Moderadores: adicione pessoas de confiança pelo login da Twitch ou @ do YouTube e escolha, para cada uma, o que ela pode fazer (chat, alertas, pontos, loja, sorteio, enquete, metas, comandos, moderação)",
+        "Quem foi adicionado entra com a própria conta, abre o seu canal na página Moderadores e vê no menu só o que pode usar. Dá para voltar ao próprio canal a qualquer momento",
+        "Moderadores nunca acessam suas contas, os endereços do OBS, seus arquivos, as configurações de alertas/TTS/pontos, a lista de moderadores nem a exclusão de dados. O servidor confere cada pedido"
       ],
       "changed": [
         "A criação dos itens da loja saiu da página Pontos e foi para a página Loja",
-        "Novos modelos de overlay no editor: Labels de eventos, Enquete e Emotes na tela"
+        "Novos modelos de overlay no editor: Labels de eventos, Enquete e Emotes na tela",
+        "Revisão visual do site: botões e caixas de marcar do mesmo tamanho em todas as páginas, áreas de clique maiores, foco do teclado bem visível, cantos e espaços consistentes, textos secundários mais legíveis e títulos menores no celular",
+        "Editor no celular: a barra quebra em duas linhas e o painel vira uma gaveta embaixo",
+        "Segurança: o envio de imagens e sons ao servidor agora exige o tamanho do arquivo informado, e a versão publicada do site não aceita mais conexões de teste (localhost)",
+        "As páginas usam a largura toda da tela no computador: os painéis se organizam em 2 colunas (telas de 1366 px) ou 3 colunas (telas de 1920 px), sem a faixa vazia do lado",
+        "Alertas: a prévia fica fixa à esquerda e as configurações do tipo de alerta aparecem ao lado, em duas colunas",
+        "Comandos, Sorteio, Pontos, Loja, Enquete, Minigames e Simulador: as caixas se distribuem em colunas equilibradas, com menos rolagem",
+        "Multichat: o chat ocupa a altura da tela e continua visível enquanto você mexe nas caixas do lado",
+        "Painel: a lista de recursos em duas colunas. Moderação: as duas caixas lado a lado. Ajuda: grupos de perguntas lado a lado. Início: notas da versão em colunas",
+        "No celular nada muda: tudo continua em uma coluna. O editor de overlays também continua como estava",
+        "Sorteio e Sorteio com minigame viraram uma aba só, com duas abas internas: Sorteio e Testar minigames",
+        "Sorteio: as opções dependem do modo escolhido. No sorteio comum aparecem a animação e a duração (some a duração em \"Mostrar de uma vez\"); nos minigames aparecem o bônus, os comandos do chat e as opções da arena de tiro",
+        "Comandos: página em lista organizada, com o teste no topo e abas (Meus comandos, Prontos, De pontos, Temporizadores e Geral). Os comandos prontos viraram uma tabela",
+        "Multichat: a aparência do chat ficou compacta, com a prévia ao lado e os grupos (Texto, Nomes e selos, Fundo, Comportamento) lado a lado. Campos que não valem para a opção escolhida ficam escondidos",
+        "Editor de overlays: cabe na tela sem rolar a página; os atalhos de teclado foram para o \"?\" ao lado do título",
+        "Loja: no painel, os itens viraram cartões iguais aos da vitrine; \"Editar\" abre o formulário do item embaixo, só com os campos da ação escolhida",
+        "Alertas: a leitura em voz pode usar uma das vozes novas (Configurações gerais > Voz)",
+        "TTS: as vozes online agora são por idioma (português do Brasil e de Portugal, inglês, espanhol, francês, italiano, alemão, japonês e coreano). Para escolher a voz no chat, use o código depois do comando (ex.: !tts us hello). Quem tinha escolhido uma voz antiga passa a usar a voz do mesmo idioma",
+        "Alertas com vídeo: o som do vídeo toca uma vez; se o vídeo for mais curto que o alerta, a imagem continua repetindo sem som",
+        "Multichat: o chat da página e a prévia mostram a aparência configurada (fonte, cores, fundos, bordas). A versão aberta por último em \"Aparência no OBS\" volta aberta",
+        "Todas as configurações em porcentagem viraram barras deslizantes que mostram o valor",
+        "Textos de explicação que ficavam soltos nas páginas foram para o \"?\" ao lado do título",
+        "Removido o comando !dar (passar pontos para outra pessoa)",
+        "Loja: itens de TTS não têm mais estoque nem limite por pessoa (só a espera entre usos)",
+        "Alertas: o tipo de alerta a configurar agora se escolhe numa lista. Saíram as caixas \"De onde vêm os alertas\" e \"Mostrar no OBS\" (a barra de URL do topo já resolve); se faltar autorizar ou ligar os alertas da Twitch, aparece um aviso com o botão no topo",
+        "Menu: o grupo Overlays veio para cima do Ao vivo",
+        "Editor de overlays: o painel da direita foi reorganizado em seções que abrem e fecham (O que mostra, Texto, Cores e fundo, Imagem/vídeo/som, Posição e tamanho)",
+        "Sorteio: uma lista só com as animações (roleta, caixas, roda gigante, nomes desaparecendo, mostrar de uma vez) e os minigames (arena medieval, arena de tiro, corrida)",
+        "Alertas: a caixa \"Voz\" saiu. A \"Frase falada no alerta\" fica logo abaixo do \"Texto\", com a voz e a velocidade dela, e um botão \"Ouvir a frase\"",
+        "Minigames: os ataques não têm mais ritmo fixo. Cada personagem ataca no seu tempo, com pausas, rajadas de golpes e esquivas na arena medieval, e com recargas e rajadas de tiros na arena de tiro",
+        "Sorteio: na confirmação de presença, basta o ganhador mandar qualquer mensagem no chat dentro do tempo. A palavra específica continua como opção em \"Como confirmar\"",
+        "Alertas: a frase falada, a voz, a velocidade e o efeito de cada alerta ficam num quadro destacado, com o botão \"Ouvir a frase\" e a explicação de qual voz o padrão usa",
+        "Se a voz local não conseguir baixar, fala a voz do Google do mesmo idioma e avisa na tela. No OBS, se a voz ainda estiver baixando, o alerta não espera mais de 8 segundos: fala com a do Google dessa vez",
+        "Entrar com a Twitch já pede as permissões de chat e de alertas, então tudo liga de primeira. Se faltar alguma, aparece um aviso com o botão para autorizar (só nesse caso)",
+        "Regra do !tts: com a aba TTS ligada, o comando dela tem prioridade sobre um item da loja com o mesmo comando",
+        "Multichat: as mensagens somem sozinhas depois de 10 segundos em chats novos (ajuste em \"Mensagens somem após\"; 0 = não somem). Os chats que já existem continuam como estavam",
+        "O antigo \"Contorno preto no texto\" do chat virou a nova borda nas letras (preta, 2 px), sem precisar refazer",
+        "Por padrão, você (o dono do canal) e os bots agora não ganham pontos. Dá para desligar em Pontos > \"Quem não ganha pontos\"",
+        "Privacidade: explicado o que é guardado para o ranking (só contagens, sem o texto das mensagens)",
+        "Ícone de troféu na página Ranking",
+        "Privacidade: explicado o que é guardado sobre os moderadores"
       ],
       "fixed": [
-        "Overlay novo criado a partir do modelo \"Sorteio + minigame\" ficava com o nome \"undefined\""
+        "Overlay novo criado a partir do modelo \"Sorteio + minigame\" ficava com o nome \"undefined\"",
+        "O link \"Pular para o conteúdo\" levava para a página inicial em vez de ir ao conteúdo",
+        "O rodapé não força mais rolagem em páginas curtas",
+        "Multichat: a prévia da aparência não some mais ao trocar as plataformas ou ao usar \"esconder após\"; ela fica sempre à vista enquanto você mexe",
+        "Barra lateral: o nome e os ícones das redes não pedem mais rolagem para os lados",
+        "Painel lateral do editor não rola mais para os lados",
+        "TTS sem som: o serviço de vozes que usávamos passou a exigir chave e parou de responder. Agora o áudio vem pelo nosso servidor e toca no site e no OBS",
+        "Alertas: o botão \"Ouvir voz de teste\" não fica mais mudo depois de trocar a voz, e avisa quando a voz não consegue tocar",
+        "Alertas com vídeo: o som do vídeo não tocava",
+        "Multichat: clicar na barra de opacidade do fundo abria o seletor de cor e a barra travava",
+        "Alertas: o Testar alerta não falava nada nos alertas sem mensagem (como seguidor)",
+        "Depois de uma versão nova, o menu e as páginas às vezes continuavam com o jeito antigo até recarregar. Agora o menu, as páginas e as notas de atualização vêm sempre da versão nova",
+        "Chat: com a animação de entrada ligada, as mensagens não sumiam depois do tempo marcado"
       ]
     },
     "en": {
@@ -457,19 +128,119 @@
         "Emotes on screen: Twitch, 7TV, BetterTTV, FrankerFaceZ emotes and chat emoji floating up, falling or hovering, with max on screen, size, duration, per-message limit, subs only and a block list",
         "Chat poll: !vote and the number on both platforms, with a timer, live bars in OBS and the result in chat",
         "Store page: items with image, description, price, stock, per-person limit, global and per-person cooldown, text request and an approval queue (refusing refunds the points); sound, image and alert on redeem; ready-made templates",
-        "Public storefront: a link for viewers to see items, prices and stock without signing in"
+        "Public storefront: a link for viewers to see items, prices and stock without signing in",
+        "New overlay editor: the stream canvas takes almost the whole page, with a dotted background",
+        "Floating toolbar at the bottom of the editor: Add widget, Emulate, undo, redo, zoom, fit to screen, full screen, grid and sound. The toolbar can be dragged by its handle",
+        "\"Add widget\" menu with search and categories (Alerts, Engagement, Labels and counters, Static / custom, Stream tools), each widget with a name and short description",
+        "\"Emulate\" button in the editor: sends follower, sub, bits, raid, Super Chat, messages and other events through the simulator, and tests the minigames",
+        "Panel on the right with position, size, layers and settings of the chosen widget; opens on selection and can be collapsed",
+        "Real undo and redo, zoom with Ctrl and the mouse wheel, a grid that snaps every 20 px and shortcuts: Delete, Ctrl+Z, Ctrl+Y, Ctrl+D and arrow keys",
+        "Alert and minigame sounds in the editor preview (sound button on the toolbar)",
+        "Icons on every menu tab",
+        "\"OBS URL\" bar at the top of Multichat, Alerts, Goals, Points, Poll and Giveaway: copy, open in the editor, or create the overlay if it does not exist yet. The secret key stays hidden until you click \"Show\"",
+        "\"?\" tips: help texts left the page and show up when you hover the \"?\" next to the title (tap on phones; focus with the keyboard)",
+        "Video alerts: upload an MP4 or WEBM video (up to 20 MB) in place of the image. File space is now 100 MB",
+        "TTS tab: viewers pay with points to have OBS read a message (!tts text), with price, cooldowns, who can use it and a letter limit. Viewers can pick the voice (e.g. !tts brian hello)",
+        "15 new voices (Portuguese, Spanish, English and German) for paid TTS, Store items and Alerts reading. You can hear each voice on the TTS tab",
+        "Store: items that read the buyer's text (TTS) and items that start a minigame (medieval arena, shooting arena or kart race). The minigame opens entries, the buyer joins right away and it starts by itself; with fewer than 2 people it is cancelled and the points go back",
+        "Store: each item can have its own buy command (e.g. !arena), besides !redeem number",
+        "Alerts: \"Sound in preview\" box next to the Test button. When on, the test plays the sound, the video sound and the voice reading on the page itself",
+        "Multichat: message border, chat box background, background image (with opacity and fit) and image frame",
+        "Overlay editor: when an alerts widget is selected, the side panel shows image/video, sound, volume, text, animation and voice for each alert type of the profile. Changes show at once in the preview and in OBS",
+        "Store: \"Store page look\" to pick colors, font and background image for the public store page, with a preview",
+        "Alerts: every alert type has a \"Phrase spoken in the alert\", with the same variables as the text (e.g. {nome} started following). It is spoken in OBS and by the Test alert button, with the voice chosen in General settings",
+        "Undo, Redo and Save buttons on Alerts, Multichat (look in OBS) and Store; Ctrl+Z and Ctrl+Y also work outside text fields. The overlay editor got a Save button",
+        "Speech speed: a slider in the TTS tab, in alerts (general reading and each alert's phrase), in store TTS items and in the editor panel. Works with online voices and computer voices (100% = normal, from 50% to 200%)",
+        "Funny TTS voice effects: high voice (chipmunk), deep voice, monster, robot, echo, radio/phone, alien, giant and cave. Pick it in the TTS tab, in alerts, in store TTS items and in the editor panel; chat senders can pick it too: !tts monstro text (or !tts us robo text). Full effects work on online voices; computer voices only change pitch",
+        "Giveaway: \"Presence check\" option. The winner must type a word in chat (e.g. !presente) within the chosen time; if they don't, the site posts it in chat and draws someone else on its own (in minigames, the next place). The countdown shows on the page and in OBS",
+        "28 new TTS voices, no key and no cost: Russian, Ukrainian, Polish, Czech, Slovak, Hungarian, Romanian, Greek, Dutch, Swedish, Danish, Norwegian, Finnish, Catalan, Turkish, Arabic, Hebrew, Hindi, Bengali, Tamil, Thai, Vietnamese, Indonesian, Malay, Filipino, Chinese (Mandarin and Taiwan) and Cantonese. In chat, the code is the language name in Portuguese: !tts russo text",
+        "Multichat (page and OBS): Twitch badges now show as images, including your channel's own (the custom sub badges by months), plus moderator, VIP and the others",
+        "Viewer counter: red \"live\" dot next to the combined total",
+        "Local TTS voices, free and with no account: Faber, Cadu, Jeff and Edresson (Brazil), Tugão (Portugal), Kristin, Kathleen, Joe, John and Norman (US English), Davefx and Carlfm (Spain) and Ald (Mexico). The voice is made on your own computer (in the browser and in OBS) and the text never leaves it",
+        "They show up in every voice list (TTS tab, alerts, shop and editor) and work with speed and voice effects. In chat, the code is the voice name: !tts faber hello (it can be combined with an effect: !tts robot faber hello)",
+        "Each voice downloads only the first time it is picked or used (about 60 MB; the first one also downloads the voice engine, about 30 MB), shows the progress on screen and stays saved in the browser. OBS downloads the configured voice when the overlay opens, so the first alert is not delayed",
+        "Privacy page: licenses of the local voices and of the software used",
+        "Its own alert for resubs (renewed subs), apart from new subs: image or video, sound, text, spoken phrase, voice, speed and effect. Useful variables: {meses} (total months), {sequencia} (months in a row) and {mensagem} (what the person wrote). If you had already set up the sub alert, the resub starts the same as it",
+        "Gift subs: when someone gifts several at once, a single alert shows (e.g. {nome} gifted {quantidade} subs), not one alert per sub. Both can be tested in the simulator and with the Test button",
+        "Twitch chat and alerts always on: they turn on by themselves when you sign in with Twitch (and for those already signed in), without the \"Turn on Twitch chat\" button. The site checks every 10 minutes while the dashboard or OBS is open and turns them back on if Twitch switched them off",
+        "Automatic YouTube chat: when you start a live on YouTube, the chat shows up by itself and stops when the live ends. The site looks for the live every 3 minutes only while the dashboard or OBS is open (low quota use; the Multichat \"?\" explains)",
+        "Command conflict warning: in the Shop (on the card and the item) and on the TTS tab, when a shop item uses the TTS command, a built-in command (!loja, !pontos...) or another item's command",
+        "Default alert sounds: when an alert has no sound chosen, it plays a short sound of its own type (follower, sub, resub, gift, bits, raid, member, Super Chat, Super Sticker, milestone, redeem). The sounds are made by the site itself, with no file, and use each alert's \"Sound volume\". It also works for old alerts that had no sound",
+        "\"No sound\" option on each alert, for those who want silence (not even the default sound)",
+        "On the Alerts page and the Editor's alert panel: which sound the alert plays and a \"Hear the default sound\" button",
+        "Letter outline on everything with text: chat, alerts, labels, viewer counter, text, clock, events, goals, top, giveaway, poll, ticker, minigame and the shop storefront. On/off, with color and thickness (px slider)",
+        "Viewer counter in \"Total only\" mode: pick the look, with the red live dot or with the YouTube and Twitch icons before the total (or just the number)",
+        "Multichat: the colored bar left of messages can follow the platform (Twitch and YouTube colors you choose), the sender's name color or one color, with adjustable width",
+        "Alerts: \"Apply these settings to all types\" button, copying the open alert's look and behavior to the others (texts untouched; image and sound only if you check it). Asks first and has Undo",
+        "New Ranking page: the most active viewers by points earned, chat messages, watch time, subs and members, bits and Super Chats, filtered by period (today, week, month, all time) and platform. Updates by itself",
+        "Points > \"Who does not earn points\": choose, each on its own, whether you, bots (known list and names ending in \"bot\"), moderators, VIPs, subs/members and specific people get no points and stay out of the ranking and !top",
+        "New Moderators page: add trusted people by Twitch login or YouTube @ and choose, for each one, what they can do (chat, alerts, points, store, giveaway, poll, goals, commands, moderation)",
+        "People you add sign in with their own account, open your channel on the Moderators page and see in the menu only what they can use. They can go back to their own channel at any time",
+        "Moderators never access your accounts, OBS addresses, your files, alert/TTS/points settings, the moderator list or data deletion. The server checks every request"
       ],
       "changed": [
         "Store items are now created on the Store page instead of the Points page",
-        "New overlay templates in the editor: Event labels, Poll and Emotes on screen"
+        "New overlay templates in the editor: Event labels, Poll and Emotes on screen",
+        "Site-wide visual review: buttons and checkboxes the same size on every page, bigger click targets, clearly visible keyboard focus, consistent corners and spacing, more readable secondary text and smaller titles on phones",
+        "Editor on phones: the toolbar wraps onto two rows and the panel becomes a bottom drawer",
+        "Security: image and sound uploads to the server now require the file size, and the published site no longer accepts test connections (localhost)",
+        "Pages use the full screen width on desktop: panels flow into 2 columns (1366 px screens) or 3 columns (1920 px screens), with no empty strip on the side",
+        "Alerts: the preview stays fixed on the left and the alert type settings sit beside it, in two columns",
+        "Commands, Giveaway, Points, Store, Poll, Minigames and Simulator: boxes are spread into balanced columns, with less scrolling",
+        "Multichat: the chat fills the screen height and stays visible while you use the side boxes",
+        "Dashboard: feature list in two columns. Moderation: both boxes side by side. Help: question groups side by side. Home: release notes in columns",
+        "Nothing changes on phones: everything stays in one column. The overlay editor also stays as it was",
+        "Giveaway and Giveaway with minigame are now one tab, with two inner tabs: Giveaway and Test minigames",
+        "Giveaway: options depend on the chosen mode. Classic shows the animation and its length (length hides for \"Show at once\"); minigames show the bonus, chat commands and shooting arena options",
+        "Commands: an organized list, with the tester on top and tabs (My commands, Built-in, Points, Timers and General). Built-in commands are now a table",
+        "Multichat: the chat appearance editor is compact, with the preview beside it and the groups (Text, Names and badges, Background, Behavior) side by side. Fields that do not apply are hidden",
+        "Overlay editor: fits the screen without page scrolling; keyboard shortcuts moved to the \"?\" next to the title",
+        "Store: in the dashboard, items are now cards like the public store; \"Edit\" opens the item form below, showing only the fields for the chosen action",
+        "Alerts: message reading can use one of the new voices (General settings > Voice)",
+        "TTS: online voices are now per language (Brazilian and European Portuguese, English, Spanish, French, Italian, German, Japanese and Korean). To pick the voice in chat, write its code after the command (e.g. !tts us hello). Old voice choices move to the voice of the same language",
+        "Video alerts: the video sound plays once; if the video is shorter than the alert, the picture keeps looping without sound",
+        "Multichat: the chat on the page and the preview now show the configured look (font, colors, backgrounds, borders). The version last opened in \"Look in OBS\" opens again",
+        "Every percentage setting is now a slider that shows its value",
+        "Explanation texts that sat loose on the pages moved to the \"?\" next to the title",
+        "Removed the !dar command (giving points to someone else)",
+        "Store: TTS items no longer have stock or a per-person limit (only the wait between uses)",
+        "Alerts: the alert type to set up is now picked from a list. The \"Where alerts come from\" and \"Show in OBS\" boxes are gone (the URL bar at the top covers it); if Twitch alerts still need to be authorized or turned on, a notice with the button shows at the top",
+        "Menu: the Overlays group moved above Live",
+        "Overlay editor: the right panel is now split into sections that open and close (What it shows, Text, Colors and background, Image/video/sound, Position and size)",
+        "Giveaway: one list with the animations (reel, boxes, big wheel, names disappearing, show at once) and the minigames (medieval arena, shooting arena, race)",
+        "Alerts: the \"Voice\" box is gone. The \"Phrase spoken in the alert\" now sits right below \"Text\", with its own voice and speed, and a \"Hear the phrase\" button",
+        "Minigames: attacks no longer have a fixed rhythm. Each character attacks on its own timing, with pauses, bursts and dodges in the medieval arena, and reloads and bursts of shots in the shooter arena",
+        "Giveaway: for the presence check, the winner just needs to send any chat message in time. The specific word is still an option in \"How to confirm\"",
+        "Alerts: each alert's spoken phrase, voice, speed and effect sit in a highlighted box, with the \"Hear the phrase\" button and a note on which voice the default uses",
+        "If a local voice fails to download, the Google voice of the same language speaks and a notice shows on screen. In OBS, if the voice is still downloading, the alert waits at most 8 seconds: the Google voice speaks that time",
+        "Signing in with Twitch already asks for the chat and alert permissions, so everything turns on the first time. If one is missing, a notice with the button to authorize shows up (only then)",
+        "!tts rule: with the TTS tab on, its command wins over a shop item with the same command",
+        "Multichat: messages disappear after 10 seconds in new chats (\"Messages disappear after\"; 0 = never). Existing chats stay as they were",
+        "The chat's old \"Black text outline\" became the new letter outline (black, 2 px), with nothing to redo",
+        "By default, you (the channel owner) and bots no longer earn points. You can turn it off in Points > \"Who does not earn points\"",
+        "Privacy: explains what is kept for the ranking (counts only, never the message text)",
+        "Trophy icon on the Ranking page",
+        "Privacy: explains what is kept about moderators"
       ],
       "fixed": [
-        "A new overlay made from the \"Giveaway + minigame\" template was named \"undefined\""
+        "A new overlay made from the \"Giveaway + minigame\" template was named \"undefined\"",
+        "The \"Skip to content\" link went to the home page instead of the content",
+        "The footer no longer forces scrolling on short pages",
+        "Multichat: the appearance preview no longer goes empty after changing platforms or using \"hide after\"; it stays in view while you edit",
+        "Sidebar: the site name and social icons no longer cause sideways scrolling",
+        "The editor side panel no longer scrolls sideways",
+        "TTS had no sound: the voice service we used started requiring a key and stopped answering. Audio now comes through our server and plays on the site and in OBS",
+        "Alerts: the \"Hear test voice\" button no longer goes silent after changing the voice, and it tells you when the voice cannot play",
+        "Video alerts: the video sound did not play",
+        "Multichat: clicking the background opacity slider opened the color picker and the slider got stuck",
+        "Alerts: Test alert said nothing for alerts without a message (such as follows)",
+        "After a new version, the menu and pages sometimes kept the old layout until you reloaded. Now the menu, the pages and the update notes always come from the new version",
+        "Chat: with the entry animation on, messages did not disappear after the set time"
       ]
     }
   },
   {
-    "version": "0.7.0",
+    "version": "0.4.3",
     "date": "2026-12-10",
     "pt": {
       "added": [
@@ -511,7 +282,7 @@
     }
   },
   {
-    "version": "0.6.0",
+    "version": "0.4.2",
     "date": "2026-12-10",
     "pt": {
       "added": [
@@ -559,7 +330,7 @@
     }
   },
   {
-    "version": "0.5.0",
+    "version": "0.4.1",
     "date": "2026-12-10",
     "pt": {
       "added": [
