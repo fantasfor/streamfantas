@@ -1,6 +1,25 @@
 [
   {
-    "version": "0.5.0",
+    "version": "0.5.1",
+    "date": "2026-12-19",
+    "pt": {
+      "added": [
+        "Nova página Apoie (menu Início e botão na página inicial): apoio pelo Mercado Pago (Pix, cartão ou boleto, você escolhe o valor) e mural de apoiadores, igual às wikis Fantasfor. O apoio ajuda a manter o servidor e as vozes; o StreamFantas continua grátis"
+      ],
+      "changed": [
+        "Ícone novo para Moderadores (o escudo ficou só para Privacidade)"
+      ]
+    },
+    "en": {
+      "added": [
+        "New Support page (Start menu and a button on the home page): support via Mercado Pago (Pix, card or boleto, you choose the amount) and a supporters wall, like the Fantasfor wikis. Support helps keep the server and the voices running; StreamFantas stays free"
+      ],
+      "changed": [
+        "New icon for Moderators (the shield is now only for Privacy)"
+      ]
+    }
+  },
+  {    "version": "0.5.0",
     "date": "2026-12-19",
     "pt": {
       "added": [

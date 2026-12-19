@@ -1,0 +1,41 @@
+<section class="live-page support-page">
+  <!--
+    0.5.1: CONFIGURAÇÃO DO APOIO (igual à Soulmask Fantasfor Wiki).
+    apiBase: servidor da loja (o mesmo do GDMbot e das wikis), rota /createDonation (Mercado Pago).
+    amounts: valores prontos em R$.
+  -->
+  <script type="application/json" id="supportConfig">
+    {
+      "apiBase": "https://gdmbot-loja.gdmbot-loja.workers.dev/api",
+      "amounts": [5, 10, 20, 50]
+    }
+  </script>
+
+  <div class="page-head">
+    <h1 data-i18n="support.title">Apoie o StreamFantas</h1>
+    <p data-state data-i18n="support.lead">O StreamFantas é grátis e continua grátis.</p>
+  </div>
+
+  <div class="notice" id="support-message" role="status" hidden></div>
+
+  <div class="support-grid">
+    <form class="panel support-card" id="support-form">
+      <h2 data-i18n="support.donateTitle">Apoiar pelo Mercado Pago</h2>
+      <p class="auth-small" data-state data-i18n="support.donateHint">Pix, cartão ou boleto. Você escolhe o valor.</p>
+      <div class="support-amounts" id="support-amounts" role="radiogroup" aria-label="Valor" data-i18n-aria="support.amount"></div>
+      <label class="ed-field"><span data-i18n="support.other">Outro valor (R$)</span>
+        <input type="number" id="support-custom" min="2" max="1000" step="1" inputmode="numeric"></label>
+      <label class="ed-field"><span data-i18n="support.name">Seu nome no mural (opcional)</span>
+        <input type="text" id="support-name" maxlength="40" autocomplete="nickname"></label>
+      <label class="ed-field"><span data-i18n="support.msg">Mensagem (opcional)</span>
+        <input type="text" id="support-msg" maxlength="140"></label>
+      <label class="support-check"><input type="checkbox" id="support-show" checked> <span data-i18n="support.show">Mostrar meu nome no mural de apoiadores</span></label>
+      <button type="submit" class="gb-btn support-submit" id="support-submit" data-i18n="support.button">Apoiar agora</button>
+    </form>
+
+    <section class="panel support-card support-wall">
+      <h2 data-i18n="support.wall">Mural de apoiadores</h2>
+      <ul class="support-list" id="support-list"><li data-i18n="site.loading">Carregando...</li></ul>
+    </section>
+  </div>
+</section>
