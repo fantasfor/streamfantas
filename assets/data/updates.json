@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.5.3",
+    "date": "2026-12-19",
+    "pt": {
+      "added": [
+        "Nova aba Reportar / Sugestão: conte um problema ou mande uma ideia direto pelo site, em menos de um minuto",
+        "Página inicial: a caixa Apoie o site agora fica à direita, igual às wikis Fantasfor"
+      ]
+    },
+    "en": {
+      "added": [
+        "New Report / Suggestion tab: tell us about a problem or send an idea right from the site, in under a minute",
+        "Home page: the Support the site box now sits on the right, like the Fantasfor wikis"
+      ]
+    }
+  },
+  {
     "version": "0.5.2",
     "date": "2026-12-19",
     "pt": {

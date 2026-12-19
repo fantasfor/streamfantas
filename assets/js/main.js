@@ -39,6 +39,7 @@ const PAGE_INIT = {
   moderacao: lazy('moderacao', 'initModerationPage'),
   moderadores: lazy('moderadores', 'initModsPage'), // 0.11.2
   apoie: lazy('apoie', 'initSupportPage'), // 0.5.1
+  reportar: lazy('reportar', 'initReportPage'), // 0.5.3: no lugar do Google Form
   // 0.10.0: "Sorteio" e "Sorteio com minigame" viraram uma aba só, com duas abas internas (#sorteio?aba=jogos)
   sorteio: (root, params, page) => (params.get('aba') === 'jogos'
     ? lazy('minigames', 'initMinigamesPage')(root, params, page)

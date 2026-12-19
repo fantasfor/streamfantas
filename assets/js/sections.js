@@ -16,6 +16,7 @@ export const SECTIONS = [
   { page: 'moderadores', nav: 'nav.mods', phase: 11, ready: true }, // 0.11.2
   { page: 'ajuda', nav: 'nav.help', phase: 5, ready: true },
   { page: 'apoie', nav: 'nav.support', phase: 11, ready: true }, // 0.5.1
+  { page: 'reportar', nav: 'nav.report', phase: 11, ready: true }, // 0.5.3
 ];
 
 /**
@@ -27,7 +28,7 @@ export const MOD_PAGE_PERM = {
   loja: 'shop', comandos: 'commands', enquete: 'poll', moderacao: 'moderation', sorteio: 'giveaway',
 };
 /** Páginas que valem em qualquer modo. */
-export const OPEN_PAGES = ['home', 'entrar', 'ajuda', 'privacidade', 'moderadores', 'vitrine', 'apoie'];
+export const OPEN_PAGES = ['home', 'entrar', 'ajuda', 'privacidade', 'moderadores', 'vitrine', 'apoie', 'reportar'];
 
 /** Este moderador pode abrir esta página? */
 export function modCanOpen(page, perms) {

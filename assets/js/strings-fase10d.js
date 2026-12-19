@@ -493,3 +493,12 @@ Object.assign(EN, {
   'support.anon': 'Anonymous',
   'support.first': 'Be the first supporter!',
 });
+// 0.5.3: Reportar / Sugestão (formulário próprio, o mesmo das wikis)
+Object.assign(PT, {
+  'nav.report': 'Reportar / Sugestão',
+  'report.intro': 'Achou um erro ou tem uma ideia para o StreamFantas? Escolha abaixo e envie — leva menos de um minuto.',
+});
+Object.assign(EN, {
+  'nav.report': 'Report / Suggestion',
+  'report.intro': 'Found a bug or have an idea for StreamFantas? Pick below and send it — it takes less than a minute.',
+});
