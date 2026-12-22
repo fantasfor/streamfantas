@@ -219,3 +219,9 @@
 @media (prefers-reduced-motion: reduce) {
   .ed-board .ed-stage * { transition: none !important; }
 }
+
+/* linhas-guia do encaixe (ímã) */
+.ed-board .ed-guide { position: absolute; z-index: 60; pointer-events: none; background: #ff3ea5; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+.ed-board .ed-guide-v { width: 1px; }
+.ed-board .ed-guide-h { height: 1px; }
+.ed-board .ed-guide[hidden] { display: none; }

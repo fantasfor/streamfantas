@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.5.6",
+    "date": "2026-12-22",
+    "pt": {
+      "added": [
+        "Editor de overlays: ao mover ou mudar o tamanho de um elemento (imagem, chat, texto), ele encaixa sozinho nas bordas e no meio da tela e dos outros elementos, com uma linha-guia rosa; segure Alt ou Shift para posicionar livremente"
+      ]
+    },
+    "en": {
+      "added": [
+        "Overlay editor: when you move or resize an element (image, chat, text), it snaps to the edges and center of the screen and of the other elements, with a pink guide line; hold Alt or Shift to place it freely"
+      ]
+    }
+  },
+  {
     "version": "0.5.5",
     "date": "2026-12-19",
     "pt": {

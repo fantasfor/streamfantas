@@ -22,6 +22,7 @@ const SAVE_DELAY = 700;
 const MAX_UNDO = 80;
 const GRID = 40; // linhas da grade, em pixels da live
 const SNAP = 20; // com a grade ligada, mover e redimensionar encaixam de 20 em 20 px
+const MAGNET = 8; // encaixe nas bordas e centros (px na tela); Alt ou Shift desliga
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2, 3];
 
 // categorias do menu "Adicionar widget"
@@ -137,6 +138,8 @@ export async function initEditorPage(root, params) {
         <div class="ed-board" data-board>
           <div class="ed-stage" data-stage></div>
           <div class="ed-gridlines" data-grid hidden></div>
+          <div class="ed-guide ed-guide-v" data-guide-v hidden></div>
+          <div class="ed-guide ed-guide-h" data-guide-h hidden></div>
           <div class="ed-sel" data-sel hidden>${HANDLES.map((h) => `<span class="ed-h ed-h-${h}" data-h="${h}"></span>`).join('')}</div>
         </div>
       </div>
@@ -569,6 +572,40 @@ export async function initEditorPage(root, params) {
 
   const snapTo = (n) => (prefs.grid ? Math.round(n / SNAP) * SNAP : n);
 
+  // ---------------------------------------------------------------- encaixe (ímã) com linha-guia
+  const guideV = box.querySelector('[data-guide-v]');
+  const guideH = box.querySelector('[data-guide-h]');
+  function hideGuides() { guideV.hidden = true; guideH.hidden = true; }
+  // linhas onde dá para encaixar: bordas e centro da cena e dos outros elementos visíveis
+  function snapLines(skipId) {
+    const xs = [0, STAGE.w / 2, STAGE.w];
+    const ys = [0, STAGE.h / 2, STAGE.h];
+    for (const o of current.widgets) {
+      if (o.id === skipId || o.hidden) continue;
+      xs.push(o.x, o.x + o.w / 2, o.x + o.w);
+      ys.push(o.y, o.y + o.h / 2, o.y + o.h);
+    }
+    return { xs, ys };
+  }
+  // edges: posições do elemento que podem encaixar; devolve o ajuste e a linha (ou null)
+  function nearest(edges, lines) {
+    const lim = MAGNET / scale;
+    let best = null;
+    for (const e of edges) {
+      for (const l of lines) {
+        const d = l - e;
+        if (Math.abs(d) <= lim && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: l };
+      }
+    }
+    return best;
+  }
+  function showGuide(node, axis, at) {
+    if (at === null) { node.hidden = true; return; }
+    node.hidden = false;
+    if (axis === 'x') Object.assign(node.style, { left: `${Math.round(at * scale)}px`, top: '0px', height: `${STAGE.h * scale}px`, width: '' });
+    else Object.assign(node.style, { top: `${Math.round(at * scale)}px`, left: '0px', width: `${STAGE.w * scale}px`, height: '' });
+  }
+
   // arrastar (mover) e alças (redimensionar)
   let drag = null;
   wrap.addEventListener('pointerdown', (ev) => {
@@ -598,20 +635,43 @@ export async function initEditorPage(root, params) {
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
     drag.moved = true;
     const s = drag.start;
+    const magnet = !(ev.altKey || ev.shiftKey);
+    const lines = magnet ? snapLines(w.id) : null;
+    let gx = null;
+    let gy = null;
     if (drag.mode === 'move') {
-      w.x = clamp(snapTo(s.x + dx), -w.w + 20, STAGE.w - 20);
-      w.y = clamp(snapTo(s.y + dy), -w.h + 20, STAGE.h - 20);
+      let nx = snapTo(s.x + dx);
+      let ny = snapTo(s.y + dy);
+      if (magnet) {
+        const bx = nearest([nx, nx + w.w / 2, nx + w.w], lines.xs);
+        const by = nearest([ny, ny + w.h / 2, ny + w.h], lines.ys);
+        if (bx) { nx = Math.round(nx + bx.d); gx = bx.at; }
+        if (by) { ny = Math.round(ny + by.d); gy = by.at; }
+      }
+      w.x = clamp(nx, -w.w + 20, STAGE.w - 20);
+      w.y = clamp(ny, -w.h + 20, STAGE.h - 20);
     } else {
       const m = drag.mode;
+      // posição da borda que está sendo puxada, com grade e ímã
+      const edge = (v, axis) => {
+        const g = snapTo(v);
+        if (!magnet) return g;
+        const b = nearest([g], axis === 'x' ? lines.xs : lines.ys);
+        if (!b) return g;
+        if (axis === 'x') gx = b.at; else gy = b.at;
+        return Math.round(b.at);
+      };
       let { x, y, w: ww, h } = s;
-      if (m.includes('e')) ww = snapTo(s.x + s.w + dx) - x;
-      if (m.includes('s')) h = snapTo(s.y + s.h + dy) - y;
-      if (m.includes('w')) { x = snapTo(s.x + dx); ww = s.x + s.w - x; }
-      if (m.includes('n')) { y = snapTo(s.y + dy); h = s.y + s.h - y; }
-      if (ww < 20) { if (m.includes('w')) x -= 20 - ww; ww = 20; }
-      if (h < 20) { if (m.includes('n')) y -= 20 - h; h = 20; }
+      if (m.includes('e')) ww = edge(s.x + s.w + dx, 'x') - x;
+      if (m.includes('s')) h = edge(s.y + s.h + dy, 'y') - y;
+      if (m.includes('w')) { x = edge(s.x + dx, 'x'); ww = s.x + s.w - x; }
+      if (m.includes('n')) { y = edge(s.y + dy, 'y'); h = s.y + s.h - y; }
+      if (ww < 20) { if (m.includes('w')) x -= 20 - ww; ww = 20; gx = null; }
+      if (h < 20) { if (m.includes('n')) y -= 20 - h; h = 20; gy = null; }
       Object.assign(w, { x, y, w: ww, h });
     }
+    showGuide(guideV, 'x', gx);
+    showGuide(guideH, 'y', gy);
     const node = view.node(w.id);
     if (node) Object.assign(node.style, { left: `${w.x}px`, top: `${w.y}px`, width: `${w.w}px`, height: `${w.h}px` });
     placeSel();
@@ -621,6 +681,7 @@ export async function initEditorPage(root, params) {
     if (!drag) return;
     const moved = drag.moved;
     drag = null;
+    hideGuides();
     if (moved) {
       redraw();
       renderProps();
