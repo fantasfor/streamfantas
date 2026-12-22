@@ -59,6 +59,11 @@ export const PT = {
 
   // ---- editor
   'ed.dupOverlay': 'Duplicar overlay',
+  'ed.links': 'Links do OBS',
+  'ed.linksN': 'Links do OBS ({n})',
+  'ed.linksHint': 'Cada overlay tem o seu próprio link para a fonte Navegador do OBS. Ele sempre mostra aquela overlay, mesmo se outra estiver aberta aqui no editor.',
+  'ed.linkOpen': 'Abrir',
+  'ed.linkCopied': 'Link de "{name}" copiado. Cole na fonte Navegador do OBS.',
   'ed.copy': 'cópia',
   'ed.dupDone': 'Overlay duplicado. Ele tem uma URL nova para o OBS.',
   'ed.group.site': 'Do StreamFantas',
@@ -189,6 +194,11 @@ export const EN = {
   'al.f.textShadow': 'Text shadow',
 
   'ed.dupOverlay': 'Duplicate overlay',
+  'ed.links': 'OBS links',
+  'ed.linksN': 'OBS links ({n})',
+  'ed.linksHint': 'Each overlay has its own link for the OBS Browser source. It always shows that overlay, even if another one is open here in the editor.',
+  'ed.linkOpen': 'Open',
+  'ed.linkCopied': '"{name}" link copied. Paste it into the OBS Browser source.',
   'ed.copy': 'copy',
   'ed.dupDone': 'Overlay duplicated. It has a new OBS URL.',
   'ed.group.site': 'From StreamFantas',

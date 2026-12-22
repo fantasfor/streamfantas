@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.5.7",
+    "date": "2026-12-22",
+    "pt": {
+      "added": [
+        "Editor de overlays: botão \"Links do OBS\" com a lista de todas as suas overlays e um \"Copiar URL\" para cada uma. Cada link sempre mostra aquela overlay (ex.: Jogando, Webcam e chat, Começando, Terminando), não importa qual está aberta no editor"
+      ]
+    },
+    "en": {
+      "added": [
+        "Overlay editor: \"OBS links\" button listing all your overlays with a \"Copy URL\" for each one. Each link always shows that overlay (e.g. Playing, Webcam and chat, Starting, Ending), no matter which one is open in the editor"
+      ]
+    }
+  },
+  {
     "version": "0.5.6",
     "date": "2026-12-22",
     "pt": {
@@ -26,7 +40,8 @@
         "Overlay editor: new ready-made Fantasfor Parchment pack, in the logo's look: old paper with burnt edges, black ink fire, a red dragon and ink drawings. 4 overlays (Gaming, Webcam and chat, Starting and Ending), all with chat and alerts. Pick it in New overlay; the \"all 4 at once\" option creates them all"
       ]
     }
-  },  {
+  },
+  {
     "version": "0.5.4",
     "date": "2026-12-19",
     "pt": {
@@ -90,7 +105,8 @@
       ]
     }
   },
-  {    "version": "0.5.0",
+  {
+    "version": "0.5.0",
     "date": "2026-12-19",
     "pt": {
       "added": [

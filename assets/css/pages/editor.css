@@ -225,3 +225,11 @@
 .ed-board .ed-guide-v { width: 1px; }
 .ed-board .ed-guide-h { height: 1px; }
 .ed-board .ed-guide[hidden] { display: none; }
+
+/* 0.5.7: lista "Links do OBS" (um link por overlay) */
+.ed-links-box { width: min(460px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; }
+.ed-links-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ed-links-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); }
+.ed-links-row.is-current { border-color: var(--accent); }
+.ed-links-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-links-box .gb-btn { justify-content: center; }

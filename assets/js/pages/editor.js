@@ -128,6 +128,13 @@ export async function initEditorPage(root, params) {
               <button type="button" class="gb-btn small danger" data-delete>${esc(t('ed.delete'))}</button>
             </div>
           </details>
+          <details class="ed-more ed-links" data-links>
+            <summary class="gb-btn small" title="${esc(t('ed.linksHint'))}">${icon('link')}<span class="ed-more-text" data-links-label>${esc(t('ed.links'))}</span></summary>
+            <div class="ed-more-box ed-links-box">
+              <p class="auth-small">${esc(t('ed.linksHint'))}</p>
+              <ul class="ed-links-list" data-links-list></ul>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -344,8 +351,52 @@ export async function initEditorPage(root, params) {
     $('.ed-keys').hidden = !current;
     $('[data-url-row]').hidden = !current;
     $('[data-name]').disabled = !current;
+    renderLinks();
     if (current) requestAnimationFrame(fit);
   }
+
+  // 0.5.7: um link do OBS por overlay ("Jogando", "Começando"...). A chave só é buscada na hora de copiar/abrir,
+  // para nenhuma chave ficar escrita na página.
+  function renderLinks() {
+    $('[data-links-label]').textContent = t('ed.linksN', { n: overlays.length });
+    $('[data-links-list]').innerHTML = overlays.map((o) => {
+      const name = current && current.id === o.id ? current.name : o.name;
+      return `<li class="ed-links-row${current && current.id === o.id ? ' is-current' : ''}">
+        <span class="ed-links-name" title="${esc(name)}">${esc(name)}</span>
+        <button type="button" class="gb-btn small primary" data-link-copy="${esc(o.id)}">${esc(t('ed.copyUrl'))}</button>
+        <button type="button" class="gb-btn small" data-link-open="${esc(o.id)}">${esc(t('ed.linkOpen'))}</button>
+      </li>`;
+    }).join('');
+  }
+  async function urlOf(id) {
+    if (current && current.id === id && current.key) return overlayUrl(current);
+    const r = await api(`/api/overlays/${encodeURIComponent(id)}`);
+    if (!r.ok) { show(errorText(r.data.error || 'offline')); return ''; }
+    return overlayUrl(r.data.overlay);
+  }
+  $('[data-links]').addEventListener('toggle', (ev) => { if (ev.currentTarget.open) renderLinks(); }); // nome editado agora
+  $('[data-links-list]').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.linkOpen) {
+      const win = window.open('', '_blank'); // abre já no clique (bloqueador de pop-up), endereço depois
+      const url = await urlOf(b.dataset.linkOpen);
+      if (win) { win.opener = null; if (url) win.location.href = url; else win.close(); }
+      return;
+    }
+    if (!b.dataset.linkCopy) return;
+    const url = await urlOf(b.dataset.linkCopy);
+    if (!url) return;
+    const o = overlays.find((x) => x.id === b.dataset.linkCopy);
+    try {
+      await navigator.clipboard.writeText(url);
+      b.textContent = t('obs.copied');
+      setTimeout(() => { if (b.isConnected) b.textContent = t('ed.copyUrl'); }, 2000);
+      show(t('ed.linkCopied', { name: o ? o.name : '' }), 'ok');
+    } catch (e) {
+      window.prompt(t('ed.urlLabel'), url);
+    }
+  });
 
   async function loadList(preferId) {
     const r = await api('/api/overlays');
@@ -1248,6 +1299,8 @@ export async function initEditorPage(root, params) {
     closeMenus();
     const more = $('.ed-more');
     if (more && more.open && !ev.target.closest('.ed-more')) more.open = false;
+    const links = $('[data-links]');
+    if (links && links.open && !ev.target.closest('[data-links]')) links.open = false;
   }
   addMenu.addEventListener('focusout', () => setTimeout(() => {
     if (!addMenu.hidden && !addMenu.contains(document.activeElement) && document.activeElement !== addBtn && document.hasFocus()) {
