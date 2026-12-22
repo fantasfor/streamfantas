@@ -450,6 +450,16 @@ export class CanalCore {
     // 0.8.0: palavras que são emotes de 7TV/BTTV/FFZ viram imagem
     await this.emotes.annotate(out).catch(() => {});
 
+    // 0.5.9: as mensagens do chat vão para a tela na hora; pontos, comandos, sorteio e respostas do bot vêm depois
+    const shownNow = new Set();
+    for (const e of out) {
+      if (e.kind !== 'chat') continue;
+      this.chat.push(e);
+      if (this.chat.length > CHAT_HISTORY) this.chat.shift();
+      this.broadcast({ t: 'event', e });
+      shownNow.add(e);
+    }
+
     // pontos e comandos (eventos reais e do simulador; o botão "Testar" não mexe em pontos nem metas)
     const real = out.filter((e) => !e.test);
     const extra = [];
@@ -515,6 +525,7 @@ export class CanalCore {
     const all = [...out, ...extra];
     const others = [];
     for (const e of all) {
+      if (shownNow.has(e)) continue;
       if (e.kind === 'chat') {
         this.chat.push(e);
         if (this.chat.length > CHAT_HISTORY) this.chat.shift();
@@ -526,7 +537,7 @@ export class CanalCore {
       const saved = ((await this.ctx.storage.get('events')) || []).concat(others).slice(-EVENT_HISTORY);
       await this.ctx.storage.put('events', saved);
     }
-    for (const e of all) this.broadcast({ t: 'event', e });
+    for (const e of all) if (!shownNow.has(e)) this.broadcast({ t: 'event', e });
     return all.length;
   }
 

@@ -46,7 +46,7 @@ const LABEL_W_EN = {
   topSupporter: 'Top of the day / week', sessionCount: 'Stream counter', poll: 'Poll', emotes: 'Emotes on screen',
 };
 const LABEL_HINT_PT = {
-  viewers: 'Quantas pessoas assistem agora na Twitch e no YouTube, separado e somado',
+  viewers: 'Quantas pessoas assistem agora: ícones da Twitch e do YouTube e o total somado',
   lastFollow: 'Nome de quem seguiu por último', lastSub: 'Último sub ou resub da Twitch', lastGift: 'Quem deu subs ou membros de presente por último',
   lastBits: 'Últimos bits (ou o maior da live)', lastRaid: 'Quem fez a última raid', lastMember: 'Último membro do YouTube',
   lastSuperchat: 'Último Super Chat (ou o maior da live)', topSupporter: 'Quem mais mandou bits, Super Chat, presentes ou mensagens no dia ou na semana',
@@ -54,7 +54,7 @@ const LABEL_HINT_PT = {
   poll: 'Barras da enquete ao vivo (crie a enquete na página Enquete)', emotes: 'Emotes e emoji do chat subindo ou caindo na tela',
 };
 const LABEL_HINT_EN = {
-  viewers: 'How many people are watching now on Twitch and YouTube, separate and combined',
+  viewers: 'How many people are watching now: Twitch and YouTube icons and the combined total',
   lastFollow: 'Name of the latest follower', lastSub: 'Latest Twitch sub or resub', lastGift: 'Who gifted subs or memberships last',
   lastBits: 'Latest bits (or the biggest of the stream)', lastRaid: 'Who raided last', lastMember: 'Latest YouTube member',
   lastSuperchat: 'Latest Super Chat (or the biggest of the stream)', topSupporter: 'Who sent the most bits, Super Chats, gifts or messages today or this week',
@@ -91,7 +91,7 @@ export const PT = {
   'p.emEmoji': 'Emoji (Twitch e YouTube)',
   'p.emOnlySubs': 'Só de subs, membros, VIPs e moderadores',
   'p.emBlocked': 'Não mostrar estes (separe com vírgula)',
-  'p.vwShow': 'Mostrar', 'p.vwShow.all': 'Twitch, YouTube e total', 'p.vwShow.both': 'Twitch e YouTube', 'p.vwShow.sum': 'Só o total',
+  'p.vwShow': 'Mostrar', 'p.vwShow.all': 'Twitch, YouTube e total', 'p.vwShow.both': 'Twitch e YouTube', 'p.vwShow.sum': 'Compacto: só o total (padrão)',
   'p.vwShow.twitch': 'Só Twitch', 'p.vwShow.youtube': 'Só YouTube',
   'p.lbTitle': 'Título (vazio = sem título)',
   'p.lbText': 'Texto ({nome} {valor} {quantidade} {meses} {posicao})',
@@ -268,7 +268,7 @@ export const EN = {
   'p.emEmoji': 'Emoji (Twitch and YouTube)',
   'p.emOnlySubs': 'Only from subs, members, VIPs and mods',
   'p.emBlocked': "Don't show these (comma separated)",
-  'p.vwShow': 'Show', 'p.vwShow.all': 'Twitch, YouTube and total', 'p.vwShow.both': 'Twitch and YouTube', 'p.vwShow.sum': 'Total only',
+  'p.vwShow': 'Show', 'p.vwShow.all': 'Twitch, YouTube and total', 'p.vwShow.both': 'Twitch and YouTube', 'p.vwShow.sum': 'Compact: total only (default)',
   'p.vwShow.twitch': 'Twitch only', 'p.vwShow.youtube': 'YouTube only',
   'p.lbTitle': 'Title (empty = no title)',
   'p.lbText': 'Text ({nome} {valor} {quantidade} {meses} {posicao})',

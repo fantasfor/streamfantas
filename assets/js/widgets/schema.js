@@ -376,10 +376,11 @@ export const WIDGETS = {
     group: 'labels',
     size: [460, 90],
     props: {
-      vwShow: { type: 'select', options: ['both', 'sum', 'all', 'twitch', 'youtube'], def: 'all' },
-      // 0.11.0: visual do modo "Só o total": bolinha vermelha (ao vivo) ou os ícones das duas plataformas
-      vwSumStyle: { type: 'select', options: ['dot', 'icons', 'plain'], def: 'dot' },
-      lbTitle: { type: 'text', max: 60, def: 'Assistindo' },
+      // 0.5.8: padrão compacto numa linha só: [ícone Twitch] [ícone YouTube] [total]
+      vwShow: { type: 'select', options: ['sum', 'all', 'both', 'twitch', 'youtube'], def: 'sum' },
+      // 0.11.0: visual do modo "Só o total": ícones das plataformas conectadas, bolinha vermelha ou só o número
+      vwSumStyle: { type: 'select', options: ['icons', 'dot', 'plain'], def: 'icons' },
+      lbTitle: { type: 'text', max: 60, def: '' },
       showPlatform: P.bool(true),
       ...labelLook(),
     },

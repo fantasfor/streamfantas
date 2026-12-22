@@ -51,6 +51,9 @@ import { makeMods, MOD_PERMS, channelHeader } from './mods.js';
 // 0.10.5: imagens das insígnias por canal (globais + do canal), guardadas por 12 h na memória do Worker.
 const BADGE_TTL = 12 * 3600_000;
 const badgeCache = new Map();
+// 0.5.9: canal da Twitch -> conta do StreamFantas, guardado por 5 minutos (cada mensagem do chat não lê mais o banco)
+const twitchOwnerCache = new Map();
+const OWNER_TTL = 5 * 60_000;
 import { providerConfigured } from './oauth.js';
 import { makeViewersStore } from './viewers-store.js';
 import { sanitizeSettings, sanitizePart, SETTINGS_PARTS, ALERT_TYPES } from '../../assets/js/widgets/settings.js';
@@ -361,6 +364,15 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
   }
 
   // -------------------------------------------------------------- webhook da Twitch
+  async function twitchOwner(id, fresh) {
+    const hit = twitchOwnerCache.get(id);
+    if (!fresh && hit && hit.exp > now()) return hit.mapping;
+    const mapping = await store.get(`ovl_accounts/twitch_${id}`);
+    if (mapping) twitchOwnerCache.set(id, { mapping, exp: now() + OWNER_TTL });
+    else twitchOwnerCache.delete(id);
+    if (twitchOwnerCache.size > 2000) twitchOwnerCache.delete(twitchOwnerCache.keys().next().value);
+    return mapping;
+  }
   async function eventsub(request) {
     const body = await request.text();
     if (body.length > 64_000) return new Response('too large', { status: 413 });
@@ -374,7 +386,7 @@ export function makeRealtime({ env, store, storeKind, vault, accounts, fetchFn, 
     }
     const sub = msg.subscription || {};
     const broadcaster = (sub.condition && sub.condition.broadcaster_user_id) || (msg.event && msg.event.broadcaster_user_id);
-    const mapping = broadcaster ? await store.get(`ovl_accounts/twitch_${String(broadcaster).replace(/[^0-9]/g, '')}`) : null;
+    const mapping = broadcaster ? await twitchOwner(String(broadcaster).replace(/[^0-9]/g, ''), type === 'revocation') : null;
     if (!mapping) return new Response(null, { status: 204 });
     if (type === 'revocation') {
       if (sub.type === 'channel.chat.message') {

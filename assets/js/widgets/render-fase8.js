@@ -304,15 +304,17 @@ export function mountViewers(root, ctx) {
     if (['all', 'sum'].includes(p.vwShow)) parts.push(['sum', v.twitch === null && v.youtube === null ? '—' : nf(total)]);
     // 0.11.0: no modo "Só o total", visual escolhido: bolinha vermelha, ícones do YouTube e da Twitch, ou só o número
     const sumStyle = p.vwShow === 'sum' ? (p.vwSumStyle || 'dot') : 'dot';
-    const s = `${sumStyle}#${parts.map((x) => x.join(':')).join('|')}`;
+    const s = `${sumStyle}#${v.twitch === null}${v.youtube === null}#${parts.map((x) => x.join(':')).join('|')}`;
     if (s === sig) return;
     sig = s;
     value.textContent = '';
     for (const [k, n] of parts) {
       const item = el('span', `ow-vw-item ow-vw-${k}`);
       if (k === 'sum' && sumStyle === 'icons') {
+        // 0.5.8: Twitch e depois YouTube, só as plataformas que têm número (as duas se nenhuma tiver)
         const icons = el('span', 'ow-vw-icons');
-        icons.append(platformIcon('youtube'), platformIcon('twitch'));
+        const on = ['twitch', 'youtube'].filter((k2) => v[k2] !== null && v[k2] !== undefined);
+        icons.append(...(on.length ? on : ['twitch', 'youtube']).map((k2) => platformIcon(k2)));
         item.appendChild(icons);
       } else if (k === 'sum' && sumStyle === 'plain') {
         // só o número

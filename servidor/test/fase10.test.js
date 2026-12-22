@@ -517,7 +517,7 @@ test('0.11.0: borda nas letras em todo widget com texto, barra do chat, sumir ap
   const c = sanitizeWidget({ id: 'chat3', type: 'chat', props: { barMode: 'user', barSolid: '#123456', strokeWidth: 99 } });
   assert.deepEqual([c.props.barMode, c.props.barSolid, c.props.strokeWidth], ['user', '#123456', 10]);
   assert.equal(sanitizeWidget({ id: 'vw01', type: 'viewers', props: { vwSumStyle: 'icons' } }).props.vwSumStyle, 'icons');
-  assert.equal(sanitizeWidget({ id: 'vw02', type: 'viewers', props: { vwSumStyle: 'x' } }).props.vwSumStyle, 'dot');
+  assert.equal(sanitizeWidget({ id: 'vw02', type: 'viewers', props: { vwSumStyle: 'x' } }).props.vwSumStyle, 'icons'); // 0.5.8: padrão compacto
 });
 test('0.11.1: quem não ganha pontos (bots, dono, moderadores, lista) e ranking por período e plataforma', async () => {
   const { looksLikeBot, excludedWhy } = await import('../src/points.js');

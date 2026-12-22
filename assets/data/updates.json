@@ -1,5 +1,33 @@
 [
   {
+    "version": "0.5.9",
+    "date": "2026-12-22",
+    "pt": {
+      "changed": [
+        "Multichat e chat do OBS mais rápidos: a mensagem vai para a tela assim que chega, antes de pontos, comandos e respostas do bot, e o servidor não consulta mais o banco a cada mensagem da Twitch"
+      ]
+    },
+    "en": {
+      "changed": [
+        "Faster Multichat and OBS chat: messages go on screen as soon as they arrive, before points, commands and bot replies, and the server no longer reads the database for every Twitch message"
+      ]
+    }
+  },
+  {
+    "version": "0.5.8",
+    "date": "2026-12-22",
+    "pt": {
+      "changed": [
+        "Espectadores ao vivo: agora numa linha só e compacta, com o ícone da Twitch, o do YouTube e o total de pessoas assistindo nas duas. Só aparece o ícone das plataformas conectadas. O jeito antigo (Twitch, YouTube e total separados) continua em \"Mostrar\""
+      ]
+    },
+    "en": {
+      "changed": [
+        "Live viewers: now one compact line with the Twitch icon, the YouTube icon and the total of people watching on both. Only connected platforms show their icon. The old look (Twitch, YouTube and total separately) is still under \"Show\""
+      ]
+    }
+  },
+  {
     "version": "0.5.7",
     "date": "2026-12-22",
     "pt": {
